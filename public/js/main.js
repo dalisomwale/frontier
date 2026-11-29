@@ -142,13 +142,14 @@ function slideCard(opts = {}) {
   return { close };
 }
 
-// A notification about a delivery (its link has ?delivery=ID) as a sliding
-// card. stages: [[regex on the title, label, icon, options]] where options
-// is { tone: "warn", stay: true }. Returns false for other notifications.
-function deliveryNoticeCard(notification, stages, { actionLabel = "Follow delivery", open } = {}) {
+// A notification as a sliding card. stages: [[regex on the title, label,
+// icon, options]] where options is { tone: "warn", stay: true }.
+// onlyDeliveries (default): only notifications whose link has ?delivery=ID;
+// returns false for the rest, which keep the usual toast.
+function deliveryNoticeCard(notification, stages, { actionLabel = "Follow delivery", open, onlyDeliveries = true, fallback = ["Delivery update", "truck"] } = {}) {
   const link = (notification && notification.link) || "";
-  if (!/[?&]delivery=\d+/.test(link)) return false;
-  const [, tag, icon, o = {}] = stages.find(([re]) => re.test(notification.title)) || [null, "Delivery update", "truck"];
+  if (onlyDeliveries && !/[?&]delivery=\d+/.test(link)) return false;
+  const [, tag, icon, o = {}] = stages.find(([re]) => re.test(notification.title)) || [null, ...fallback];
   slideCard({
     key: `n-${notification.id}`,
     tag,
@@ -161,7 +162,7 @@ function deliveryNoticeCard(notification, stages, { actionLabel = "Follow delive
     onAction: () => {
       const q = Object.fromEntries(new URL(link, location.origin).searchParams);
       if (open && open(q, link) !== false) return;
-      window.location.href = link;
+      window.location.href = link || "/";
     },
   });
   return true;

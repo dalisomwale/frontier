@@ -958,6 +958,38 @@
         }
       });
 
+      // ------------------------------------------------- updates as cards
+      // Same sliding cards as buyers and sellers (deliveryNoticeCard, main.js).
+      // Ones that need the provider stay until closed.
+      const PROVIDER_STAGES = [
+        [/has been taken/i, "Request taken", "inbox"],
+        [/goods ready for collection/i, "Goods ready", "check", { stay: true }],
+        [/collection confirmed/i, "Collection confirmed", "check"],
+        [/cancelled/i, "Delivery cancelled", "alert", { tone: "warn", stay: true }],
+        [/reassigned/i, "Delivery reassigned", "alert", { tone: "warn", stay: true }],
+        [/marked delivered/i, "Marked delivered", "check"],
+        [/new rating/i, "New rating", "star"],
+        [/problem reported/i, "Problem reported", "alert", { tone: "warn", stay: true }],
+        [/resolved/i, "Report resolved", "check"],
+        [/been paid/i, "Payment", "wallet"],
+        [/is with|has no driver/i, "Driver", "users"],
+        [/coverage/i, "Coverage", "location"],
+        [/deactivated|suspended|not approved|rejected/i, "Account", "alert", { tone: "warn", stay: true }],
+        [/account|approved|reinstated/i, "Account", "check"],
+        [/vehicle/i, "Vehicle", "truck"],
+      ];
+      function providerNoticeCard(n) {
+        deliveryNoticeCard(n, PROVIDER_STAGES, {
+          onlyDeliveries: false,
+          fallback: ["Update", "bell"],
+          actionLabel: /[?&]booking=\d+/.test(n.link || "") ? "View delivery" : "View",
+          open: (q, link) => {
+            if (!link || !new URL(link, location.origin).pathname.startsWith("/transport")) return false;
+            goTo(q);
+          },
+        });
+      }
+
       // ------------------------------------------------- new request card
       // Slides down from the top (slideCard, main.js) and stays until it's
       // opened or closed.
@@ -987,8 +1019,9 @@
         es.addEventListener("notification", async (e) => {
           const { notification, unread } = JSON.parse(e.data);
           setBadge("[data-notif-badge]", unread);
-          // New requests get their own sliding card (the "offer" event).
-          if (!/^New delivery request/.test(notification.title)) showNotification(notification.title, "info");
+          // New requests get their own card (the "offer" event); every other
+          // update slides in the same way as for buyers and sellers.
+          if (!/^New delivery request/.test(notification.title)) providerNoticeCard(notification);
           if (notification.type === "account") { me = { ...me, ...(await transportApi("/api/transport/auth/me")).data }; renderBanner(); }
           if (state.tab === "requests") loadRequests();
           if (state.tab === "deliveries") loadDeliveries();
