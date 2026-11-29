@@ -904,6 +904,48 @@ router.get("/requests", requireProvider, requireApproved, async (req, res, next)
   }
 });
 
+// Requests sent to this provider in the last day / week / month / year, and
+// what became of each: accepted, declined, taken by another provider, still
+// open, or no longer needed (cancelled, or closed before anyone took it).
+const PERIODS = { day: "1 DAY", week: "7 DAY", month: "1 MONTH", year: "1 YEAR" };
+router.get("/requests/history", requireProvider, async (req, res, next) => {
+  try {
+    const period = PERIODS[req.query.period] ? req.query.period : "week";
+    const [rows] = await pool.query(
+      `SELECT b.*, o.status AS offer_status, o.offered_at, o.responded_at, o.reason AS offer_reason, o.pickup_km
+       FROM transport_offers o JOIN transport_bookings b ON b.id = o.booking_id
+       WHERE o.provider_id = ? AND o.offered_at >= NOW() - INTERVAL ${PERIODS[period]}
+       ORDER BY o.offered_at DESC LIMIT 500`,
+      [req.provider.id],
+    );
+    const mine = Number(req.provider.id);
+    const outcomeOf = (b) => {
+      if (b.offer_status === "accepted") return Number(b.provider_id) === mine ? "accepted" : "reassigned";
+      if (b.offer_status === "declined") return "declined";
+      if (b.offer_status === "offered" && bookings.ACCEPTABLE.includes(b.status)) return "open";
+      if (b.provider_id && Number(b.provider_id) !== mine) return "taken";
+      return "closed";
+    };
+    const data = rows.map((b) => ({
+      ...views.row(b, "provider"),
+      offered_at: b.offered_at,
+      responded_at: b.responded_at,
+      pickup_km: b.pickup_km === null ? null : Number(b.pickup_km),
+      outcome: outcomeOf(b),
+      decline_reason: b.offer_status === "declined" ? b.offer_reason : undefined,
+    }));
+    const count = (o) => data.filter((r) => r.outcome === o).length;
+    res.json({
+      success: true,
+      period,
+      summary: { received: data.length, accepted: count("accepted"), declined: count("declined"), missed: count("taken") + count("closed"), open: count("open") },
+      data,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.get("/bookings", requireProvider, async (req, res, next) => {
   try {
     const [rows] = await pool.query(

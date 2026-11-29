@@ -50,8 +50,8 @@ const TRANSPORT_NAV = [
   { key: "deliveries", icon: "truck", label: "My Deliveries", short: "Deliveries", badge: "active" },
   { key: "vehicles", icon: "listings", label: "Vehicles", short: "Vehicles", section: "Setup", owner: true },
   { key: "drivers", icon: "users", label: "Drivers", short: "Drivers", owner: true, company: true },
-  { key: "ratings", icon: "star", label: "Ratings", short: "Ratings", section: "Account" },
-  { key: "notifications", icon: "bell", label: "Notifications", short: "Alerts", badge: "notif" },
+  // Ratings are shown on the Profile page.
+  { key: "notifications", icon: "bell", label: "Notifications", short: "Alerts", badge: "notif", section: "Account" },
   { key: "profile", icon: "users", label: "Profile", short: "Profile" },
 ];
 // What this account sees: a company's drivers don't manage vehicles or

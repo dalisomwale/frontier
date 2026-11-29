@@ -34,7 +34,17 @@
       </div>
       <div id="tp-banner" class="tp-status-banner"></div>
 
-      <section id="tab-requests"><div id="requests-list" class="tp-card-list"></div></section>
+      <section id="tab-requests">
+        <div id="requests-list" class="tp-card-list"></div>
+        <div class="sl-card mt-6" id="recent-card" hidden>
+          <div class="sl-toolbar tp-hist-bar">
+            <h2 class="txd-card-title !mb-0">Recent Requests</h2>
+            <div class="seg" id="recent-period" role="group" aria-label="Period"></div>
+          </div>
+          <div id="recent-totals" class="tp-hist-totals"></div>
+          <div id="recent-list" class="overflow-x-auto"></div>
+        </div>
+      </section>
       <section id="tab-deliveries" hidden>
         <div id="deliveries-list" class="tp-card-list"></div>
         <div class="sl-card mt-6" id="history-card" hidden>
@@ -55,9 +65,11 @@
         <div class="flex justify-end mb-4"><button type="button" id="add-driver" class="btn-grad inline-flex items-center gap-2 px-4 py-2.5 rounded-lg font-semibold"><span class="w-5 h-5" data-icon="plus"></span> Add Driver</button></div>
         <div id="drivers-list" class="tp-drivers"></div>
       </section>
-      <section id="tab-ratings" hidden><div id="ratings-list"></div></section>
       <section id="tab-notifications" hidden><div class="sl-card"><div id="notifications-list"></div></div></section>
-      <section id="tab-profile" hidden><div id="profile-box" class="tr-two"></div></section>
+      <section id="tab-profile" hidden>
+        <div id="profile-box" class="tr-two"></div>
+        <div id="ratings-section" class="mt-6"><h2 class="txd-card-title">Ratings</h2><div id="ratings-list"></div></div>
+      </section>
     </main>
 
     <div id="app-bottom-nav"></div>
@@ -69,7 +81,7 @@
       let vehicles = [];
       let deliveries = [];
       const state = { tab: "requests", dtab: "active" };
-      const TITLES = { requests: "Requests", deliveries: "My Deliveries", vehicles: "Vehicles", drivers: "Drivers", ratings: "Ratings", notifications: "Notifications", profile: "Profile" };
+      const TITLES = { requests: "Requests", deliveries: "My Deliveries", vehicles: "Vehicles", drivers: "Drivers", notifications: "Notifications", profile: "Profile" };
       const SUBS = {
         requests: "",
         deliveries: "",
@@ -88,6 +100,9 @@
 
       // --------------------------------------------------------------- shell
       function setTab(name) {
+        // Ratings now live on the Profile page (old links: ?tab=ratings).
+        const toRatings = name === "ratings";
+        if (toRatings) name = "profile";
         if (!TITLES[name] || !allowedTabs().includes(name)) name = "requests";
         state.tab = name;
         closeAllAdminViews();
@@ -102,7 +117,7 @@
         url.searchParams.set("tab", name);
         ["booking", "welcome"].forEach((k) => url.searchParams.delete(k));
         history.replaceState(null, "", url.pathname + url.search);
-        ({ requests: loadRequests, deliveries: loadDeliveries, vehicles: loadVehicles, drivers: loadDrivers, ratings: loadRatings, notifications: loadNotifications, profile: renderProfile })[name]();
+        ({ requests: loadRequests, deliveries: loadDeliveries, vehicles: loadVehicles, drivers: loadDrivers, notifications: loadNotifications, profile: () => { renderProfile(); loadRatings().then(() => { if (toRatings) document.getElementById("ratings-section").scrollIntoView({ behavior: "smooth", block: "start" }); }).catch(() => {}); } })[name]();
       }
       document.addEventListener("click", (e) => {
         const a = e.target.closest("[data-tab-link]");
@@ -192,6 +207,43 @@
           : me.is_available ? emptyCard("No requests right now", "We'll notify you when one comes in.", "waiting") : emptyCard("You're offline", "Go online to get requests.", "offline");
         list.querySelectorAll("[data-request]").forEach((b) => b.addEventListener("click", () => openBooking(b.dataset.request)));
         loadStats();
+        loadRecent();
+      }
+
+      // Requests sent to you in the chosen period and what became of them.
+      const RECENT_PERIODS = [["day", "Day"], ["week", "Week"], ["month", "Month"], ["year", "Year"]];
+      const OUTCOME = {
+        open: ["Open", "so-open"],
+        accepted: ["You accepted", "so-done"],
+        declined: ["You declined", "so-off"],
+        taken: ["Taken by another provider", "so-off"],
+        reassigned: ["Reassigned", "so-off"],
+        closed: ["No longer needed", "so-off"],
+      };
+      let recentPeriod = "week";
+      async function loadRecent() {
+        const card = document.getElementById("recent-card");
+        document.getElementById("recent-period").innerHTML = RECENT_PERIODS.map(([k, l]) => `<button type="button" data-period="${k}" class="${k === recentPeriod ? "active" : ""}" aria-pressed="${k === recentPeriod}">${l}</button>`).join("");
+        document.querySelectorAll("#recent-period [data-period]").forEach((b) => b.addEventListener("click", () => { recentPeriod = b.dataset.period; loadRecent(); }));
+        let res;
+        try { res = await transportApi(`/api/transport/requests/history?period=${recentPeriod}`); } catch { card.hidden = true; return; }
+        card.hidden = false;
+        const s = res.summary;
+        document.getElementById("recent-totals").innerHTML = `<span><b>${s.received}</b> received</span><span><b>${s.accepted}</b> accepted</span><span><b>${s.declined}</b> declined</span><span><b>${s.missed}</b> missed</span>${s.open ? `<span><b>${s.open}</b> still open</span>` : ""}`;
+        const box = document.getElementById("recent-list");
+        const periodWord = { day: "today", week: "in the last 7 days", month: "in the last month", year: "in the last year" }[recentPeriod];
+        if (!res.data.length) { box.innerHTML = `<p class="text-sm text-gray-500 p-4">No requests ${periodWord}.</p>`; return; }
+        box.innerHTML = `<table class="admin-table tp-hist"><thead><tr><th>Received</th><th>Request</th><th class="hidden md:table-cell">Route</th><th class="hidden lg:table-cell">Load</th><th class="text-right">Earning</th></tr></thead>
+          <tbody>${res.data.map((b) => { const [label, cls] = OUTCOME[b.outcome] || OUTCOME.closed; return `<tr data-recent="${b.id}" tabindex="0">
+            <td class="whitespace-nowrap text-gray-600">${escapeHtml(trWhen(b.offered_at))}</td>
+            <td><b class="text-gray-900">${escapeHtml(b.reference)}</b> <span class="so-pill ${cls}">${label}</span>${b.decline_reason ? `<small class="block text-gray-500">${escapeHtml(b.decline_reason)}</small>` : ""}<small class="block text-gray-500 md:hidden">${escapeHtml(b.from)} → ${escapeHtml(b.to)}</small></td>
+            <td class="hidden md:table-cell text-gray-700">${escapeHtml(b.from)} → ${escapeHtml(b.to)}</td>
+            <td class="hidden lg:table-cell text-gray-700">${escapeHtml(b.cargo_summary || "-")}</td>
+            <td class="text-right whitespace-nowrap">${kwacha(b.provider_earning)}</td></tr>`; }).join("")}</tbody></table>`;
+        box.querySelectorAll("[data-recent]").forEach((tr) => {
+          tr.addEventListener("click", () => openBooking(tr.dataset.recent));
+          tr.addEventListener("keydown", (e) => { if (e.key === "Enter") openBooking(tr.dataset.recent); });
+        });
       }
 
       // ---------------------------------------------------------- deliveries

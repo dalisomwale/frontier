@@ -7902,3 +7902,18 @@ main.has-view ~ * .tp-switch, body:has(main.has-view) .portal-hero .tp-switch { 
 .offer-toast-title { margin-top: 10px; font-size: 15px; font-weight: 700; line-height: 1.35; color: #10231a; }
 .offer-toast-body { margin-top: 4px; font-size: 13.5px; line-height: 1.45; color: #4b5563; }
 .offer-toast.is-warn .offer-toast-tag { background: #fee2e2; color: #991b1b; }
+
+/* Transport provider > Vehicles: two per row on phones, compact cards */
+@media (max-width: 640px) {
+  .tp-vehicles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .tp-vehicle img { height: 104px; }
+  .tp-vehicle-body { padding: 10px; font-size: 13px; }
+  .tp-vehicle-body > div:first-child { flex-wrap: wrap; row-gap: 4px; }
+  .tp-vehicle-body b { font-size: 14px; word-break: break-word; }
+  .tp-vehicle-body .so-pill { font-size: 11px; padding: 2px 8px; }
+  .tp-vehicle-body .text-sm { font-size: 12.5px; }
+  .tp-vehicle-body .tr-warn-box, .tp-vehicle-body .tr-note-box { font-size: 12px; padding: 6px 8px; }
+  .tp-vehicle-body .tr-actions { display: grid; grid-template-columns: 1fr; gap: 6px; }
+  .tp-vehicle-body .tr-actions .acc-mini-btn { width: 100%; justify-content: center; padding: 7px 8px; font-size: 12.5px; }
+  .tp-vehicles > .empty-state { grid-column: 1 / -1; }
+}
