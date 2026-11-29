@@ -23,6 +23,7 @@ function groupOf(status) {
 // What each kind of party is called in the history.
 const EVENT_LABELS = {
   driver_assigned: "Driver assigned",
+  code_locked: "Wrong delivery codes: entry paused",
   created: "Transport booked at checkout",
   payment_confirmed: "Payment confirmed",
   offers_sent: "Request sent to transport providers",
@@ -135,6 +136,9 @@ async function quantitiesRows(conn, bookingId) {
 
 // Everything about one booking, for `role`. opts.offer: the provider hasn't
 // been assigned (only the request is shown).
+// The buyer sees their delivery code from acceptance until it's delivered.
+const CODE_SHOWN = new Set(["provider_accepted", "vehicle_selected", "awaiting_collection", "collection_submitted", "collection_confirmed", "in_transit", "arrived"]);
+
 async function detail(b, role, { offer = null, conn = pool } = {}) {
   const isAdmin = role === "admin";
   const assignedProvider = role === "provider" && !offer;
@@ -156,6 +160,8 @@ async function detail(b, role, { offer = null, conn = pool } = {}) {
     band: b.band_max_km === null ? `Above ${Number(b.band_min_km)} km` : `${Number(b.band_min_km)} – ${Number(b.band_max_km)} km`,
     fee: role === "provider" ? undefined : num(b.fee),
     provider_earning: role === "provider" || isAdmin ? num(b.provider_earning) : undefined,
+    // The delivery code: never shown to the provider or the seller.
+    handover_code: isAdmin || (role === "customer" && CODE_SHOWN.has(b.status)) ? b.handover_code || null : undefined,
     // Both physical addresses are shown to everyone involved; phone numbers,
     // the receiver and exact map points only to those who need them.
     pickup: {
@@ -260,7 +266,7 @@ async function detail(b, role, { offer = null, conn = pool } = {}) {
     const [[c]] = await conn.query("SELECT full_name, email, phone, buyer_id FROM checkouts WHERE id = ?", [b.checkout_id]);
     out.customer = c ? { name: c.full_name, email: c.email, phone: c.phone, buyer_id: c.buyer_id } : null;
     out.seller_id = b.seller_id;
-    out.alerts = { unaccepted_alert_at: b.unaccepted_alert_at, delay_alert_at: b.delay_alert_at };
+    out.alerts = { unaccepted_alert_at: b.unaccepted_alert_at, delay_alert_at: b.delay_alert_at, code_failures: b.handover_failures, code_locked_until: b.handover_locked_until };
   }
   return out;
 }

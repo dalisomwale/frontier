@@ -730,6 +730,11 @@ CREATE TABLE IF NOT EXISTS transport_bookings (
   vehicle_registration     VARCHAR(30) NULL,
   vehicle_type             VARCHAR(60) NULL,
   on_hold                  TINYINT(1) NOT NULL DEFAULT 0,
+  -- The buyer's 4-digit delivery code: the provider enters it to mark the
+  -- goods delivered (proof of handover). Wrong tries pause entry for a while.
+  handover_code            CHAR(4) NULL,
+  handover_failures        TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  handover_locked_until    DATETIME NULL,
   created_at               TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at               TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_tb_provider FOREIGN KEY (provider_id)

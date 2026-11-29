@@ -347,6 +347,7 @@
             <h2 class="txd-card-title">Delivery ${escapeHtml(d.reference)}</h2>
             ${trProgressHtml(d.status)}
             ${trProviderHtml(d)}
+            ${d.handover_code ? `<div class="code-card mt-4"><p class="code-card-label">Your Delivery Code</p><p class="code-card-digits" aria-label="Delivery code ${d.handover_code.split("").join(" ")}">${d.handover_code.split("").map((n) => `<span>${n}</span>`).join("")}</p><p class="code-card-note">Give this code to the driver only once your animals or feed have been handed over to you. Never share it before.</p></div>` : ""}
             ${d.status === "awaiting_confirmation" ? `<div class="acc-card-ok acc-card mt-4"><p class="text-sm text-gray-700">Your order has arrived. Please confirm if everything is okay, or report a problem if not. Thank you for purchasing with Frontier.</p>
               <div class="tr-actions mt-3"><button type="button" class="acc-btn" data-d-confirm>Everything Is Fine</button><button type="button" class="acc-mini-btn" data-d-dispute>Report A Delivery Problem</button></div></div>` : ""}
             ${dispute ? `<div class="${dispute.status === "open" ? "tr-warn-box" : "tr-note-box"} mt-4"><b>${dispute.status === "open" ? "You reported a problem" : `Your report was resolved: ${dispute.resolution === "refund" ? "refund" : "delivered"}`}</b><p class="mt-1">${escapeHtml(dispute.description)}</p>${dispute.resolution_note ? `<p class="mt-1">Frontier: ${escapeHtml(dispute.resolution_note)}</p>` : ""}</div>` : ""}

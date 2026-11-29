@@ -1099,7 +1099,7 @@ router.post("/bookings/:id/arrive", requireProvider, requireApproved, onlyAssign
 router.post("/bookings/:id/delivery", requireProvider, requireApproved, onlyAssigned, uploadTransportPhotos, async (req, res, next) => {
   try {
     await bookings.providerDelivered(req.who, positiveInt(req.params.id), req.files, req.body);
-    res.json({ success: true, message: "Delivered. The buyer has been told." });
+    res.json({ success: true, message: "Delivery code confirmed. The buyer has been told." });
   } catch (error) {
     next(error);
   }

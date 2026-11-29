@@ -205,12 +205,14 @@
           c.refunded ? `<button type="button" class="acc-btn" data-act="refunded">Mark Refunded</button>` : "",
           c.pay_provider ? `<button type="button" class="acc-btn" data-act="provider-paid">Mark provider paid · ${kwacha(d.money.provider_earning)}</button>` : "",
           c.release ? `<button type="button" class="acc-mini-btn" data-act="release">Reassign (take back from provider)</button>` : "",
+          c.mark_delivered ? `<button type="button" class="acc-mini-btn" data-act="delivered">Mark Delivered (Buyer Confirmed)</button>` : "",
           c.cancel ? `<button type="button" class="acc-mini-btn text-red-700" data-act="cancel">${d.status === "pending_payment" ? "Cancel" : "Cancel and refund the fee"}</button>` : "",
         ].filter(Boolean).join("");
         view.body.innerHTML = `
           <div class="sv-head"><h1 class="admin-view-title !mb-0">${escapeHtml(d.reference)} · ${escapeHtml(d.pickup.address || d.pickup.district || d.pickup.label)} → ${escapeHtml(d.destination.address || d.destination.district)}</h1>${trPill(d, true)}</div>
           ${trProgressHtml(d.status)}
           ${d.on_hold ? `<p class="tr-warn-box mb-4">Held back from providers by Frontier.</p>` : ""}
+          ${d.alerts.code_locked_until && new Date(d.alerts.code_locked_until) > new Date() ? `<p class="tr-warn-box mb-4">The provider entered too many wrong delivery codes. Entry is paused until ${escapeHtml(when(d.alerts.code_locked_until))}. Call the buyer; if they have their order, use "Mark Delivered".</p>` : ""}
           ${d.alerts.delay_alert_at && ["in_transit", "arrived"].includes(d.status) ? `<p class="tr-warn-box mb-4">Delay alert sent ${escapeHtml(when(d.alerts.delay_alert_at))}: no recent GPS, or the trip is taking much longer than the route.</p>` : ""}
           ${dispute ? `<div class="${dispute.status === "open" ? "tr-warn-box" : "tr-note-box"} mb-4"><b>${dispute.status === "open" ? "Open dispute" : `Dispute resolved: ${escapeHtml(dispute.resolution)}`} · ${escapeHtml((d.dispute_reasons || {})[dispute.reason] || dispute.reason)}</b><p class="mt-1">${escapeHtml(dispute.description)}</p>${dispute.resolution_note ? `<p class="mt-1">Outcome: ${escapeHtml(dispute.resolution_note)} (${escapeHtml(dispute.resolved_by || "")}, ${escapeHtml(when(dispute.resolved_at))})</p>` : ""}</div>` : ""}
           <div class="tr-two">
@@ -224,6 +226,7 @@
               <div class="acc-card"><h2 class="txd-card-title">Delivery</h2>${trFactsHtml(d, { role: "admin" })}
                 <ul class="tr-qty mt-3">${d.orders.map((o) => `<li><a class="acc-link" href="/admin/orders?id=${o.id}">${escapeHtml(o.reference)}</a><span>${escapeHtml(o.title)}${o.cancelled ? " (cancelled)" : ""}</span><b>${escapeHtml(o.units)} · ${kwacha(o.total)}</b></li>`).join("")}</ul>
                 <p class="text-sm mt-3">Checkout <a class="acc-link" href="/admin/transactions?id=${d.checkout_id}">${escapeHtml(d.checkout_reference)}</a></p>
+                ${d.handover_code ? `<p class="text-sm mt-1">Buyer's delivery code: <b style="letter-spacing:.2em">${escapeHtml(d.handover_code)}</b> <span class="text-gray-500">(give it only to the buyer)</span></p>` : ""}
               </div>
               <div class="acc-card"><h2 class="txd-card-title">Provider</h2>${d.provider ? `${trProviderHtml(d)}<p class="text-sm mt-2"><a class="acc-link" href="/admin/transport-providers?id=${d.provider.id}">Open provider</a></p>` : `<p class="text-sm text-gray-600">Not assigned.</p>`}
                 ${d.rating ? `<p class="mt-3"><b>Buyer's rating:</b> ${trStarsHtml(d.rating.stars)}${d.rating.hidden ? " (hidden)" : ""}</p>${d.rating.feedback ? `<p class="text-sm text-gray-700">"${escapeHtml(d.rating.feedback)}"</p>` : ""}` : ""}
@@ -294,6 +297,11 @@
           if (name === "provider-paid") {
             const reference = await trPrompt({ title: `Pay ${d.provider.name} ${kwacha(d.money.provider_earning)}?`, label: "Payment reference", required: true, multiline: false, confirmText: "Mark paid" });
             if (reference) await post("provider-paid", { reference });
+            return;
+          }
+          if (name === "delivered") {
+            const note = await trPrompt({ title: "Mark as delivered without the code?", label: "How was it confirmed? (e.g. the buyer confirmed by phone that they received everything)", required: true, confirmText: "Mark Delivered" });
+            if (note) await post("delivered", { note });
             return;
           }
           if (name === "resolve") return openResolve(d);

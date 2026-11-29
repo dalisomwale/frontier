@@ -19,6 +19,7 @@
 // When the buyer confirms, the booking's orders are recorded as delivered,
 // received and handed over in one go, so the seller's payout continues
 // exactly as for self-collected orders (Admin > Payouts).
+const crypto = require("crypto");
 const pool = require("../../db");
 const core = require("./core");
 const notify = require("./notify");
@@ -90,6 +91,67 @@ function invalid(errors, message = "Please correct the highlighted fields.") {
 async function loadBooking(id, conn = pool) {
   const [[b]] = await conn.query("SELECT * FROM transport_bookings WHERE id = ?", [id]);
   return b || null;
+}
+
+// ------------------------------------------------------- delivery code
+// Each delivery has a 4-digit code that only the buyer (and Frontier) can
+// see. The provider must enter it to mark the goods delivered: proof that the
+// buyer received them. After CODE_TRIES wrong codes, entry pauses.
+const CODE_TRIES = 5;
+const CODE_PAUSE_MIN = 15;
+
+async function handoverCode(bookingId, conn = pool) {
+  const [[row]] = await conn.query("SELECT handover_code FROM transport_bookings WHERE id = ?", [bookingId]);
+  if (!row) return null;
+  if (row.handover_code) return row.handover_code;
+  const code = String(crypto.randomInt(0, 10000)).padStart(4, "0");
+  await conn.query("UPDATE transport_bookings SET handover_code = ? WHERE id = ? AND handover_code IS NULL", [code, bookingId]);
+  const [[again]] = await conn.query("SELECT handover_code FROM transport_bookings WHERE id = ?", [bookingId]);
+  return again.handover_code;
+}
+
+const pauseEnds = (at) => new Date(at).toLocaleTimeString("en-GB", { timeZone: process.env.APP_TIMEZONE || "Africa/Lusaka", hour: "2-digit", minute: "2-digit" });
+
+// Throws unless `entered` is the buyer's code. Wrong tries are counted.
+async function checkHandoverCode(b, entered, who) {
+  if (!b.handover_code) {
+    // A delivery from before codes existed: send the buyer theirs now.
+    const code = await handoverCode(b.id);
+    notify.customer({ ...b, handover_code: code }, {
+      title: `Your delivery code: ${code} (${bookingRef(b.id)})`,
+      body: `Give the driver this code once your order has been handed over to you: ${code}.`,
+      subject: `Your delivery code for ${bookingRef(b.id)}`,
+      heading: "Your delivery code",
+      paragraphs: ["The driver needs this code to mark your order as delivered. Give it to them only once your animals or feed have been handed over to you."],
+      rows: [["Delivery code", code]],
+    });
+    throw conflict("The buyer has just been sent their delivery code. Ask them for it, then try again.");
+  }
+  if (b.handover_locked_until && new Date(b.handover_locked_until) > new Date()) {
+    throw conflict(`Too many wrong codes. Try again after ${pauseEnds(b.handover_locked_until)}, or call Frontier for help.`);
+  }
+  const code = String(entered || "").replace(/\D/g, "");
+  if (!code) throw invalid({ code: "Enter the buyer's 4-digit delivery code." });
+  if (code.length === 4 && crypto.timingSafeEqual(Buffer.from(code), Buffer.from(b.handover_code))) return;
+  await pool.query(
+    `UPDATE transport_bookings SET
+       handover_locked_until = IF(handover_failures + 1 >= ?, NOW() + INTERVAL ? MINUTE, handover_locked_until),
+       handover_failures = IF(handover_failures + 1 >= ?, 0, handover_failures + 1)
+     WHERE id = ?`,
+    [CODE_TRIES, CODE_PAUSE_MIN, CODE_TRIES, b.id],
+  );
+  const fresh = await loadBooking(b.id);
+  if (fresh.handover_locked_until && new Date(fresh.handover_locked_until) > new Date()) {
+    await core.logEvent(pool, b.id, { event: "code_locked", actor: "provider", actorName: who.name, detail: `${CODE_TRIES} wrong delivery codes entered. Entry paused for ${CODE_PAUSE_MIN} minutes.` });
+    notify.team(fresh, {
+      subject: `Wrong delivery codes: ${bookingRef(b.id)}`,
+      heading: "A provider entered the wrong delivery code several times",
+      paragraphs: [`${who.name} entered ${CODE_TRIES} wrong codes for this delivery, so entry is paused for ${CODE_PAUSE_MIN} minutes.`, "Please call the buyer and the provider. If the buyer confirms they received their order, you can mark it delivered from the delivery page."],
+    });
+    throw conflict(`Too many wrong codes. Try again after ${pauseEnds(fresh.handover_locked_until)}, or call Frontier for help.`);
+  }
+  const left = CODE_TRIES - fresh.handover_failures;
+  throw invalid({ code: `That code isn't right. Ask the buyer for the code in their order (${left} ${left === 1 ? "try" : "tries"} left).` });
 }
 
 const liveOrders = (orders) => orders.filter((o) => o.status !== "cancelled");
@@ -646,11 +708,23 @@ async function providerCollected(who, bookingId, files, body = {}) {
 // comment needed. The buyer is told; the delivery completes by itself after
 // the settings' time unless the buyer reports a problem (or straight away
 // with 0 hours).
-async function providerDelivered(who, bookingId, files, body = {}) {
+//
+// The provider must enter the buyer's delivery code. Frontier (admin) can
+// mark it delivered without the code, with a note of how it was confirmed
+// (e.g. the buyer confirmed by phone).
+async function providerDelivered(who, bookingId, files, body = {}, { admin = null } = {}) {
   const b0 = await loadBooking(bookingId);
   if (!b0) throw notFound("Delivery not found.");
-  mustOwn(b0, who);
+  if (!admin) mustOwn(b0, who);
   if (!TRACKING.includes(b0.status)) throw conflict(`The delivery can be recorded once it's on the way (now: "${STATUS_LABELS[b0.status]}").`);
+  const adminNote = admin ? cleanNote(body.note, 500) : null;
+  if (admin && !adminNote) throw invalid({ note: "Say how the delivery was confirmed (e.g. the buyer confirmed by phone)." });
+  if (!admin) await checkHandoverCode(b0, body.code, who);
+  let by = who.name;
+  if (admin) {
+    const [[p]] = await pool.query("SELECT name FROM transport_providers WHERE id = ?", [b0.provider_id]);
+    by = p ? p.name : "The transport provider";
+  }
   // A comment is optional now (older app versions still send one).
   const c = body.comment ? readComment(body, DELIVERY_NOTES) : { errors: {}, problem: false, note: "Delivered." };
   if (Object.keys(c.errors).length) throw invalid(c.errors);
@@ -661,24 +735,28 @@ async function providerDelivered(who, bookingId, files, body = {}) {
   let orders = null;
   try {
     await core.withBooking(bookingId, async (conn, b) => {
-      mustOwn(b, who);
+      if (!admin) mustOwn(b, who);
       if (!TRACKING.includes(b.status)) throw conflict("The delivery has already been recorded.");
-      if (b.status === "in_transit") await core.transition(conn, b, "arrived", { event: "arrived", actor: "provider", actorName: who.name, detail: `${who.name} arrived at the destination.`, set: { arrived_at: { raw: "NOW()" } } });
-      await insertSubmission(conn, b.id, { stage: "provider_delivery", party: "provider", actorName: who.name, note: c.note, discrepancy: c.problem, point });
+      const actor = admin ? "admin" : "provider";
+      if (b.status === "in_transit") await core.transition(conn, b, "arrived", { event: "arrived", actor, actorName: who.name, detail: `${by} arrived at the destination.`, set: { arrived_at: { raw: "NOW()" } } });
+      await insertSubmission(conn, b.id, { stage: "provider_delivery", party: admin ? "admin" : "provider", actorName: who.name, note: admin ? adminNote : c.note, discrepancy: c.problem, point });
       if (saved.length) await storePhotos(conn, b.id, "provider_delivery", "provider", saved, point);
-      await core.transition(conn, b, "delivery_submitted", { event: "delivery_submitted", actor: "provider", actorName: who.name, detail: `${who.name} delivered the goods.${c.problem ? ` ${c.note}` : ""}`, set: { delivery_submitted_at: { raw: "NOW()" } } });
+      await conn.query("UPDATE transport_bookings SET handover_failures = 0, handover_locked_until = NULL WHERE id = ?", [b.id]);
+      const proof = admin ? `Marked delivered by ${who.name} (Frontier) without the delivery code: ${adminNote}` : `${by} delivered the goods. The buyer's delivery code was confirmed.`;
+      await core.transition(conn, b, "delivery_submitted", { event: "delivery_submitted", actor, actorName: who.name, detail: `${proof}${c.problem ? ` ${c.note}` : ""}`, set: { delivery_submitted_at: { raw: "NOW()" } } });
       await core.transition(conn, b, "awaiting_confirmation", { event: "awaiting_confirmation", actor: "system", detail: settings.auto_complete_hours ? `Completes automatically in ${settings.auto_complete_hours} hour${settings.auto_complete_hours === 1 ? "" : "s"} unless the buyer reports a problem.` : "Completing now." });
       if (!settings.auto_complete_hours && !c.problem) {
         await core.transition(conn, b, "completed", { event: "auto_completed", actor: "system", detail: "Completed on delivery.", set: { completed_at: { raw: "NOW()" } } });
         orders = await completeOrders(conn, b, null);
       }
-      if (point) await recordPoint(conn, b, who.id, { ...point, recorded_at: body.recorded_at });
+      if (point && !admin) await recordPoint(conn, b, who.id, { ...point, recorded_at: body.recorded_at });
     });
   } catch (error) {
     dropPhotos(saved);
     throw error;
   }
   const b = await loadBooking(bookingId);
+  if (admin) notify.provider(b.provider_id, b, { title: `Marked delivered: ${bookingRef(b.id)}`, body: `Frontier marked this delivery as delivered: ${adminNote}` });
   if (orders) {
     afterCompleted(b, orders, { auto: true });
     return b;
@@ -690,16 +768,16 @@ async function providerDelivered(who, bookingId, files, body = {}) {
     subject: `Delivered: ${bookingRef(b.id)}`,
     heading: "Your order has arrived",
     paragraphs: [
-      `${who.name} has delivered your order.`,
+      `${by} has delivered your order.`,
       `Please check the animals or feed and confirm in your account if everything is okay, or report a problem if not. If we don't hear from you, the order completes automatically on ${until}.`,
       "Thank you for purchasing with Frontier.",
     ],
   });
-  notify.seller(b, { title: `Delivered: ${bookingRef(b.id)}`, body: `${who.name} delivered the goods to the buyer.`, subject: `Delivered: ${bookingRef(b.id)}`, heading: "Your goods have been delivered", paragraphs: [`${who.name} delivered the goods to the buyer. The order completes once the buyer confirms, or automatically on ${until} unless they report a problem; Frontier then pays you.`] });
+  notify.seller(b, { title: `Delivered: ${bookingRef(b.id)}`, body: `${by} delivered the goods to the buyer.`, subject: `Delivered: ${bookingRef(b.id)}`, heading: "Your goods have been delivered", paragraphs: [`${by} delivered the goods to the buyer. The order completes once the buyer confirms, or automatically on ${until} unless they report a problem; Frontier then pays you.`] });
   notify.team(b, {
     subject: `Delivered: ${bookingRef(b.id)}`,
     heading: "Goods delivered",
-    paragraphs: [`${who.name} delivered the goods.`, `Completes automatically on ${until} unless the buyer reports a problem.`],
+    paragraphs: [`${by} delivered the goods.`, `Completes automatically on ${until} unless the buyer reports a problem.`],
   });
   notify.live(b, "awaiting_confirmation");
   return b;
@@ -754,7 +832,18 @@ async function start(who, bookingId, body = {}) {
     if (point) await recordPoint(conn, b, who.id, { ...point, accuracy: body.accuracy, speed: body.speed, heading: body.heading, recorded_at: body.recorded_at });
   });
   const b = await loadBooking(bookingId);
-  notify.customer(b, { title: `Your delivery is on its way (${bookingRef(b.id)})`, body: "Follow it live in your order.", subject: `On its way: delivery ${bookingRef(b.id)}`, heading: "Your delivery is on its way", paragraphs: ["The transport provider has started the delivery. You can see where it is in your account; the position comes from the provider's phone."], rows: [["Vehicle", `${b.vehicle_registration} (${b.vehicle_type})`]] });
+  const code = await handoverCode(b.id);
+  notify.customer(b, {
+    title: `Your delivery is on its way (${bookingRef(b.id)})`,
+    body: `Follow it live in your order. Your delivery code is ${code}: give it to the driver only once your order has been handed over to you.`,
+    subject: `On its way: delivery ${bookingRef(b.id)}`,
+    heading: "Your delivery is on its way",
+    paragraphs: [
+      "The transport provider has started the delivery. You can see where it is in your account; the position comes from the provider's phone.",
+      `Your delivery code is ${code}. The driver needs it to mark your order as delivered. Give it to them only once your animals or feed have been handed over to you, and never before.`,
+    ],
+    rows: [["Delivery code", code], ["Vehicle", `${b.vehicle_registration} (${b.vehicle_type})`]],
+  });
   notify.seller(b, { title: `Delivery ${bookingRef(b.id)} has started`, body: "You can follow it in your orders." });
   notify.live(b, "in_transit");
   return b;
@@ -1180,7 +1269,7 @@ async function ratePlatform(buyer, checkoutId, body = {}) {
 
 module.exports = {
   ACCEPTABLE, COLLECTING, TRACKING, MOVING, DISPUTE_REASONS, COLLECTION_NOTES, DELIVERY_NOTES,
-  providerCollected, providerDelivered, autoComplete,
+  providerCollected, providerDelivered, autoComplete, handoverCode,
   loadBooking, insertBookings, onPaid, orderCancelled,
   accept, decline, release, sendToProviders,
   sellerReady, submitCollection, confirmCollection,

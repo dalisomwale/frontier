@@ -169,6 +169,9 @@ async function adminActions(b) {
     seller_record: false,
     // An older delivery stuck waiting for the seller's confirmation.
     confirm_collection: b.status === "collection_submitted" && subs.has("provider_collection"),
+    // When the buyer can't give the driver the code: Frontier confirms with
+    // the buyer (e.g. by phone) and marks it delivered.
+    mark_delivered: bookings.TRACKING.includes(b.status),
   };
 }
 
@@ -237,6 +240,7 @@ router.post("/bookings/:id/assign", act((req, b) => {
 router.post("/bookings/:id/release", act((req, b) => bookings.release(req.admin, b.id, req.body.reason), "Taken back from the provider and offered again."));
 router.post("/bookings/:id/cancel", act((req, b) => bookings.cancel(req.admin, b.id, req.body.reason), (b) => (b.status === "refund_pending" ? "Cancelled. The transport fee is marked for refund." : "Cancelled.")));
 router.post("/bookings/:id/resolve", act((req, b) => bookings.resolve(req.admin, b.id, req.body.resolution, req.body.note), (b) => (b.status === "completed" ? "Resolved: delivery completed." : "Resolved: refund pending.")));
+router.post("/bookings/:id/delivered", act((req, b) => bookings.providerDelivered({ party: "admin", id: req.admin.id, name: req.admin.name }, b.id, [], { note: req.body.note }, { admin: req.admin }), "Marked delivered. The buyer, seller and provider have been told."));
 router.post("/bookings/:id/refunded", act((req, b) => bookings.markRefunded(req.admin, b.id, req.body.reference), "Marked as refunded. The buyer has been told."));
 router.post("/bookings/:id/provider-paid", act((req, b) => bookings.markProviderPaid(req.admin, b.id, req.body.reference), "Provider marked as paid."));
 router.post("/bookings/:id/seller-ready", act((req, b) => bookings.sellerReady(adminWho(req), b.id), "Marked ready. The provider has been told."));

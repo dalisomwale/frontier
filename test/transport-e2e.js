@@ -422,8 +422,18 @@ function client(base, header) {
     ok(tracking && tracking.success, "the buyer can follow the delivery", tracking);
     const arrived = await drv("POST", `/api/transport/bookings/${bk.id}/arrive`, { lat: -15.42, lng: 28.32 });
     ok(arrived.status === 200, "the driver marks arrival", arrived.body);
-    const delivered = await drv("POST", `/api/transport/bookings/${bk.id}/delivery`, pf({ comment: "ok", lat: -15.42, lng: 28.32 }, [["images", photo, "handed.png", "image/png"]]), { form: true });
-    ok(delivered.status === 200, "the driver records the delivery", delivered.body);
+    // Proof of delivery: the buyer's 4-digit code, never shown to the driver.
+    const buyerView = (await buyer("GET", `/api/buyer/deliveries/${bk.id}`)).body.data;
+    ok(/^\d{4}$/.test(buyerView.handover_code || ""), "the buyer sees their delivery code", buyerView.handover_code);
+    const driverView = (await drv("GET", `/api/transport/bookings/${bk.id}`)).body.data;
+    ok(driverView.handover_code === undefined, "the driver never sees the code");
+    const noCode = await drv("POST", `/api/transport/bookings/${bk.id}/delivery`, { lat: -15.42, lng: 28.32 });
+    ok(noCode.status === 422 && noCode.body.errors.code, "delivering needs the buyer's code", noCode.body);
+    const wrongCode = buyerView.handover_code === "0000" ? "1111" : "0000";
+    const badCode = await drv("POST", `/api/transport/bookings/${bk.id}/delivery`, { code: wrongCode });
+    ok(badCode.status === 422 && /tries left/.test(badCode.body.errors.code), "a wrong code is refused", badCode.body);
+    const delivered = await drv("POST", `/api/transport/bookings/${bk.id}/delivery`, { code: buyerView.handover_code, lat: -15.42, lng: 28.32 });
+    ok(delivered.status === 200, "the driver records the delivery with the buyer's code", delivered.body);
     const [atConfirm] = await q("SELECT status FROM transport_bookings WHERE id = ?", [bk.id]);
     ok(atConfirm.status === "awaiting_confirmation", "the delivery waits for the buyer", atConfirm);
     const rateEarly = await buyer("POST", `/api/buyer/deliveries/${bk.id}/rating`, { stars: 5 });

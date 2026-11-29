@@ -7860,3 +7860,12 @@ main.has-view ~ * .tp-switch, body:has(main.has-view) .portal-hero .tp-switch { 
 /* Empty messages, everywhere: cartoon, the main message, then one short line. */
 .empty-state > p.font-semibold { font-size: 15px; font-weight: 700; color: #111827; margin: 0; }
 .empty-state > p.font-semibold + p.text-sm { margin: 4px auto 0; max-width: 28rem; font-size: 13.5px; line-height: 1.5; color: #6b7280; }
+
+/* Delivery code: the buyer's card and the provider's entry box */
+.code-card { padding: 16px; border-radius: 14px; background: #f0f9e8; border: 1px dashed #86c46b; text-align: center; }
+.code-card-label { font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #3f6b2f; }
+.code-card-digits { display: flex; justify-content: center; gap: 8px; margin-top: 8px; }
+.code-card-digits span { display: inline-grid; place-items: center; width: 46px; height: 54px; border-radius: 10px; background: #fff; border: 1px solid #cfe3c3; font-size: 28px; font-weight: 800; color: #10231a; font-variant-numeric: tabular-nums; }
+.code-card-note { margin-top: 10px; font-size: 13px; color: #4b5563; line-height: 1.45; }
+.code-input { display: block; width: 100%; margin-top: 16px; height: 60px; border-radius: 12px; border: 1px solid #d1d5db; text-align: center; font-size: 30px; font-weight: 800; letter-spacing: 0.5em; padding-left: 0.5em; color: #10231a; font-variant-numeric: tabular-nums; }
+.code-input:focus { outline: 2px solid #166534; outline-offset: 1px; border-color: transparent; }
