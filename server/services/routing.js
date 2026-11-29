@@ -34,6 +34,11 @@ function problem() {
   return null;
 }
 
+// OpenRouteService (run by HeiGIT). api.openrouteservice.org was switched off
+// on 2026-11-24; routing is now under /openrouteservice and place search
+// under /pelias on api.heigit.org. ORS_BASE_URL overrides it if it moves again.
+const ORS_BASE = (process.env.ORS_BASE_URL || "https://api.heigit.org").replace(/\/+$/, "");
+
 class RoutingError extends Error {
   constructor(message, { noRoute = false } = {}) {
     super(message);
@@ -121,7 +126,7 @@ function thin(points, max = 400) {
 
 const providers = {
   async ors(from, to) {
-    const body = await request("https://api.openrouteservice.org/v2/directions/driving-car/geojson", {
+    const body = await request(`${ORS_BASE}/openrouteservice/v2/directions/driving-car/geojson`, {
       method: "POST",
       headers: { Authorization: process.env.ORS_API_KEY, "Content-Type": "application/json", Accept: "application/json, application/geo+json" },
       body: JSON.stringify({ coordinates: [[Number(from.lng), Number(from.lat)], [Number(to.lng), Number(to.lat)]] }),
@@ -173,7 +178,7 @@ const providers = {
 const matrices = {
   async ors(sources, dests) {
     const locations = [...sources, ...dests].map((p) => [Number(p.lng), Number(p.lat)]);
-    const body = await request("https://api.openrouteservice.org/v2/matrix/driving-car", {
+    const body = await request(`${ORS_BASE}/openrouteservice/v2/matrix/driving-car`, {
       method: "POST",
       headers: { Authorization: process.env.ORS_API_KEY, "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({
@@ -358,7 +363,7 @@ async function backup(q, opts = {}) {
 
 async function mainGeocode(name, q) {
   if (name === "ors") {
-    const body = await request(`https://api.openrouteservice.org/geocode/search?${new URLSearchParams({ api_key: process.env.ORS_API_KEY, text: q, "boundary.country": "ZM", size: "6" })}`);
+    const body = await request(`${ORS_BASE}/pelias/v1/search?${new URLSearchParams({ api_key: process.env.ORS_API_KEY, text: q, "boundary.country": "ZM", size: "6" })}`);
     return ((body && body.features) || []).map((f) => ({ label: f.properties && f.properties.label, lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1] }));
   }
   if (name === "google") {
@@ -451,7 +456,7 @@ async function suggest(query, focus = null) {
     if (name === "ors") {
       const params = { api_key: process.env.ORS_API_KEY, text: q, "boundary.country": "ZM", size: "7" };
       if (focus && validPoint(focus)) Object.assign(params, { "focus.point.lat": String(focus.lat), "focus.point.lon": String(focus.lng) });
-      const body = await request(`https://api.openrouteservice.org/geocode/autocomplete?${new URLSearchParams(params)}`);
+      const body = await request(`${ORS_BASE}/pelias/v1/autocomplete?${new URLSearchParams(params)}`);
       out = ((body && body.features) || []).map((f) => {
         const p = f.properties || {};
         const province = provinceOfName(p.region);

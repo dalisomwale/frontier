@@ -126,6 +126,8 @@ async function plan(items, dest, { checkProviders = true, size = null } = {}) {
         ? `There's no road route from ${where(out.pickup)} to the delivery point.`
         : "We couldn't work out the road distance just now. Please try again in a moment.";
       out.routing_error = error.message;
+      // Logged so the team can see why (quota, timeout, a pickup point off the road...).
+      console.error(`Transport quote: road distance failed for ${g.seller_label} (pickup ${out.pickup.lat},${out.pickup.lng} → ${destPoint.lat},${destPoint.lng}): ${error.message}`);
       continue;
     }
     out.distance_km = r.km;
