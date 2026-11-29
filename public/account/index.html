@@ -756,12 +756,13 @@
 
       function listen() {
         if (!window.EventSource) return;
+        window.buyerGoTo = goTo;
         const es = new EventSource("/api/buyer/events");
         es.addEventListener("ready", (e) => setBadge("notifications", JSON.parse(e.data).unread));
         es.addEventListener("notification", (e) => {
           const { notification, unread } = JSON.parse(e.data);
           setBadge("notifications", unread);
-          showNotification(notification.title, "info");
+          if (!buyerDeliveryCard(notification)) showNotification(notification.title, "info");
           if (!document.getElementById("tab-notifications").hidden) loadNotifications();
         });
         es.addEventListener("transport", async (e) => {

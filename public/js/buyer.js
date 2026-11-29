@@ -94,3 +94,43 @@ async function initBuyerHeader() {
   }
 }
 document.addEventListener("DOMContentLoaded", initBuyerHeader);
+
+// ------------------------------------------------ live delivery updates
+// The transport provider's progress slides in from the top for the buyer
+// (deliveryNoticeCard, main.js). Updates that need them (arriving, arrived,
+// delivered) stay until closed.
+const BUYER_DELIVERY_STAGES = [
+  [/finding a transport provider|finding another/i, "Finding a provider", "search"],
+  [/provider assigned/i, "Provider assigned", "truck"],
+  [/on the way to collect/i, "Going to collect", "route"],
+  [/has been collected/i, "Collected", "check"],
+  [/on its way/i, "On its way", "truck"],
+  [/delivery code/i, "Your delivery code", "shield", { stay: true }],
+  [/arriving soon/i, "Arriving soon", "location", { stay: true }],
+  [/has arrived/i, "Arrived", "location", { stay: true }],
+  [/^delivered|please confirm/i, "Delivered", "check", { stay: true }],
+  [/is complete/i, "Completed", "check"],
+  [/refund done/i, "Refund", "wallet"],
+  [/cancel|report/i, "Delivery update", "alert", { tone: "warn" }],
+];
+function buyerDeliveryCard(notification) {
+  return deliveryNoticeCard(notification, BUYER_DELIVERY_STAGES, {
+    actionLabel: "View order",
+    open: (q) => {
+      if (typeof window.buyerGoTo !== "function" || !location.pathname.startsWith("/account")) return false;
+      window.buyerGoTo(q);
+    },
+  });
+}
+
+// On the shop pages, a signed-in buyer still hears about their deliveries.
+// (The account page has its own, fuller connection.)
+document.addEventListener("DOMContentLoaded", () => {
+  if (!window.EventSource || !buyerHinted() || location.pathname.startsWith("/account")) return;
+  const es = new EventSource("/api/buyer/events");
+  es.addEventListener("notification", (e) => {
+    try { buyerDeliveryCard(JSON.parse(e.data).notification); } catch {
+    }
+  });
+  es.onerror = () => { if (es.readyState === EventSource.CLOSED) es.close(); };
+});

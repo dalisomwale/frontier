@@ -142,6 +142,31 @@ function slideCard(opts = {}) {
   return { close };
 }
 
+// A notification about a delivery (its link has ?delivery=ID) as a sliding
+// card. stages: [[regex on the title, label, icon, options]] where options
+// is { tone: "warn", stay: true }. Returns false for other notifications.
+function deliveryNoticeCard(notification, stages, { actionLabel = "Follow delivery", open } = {}) {
+  const link = (notification && notification.link) || "";
+  if (!/[?&]delivery=\d+/.test(link)) return false;
+  const [, tag, icon, o = {}] = stages.find(([re]) => re.test(notification.title)) || [null, "Delivery update", "truck"];
+  slideCard({
+    key: `n-${notification.id}`,
+    tag,
+    icon,
+    tone: o.tone,
+    title: notification.title,
+    body: notification.body || "",
+    actionLabel,
+    autoHideMs: o.stay ? 0 : 12000,
+    onAction: () => {
+      const q = Object.fromEntries(new URL(link, location.origin).searchParams);
+      if (open && open(q, link) !== false) return;
+      window.location.href = link;
+    },
+  });
+  return true;
+}
+
 function showNotification(message, type = "info") {
   const colors = {
     success: "bg-green-600",

@@ -278,39 +278,25 @@ const sellerNotifications = {
 };
 
 // Delivery updates (the transport provider's progress) slide in from the
-// top. Returns false for other notifications, which use the usual toast.
-const DELIVERY_STAGES = [
+// top (deliveryNoticeCard, main.js). Other notifications use the usual toast.
+const SELLER_DELIVERY_STAGES = [
   [/will collect/i, "Provider assigned", "truck"],
   [/on the way to collect/i, "On the way to you", "route"],
-  [/arriving to collect/i, "Arriving now", "location"],
+  [/arriving to collect/i, "Arriving now", "location", { stay: true }],
   [/were collected|collection of/i, "Collected", "check"],
   [/has started/i, "Delivery started", "truck"],
   [/arrived at the destination/i, "Arrived at the buyer", "location"],
   [/^delivered|recorded$/i, "Delivered", "check"],
   [/is complete/i, "Completed", "check"],
-  [/reassigned|cancel/i, "Delivery update", "alert", "warn"],
+  [/reassigned|cancel/i, "Delivery update", "alert", { tone: "warn" }],
 ];
 function deliveryCard(notification) {
-  const link = notification.link || "";
-  const m = link.match(/[?&]delivery=(\d+)/);
-  if (!m || typeof slideCard !== "function") return false;
-  const stage = DELIVERY_STAGES.find(([re]) => re.test(notification.title)) || [null, "Delivery update", "truck"];
-  slideCard({
-    key: `n-${notification.id}`,
-    tag: stage[1],
-    icon: stage[2],
-    tone: stage[3],
-    title: notification.title,
-    body: notification.body || "",
-    actionLabel: "Follow delivery",
-    autoHideMs: 12000,
-    onAction: () => {
-      const q = Object.fromEntries(new URL(link, location.origin).searchParams);
-      if (typeof window.sellerGoTo === "function" && location.pathname.startsWith("/seller")) window.sellerGoTo(q);
-      else window.location.href = link;
+  return deliveryNoticeCard(notification, SELLER_DELIVERY_STAGES, {
+    open: (q) => {
+      if (typeof window.sellerGoTo !== "function" || !location.pathname.startsWith("/seller")) return false;
+      window.sellerGoTo(q);
     },
   });
-  return true;
 }
 
 function initSellerNotifications({ onNotification } = {}) {
