@@ -429,8 +429,9 @@ async function buyerBooking(req) {
 router.get("/deliveries/:id", requireBuyer, async (req, res, next) => {
   try {
     const b = await buyerBooking(req);
-    // The buyer's delivery code, made when they first need it.
-    if (transport.MOVING.includes(b.status) && !b.handover_code) b.handover_code = await transport.handoverCode(b.id);
+    // The delivery code is made when the delivery starts; this only covers a
+    // delivery that was already on the road before codes existed.
+    if (transport.TRACKING.includes(b.status) && !b.handover_code) b.handover_code = await transport.handoverCode(b.id);
     const data = await transportViews.detail(b, "customer");
     data.can = {
       confirm: b.status === "awaiting_confirmation",

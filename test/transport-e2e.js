@@ -407,10 +407,16 @@ function client(base, header) {
     ok(noComment.status === 422 && noComment.body.errors.comment, "and a comment on their condition", noComment.body);
     const early = await drv("POST", `/api/transport/bookings/${bk.id}/start`, {});
     ok(early.status === 409, "the delivery can't start before the collection is recorded", early.body);
+    const beforeCollect = (await buyer("GET", `/api/buyer/deliveries/${bk.id}`)).body.data;
+    ok(!beforeCollect.handover_code, "no delivery code before the goods are collected", beforeCollect.handover_code);
+    const [noCodeYet] = await q("SELECT handover_code FROM transport_bookings WHERE id = ?", [bk.id]);
+    ok(!noCodeYet.handover_code, "and none has been made yet", noCodeYet);
     const coll = await drv("POST", `/api/transport/bookings/${bk.id}/collection`, pf({ comment: "ok", lat: -15.33, lng: 28.68 }, [["images", photo, "goods.png", "image/png"]]), { form: true });
     ok(coll.status === 200, "the driver records the collection with a photo", coll.body);
     const [collected] = await q("SELECT status FROM transport_bookings WHERE id = ?", [bk.id]);
     ok(collected.status === "in_transit", "Collected confirms the collection and starts the delivery", collected);
+    const onWay = (await buyer("GET", `/api/buyer/deliveries/${bk.id}`)).body.data;
+    ok(/^\d{4}$/.test(onWay.handover_code || ""), "the code appears once the delivery is on the way", onWay.handover_code);
     const again = await drv("POST", `/api/transport/bookings/${bk.id}/collection`, pf({ comment: "ok" }, [["images", photo, "goods.png", "image/png"]]), { form: true });
     ok(again.status === 409, "the collection is recorded once", again.body);
     ok((await drv("POST", `/api/transport/bookings/${bk.id}/start`, {})).status === 409, "there's no separate Start step any more");

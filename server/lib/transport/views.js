@@ -136,8 +136,9 @@ async function quantitiesRows(conn, bookingId) {
 
 // Everything about one booking, for `role`. opts.offer: the provider hasn't
 // been assigned (only the request is shown).
-// The buyer sees their delivery code from acceptance until it's delivered.
-const CODE_SHOWN = new Set(["provider_accepted", "vehicle_selected", "awaiting_collection", "collection_submitted", "collection_confirmed", "in_transit", "arrived"]);
+// The buyer sees their delivery code only once the delivery has started (the
+// provider has collected and is on the way) until it's delivered.
+const CODE_SHOWN = new Set(["in_transit", "arrived"]);
 
 async function detail(b, role, { offer = null, conn = pool } = {}) {
   const isAdmin = role === "admin";
