@@ -7917,3 +7917,18 @@ main.has-view ~ * .tp-switch, body:has(main.has-view) .portal-hero .tp-switch { 
   .tp-vehicle-body .tr-actions .acc-mini-btn { width: 100%; justify-content: center; padding: 7px 8px; font-size: 12.5px; }
   .tp-vehicles > .empty-state { grid-column: 1 / -1; }
 }
+
+/* A filter icon button with a small menu (provider: Recent requests) */
+.flt { position: relative; }
+.flt-btn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px 0 12px; border-radius: 999px; border: 1px solid #d1d5db; background: #fff; color: #10231a; font-size: 14px; font-weight: 600; }
+.flt-btn svg { width: 18px; height: 18px; color: #166534; }
+.flt-btn:hover, .flt-btn[aria-expanded="true"] { border-color: #166534; background: #f6faf4; }
+.flt-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 190px; padding: 6px; border-radius: 14px; background: #fff; border: 1px solid #e5e7eb; box-shadow: 0 16px 36px -14px rgba(16, 35, 26, 0.35); }
+.flt-opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 10px 12px; border-radius: 10px; font-size: 14px; color: #374151; text-align: left; }
+.flt-opt:hover, .flt-opt:focus-visible { background: #f6faf4; outline: none; }
+.flt-opt.is-on { color: #166534; font-weight: 700; }
+.flt-tick { display: inline-flex; width: 16px; height: 16px; visibility: hidden; }
+.flt-tick svg { width: 16px; height: 16px; }
+.flt-opt.is-on .flt-tick { visibility: visible; }
+@media (max-width: 640px) { .tp-hist-bar .flt { margin-left: auto; } .tp-hist-bar h2 + .flt { margin-left: auto; } }
+@media (max-width: 640px) { #recent-card .tp-hist-bar { flex-wrap: nowrap; } #recent-card .tp-hist-bar h2 { width: auto; } }

@@ -39,7 +39,7 @@
         <div class="sl-card mt-6" id="recent-card" hidden>
           <div class="sl-toolbar tp-hist-bar">
             <h2 class="txd-card-title !mb-0">Recent Requests</h2>
-            <div class="seg" id="recent-period" role="group" aria-label="Period"></div>
+            <div class="flt" id="recent-period"></div>
           </div>
           <div id="recent-totals" class="tp-hist-totals"></div>
           <div id="recent-list" class="overflow-x-auto"></div>
@@ -210,8 +210,31 @@
         loadRecent();
       }
 
+      // A filter icon button showing the current choice; tapping it opens a
+      // small menu of options (tick on the current one).
+      function filterMenu(holder, options, current, onPick) {
+        const label = (options.find(([k]) => k === current) || options[0])[1];
+        holder.innerHTML = `
+          <button type="button" class="flt-btn" aria-haspopup="menu" aria-expanded="false">${uiIcon("filter")}<span>${escapeHtml(label)}</span></button>
+          <div class="flt-menu" role="menu" hidden>${options.map(([k, l]) => `<button type="button" role="menuitemradio" aria-checked="${k === current}" class="flt-opt${k === current ? " is-on" : ""}" data-k="${k}"><span>${escapeHtml(l)}</span><span class="flt-tick" aria-hidden="true">${uiIcon("check")}</span></button>`).join("")}</div>`;
+        const btn = holder.querySelector(".flt-btn");
+        const menu = holder.querySelector(".flt-menu");
+        const close = () => { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); document.removeEventListener("click", outside, true); document.removeEventListener("keydown", onKey, true); };
+        const outside = (e) => { if (!holder.contains(e.target)) close(); };
+        const onKey = (e) => { if (e.key === "Escape") { close(); btn.focus(); } };
+        btn.addEventListener("click", () => {
+          if (!menu.hidden) return close();
+          menu.hidden = false;
+          btn.setAttribute("aria-expanded", "true");
+          document.addEventListener("click", outside, true);
+          document.addEventListener("keydown", onKey, true);
+          menu.querySelector(".is-on")?.focus();
+        });
+        menu.querySelectorAll("[data-k]").forEach((o) => o.addEventListener("click", () => { close(); if (o.dataset.k !== current) onPick(o.dataset.k); }));
+      }
+
       // Requests sent to you in the chosen period and what became of them.
-      const RECENT_PERIODS = [["day", "Day"], ["week", "Week"], ["month", "Month"], ["year", "Year"]];
+      const RECENT_PERIODS = [["day", "Today"], ["week", "This week"], ["month", "This month"], ["year", "This year"]];
       const OUTCOME = {
         open: ["Open", "so-open"],
         accepted: ["You accepted", "so-done"],
@@ -223,8 +246,7 @@
       let recentPeriod = "week";
       async function loadRecent() {
         const card = document.getElementById("recent-card");
-        document.getElementById("recent-period").innerHTML = RECENT_PERIODS.map(([k, l]) => `<button type="button" data-period="${k}" class="${k === recentPeriod ? "active" : ""}" aria-pressed="${k === recentPeriod}">${l}</button>`).join("");
-        document.querySelectorAll("#recent-period [data-period]").forEach((b) => b.addEventListener("click", () => { recentPeriod = b.dataset.period; loadRecent(); }));
+        filterMenu(document.getElementById("recent-period"), RECENT_PERIODS, recentPeriod, (k) => { recentPeriod = k; loadRecent(); });
         let res;
         try { res = await transportApi(`/api/transport/requests/history?period=${recentPeriod}`); } catch { card.hidden = true; return; }
         card.hidden = false;
