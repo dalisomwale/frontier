@@ -308,7 +308,7 @@ const lastWarned = new Map();
 function warn(name, error, role = "main") {
   if (Date.now() - (lastWarned.get(name) || 0) < 10 * 60 * 1000) return;
   lastWarned.set(name, Date.now());
-  console.error(`Place search (${name}${role === "backup" ? ", backup" : ""}) failed${role === "main" ? ", using the OpenStreetMap backup" : ""}: ${error.message}`);
+  console.error(`Place search (${name}${role === "backup" ? ", backup" : ""}) failed${role === "main" && fallbackOn() ? ", using the OpenStreetMap backup" : ""}: ${error.message}`);
 }
 const UA = "FrontierMarketplace/2.0 (marketplace.frontierfc.co.zm)";
 const BACKUP_TIMEOUT_MS = 6000;
@@ -369,6 +369,10 @@ async function backup(q, opts = {}) {
   return [];
 }
 
+// Google's plus codes ("H87R+HHF, Chindo Rd, ...") mean nothing to people.
+const PLUS_CODE = /^[23456789CFGHJMPQRVWX]{2,8}\+[23456789CFGHJMPQRVWX]{0,3}(?:,\s*|\s+|$)/i;
+const noPlusCode = (s) => String(s || "").replace(PLUS_CODE, "").trim();
+
 async function mainGeocode(name, q) {
   if (name === "ors") {
     const body = await request(`${ORS_BASE}/pelias/v1/search?${new URLSearchParams({ api_key: process.env.ORS_API_KEY, text: q, "boundary.country": "ZM", size: "6" })}`);
@@ -380,7 +384,7 @@ async function mainGeocode(name, q) {
     if (body && body.status && !["OK", "ZERO_RESULTS"].includes(body.status)) {
       throw new RoutingError(`Google Geocoding: ${body.status}${body.error_message ? ` (${body.error_message})` : ""}`);
     }
-    return ((body && body.results) || []).slice(0, 6).map((r) => ({ label: r.formatted_address, lat: r.geometry.location.lat, lng: r.geometry.location.lng }));
+    return ((body && body.results) || []).slice(0, 6).map((r) => ({ label: noPlusCode(r.formatted_address), lat: r.geometry.location.lat, lng: r.geometry.location.lng }));
   }
   const base = String(process.env.NOMINATIM_URL).replace(/\/+$/, "");
   const body = await request(`${base}/search?${new URLSearchParams({ q, format: "jsonv2", countrycodes: "zm", limit: "6" })}`, { headers: { "User-Agent": UA, Accept: "application/json" } });
@@ -518,8 +522,8 @@ async function placeDetails(id, session) {
   const province = provinceOfName(part("administrative_area_level_1"));
   const district = districtIn(province, part("administrative_area_level_2")) || districtIn(province, part("locality"));
   const out = {
-    label: p.formattedAddress || p.shortFormattedAddress || "",
-    name: noCountry(p.shortFormattedAddress || p.formattedAddress),
+    label: noPlusCode(p.formattedAddress || p.shortFormattedAddress || ""),
+    name: noCountry(noPlusCode(p.shortFormattedAddress || p.formattedAddress)),
     lat: Number(p.location.latitude),
     lng: Number(p.location.longitude),
     province,
