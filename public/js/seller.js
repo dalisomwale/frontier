@@ -277,6 +277,42 @@ const sellerNotifications = {
   },
 };
 
+// Delivery updates (the transport provider's progress) slide in from the
+// top. Returns false for other notifications, which use the usual toast.
+const DELIVERY_STAGES = [
+  [/will collect/i, "Provider assigned", "truck"],
+  [/on the way to collect/i, "On the way to you", "route"],
+  [/arriving to collect/i, "Arriving now", "location"],
+  [/were collected|collection of/i, "Collected", "check"],
+  [/has started/i, "Delivery started", "truck"],
+  [/arrived at the destination/i, "Arrived at the buyer", "location"],
+  [/^delivered|recorded$/i, "Delivered", "check"],
+  [/is complete/i, "Completed", "check"],
+  [/reassigned|cancel/i, "Delivery update", "alert", "warn"],
+];
+function deliveryCard(notification) {
+  const link = notification.link || "";
+  const m = link.match(/[?&]delivery=(\d+)/);
+  if (!m || typeof slideCard !== "function") return false;
+  const stage = DELIVERY_STAGES.find(([re]) => re.test(notification.title)) || [null, "Delivery update", "truck"];
+  slideCard({
+    key: `n-${notification.id}`,
+    tag: stage[1],
+    icon: stage[2],
+    tone: stage[3],
+    title: notification.title,
+    body: notification.body || "",
+    actionLabel: "Follow delivery",
+    autoHideMs: 12000,
+    onAction: () => {
+      const q = Object.fromEntries(new URL(link, location.origin).searchParams);
+      if (typeof window.sellerGoTo === "function" && location.pathname.startsWith("/seller")) window.sellerGoTo(q);
+      else window.location.href = link;
+    },
+  });
+  return true;
+}
+
 function initSellerNotifications({ onNotification } = {}) {
   const n = sellerNotifications;
   n.onNotification = onNotification;
@@ -289,7 +325,7 @@ function initSellerNotifications({ onNotification } = {}) {
       n.items = [notification, ...n.items.filter((x) => x.id !== notification.id)].slice(0, 30);
       n.setCount(unread);
       n.render();
-      showNotification(notification.title, "info");
+      if (!deliveryCard(notification)) showNotification(notification.title, "info");
       if (n.onNotification) n.onNotification(notification);
     });
     // Transport deliveries: status changes and the provider's positions.

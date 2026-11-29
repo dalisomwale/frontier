@@ -1284,6 +1284,7 @@
         seller = (await sellerApi("/api/seller/auth/me")).data;
         setSellerHint(true);
         renderSellerShell(seller);
+        window.sellerGoTo = goTo;
         initSellerNotifications({ onNotification: refreshAfterNotice });
         window.addEventListener("seller:navigate", (e) => goTo(e.detail).catch((err) => showNotification(err.message, "error")));
         // A delivery moved on: refresh the open order (positions just move the map).

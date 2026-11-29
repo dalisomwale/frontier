@@ -68,6 +68,80 @@ async function apiRequest(url, options = {}) {
   return data;
 }
 
+// A card that slides down from the top of the screen and settles there:
+// new delivery requests for providers, and delivery updates for sellers.
+// opts: { key (no duplicates), tag, icon, tone ("go" | "warn"), title, body,
+//   route: { from, to }, meta, note (left of the button), actionLabel,
+//   onAction, autoHideMs (0 = stays), chime, vibrate }
+function playChime(notes = [880, 1175]) {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = playChime.ctx || (playChime.ctx = new AC());
+    if (ctx.state === "suspended") ctx.resume();
+    notes.forEach((hz, i) => {
+      const at = i * 0.16;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = hz;
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime + at);
+      gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + at + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + at + 0.35);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(ctx.currentTime + at);
+      osc.stop(ctx.currentTime + at + 0.4);
+    });
+  } catch {
+  }
+}
+
+function slideCard(opts = {}) {
+  let stack = document.getElementById("slide-stack");
+  if (!stack) {
+    stack = document.createElement("div");
+    stack.id = "slide-stack";
+    stack.className = "offer-stack";
+    stack.setAttribute("aria-live", "polite");
+    document.body.appendChild(stack);
+  }
+  const key = opts.key ? String(opts.key) : "";
+  if (key && [...stack.children].some((c) => c.dataset.key === key)) return null;
+  while (stack.children.length >= 3) stack.lastElementChild.remove();
+  const icon = (name) => (typeof uiIcon === "function" && name ? uiIcon(name) : "");
+  const card = document.createElement("div");
+  card.className = `offer-toast${opts.tone === "warn" ? " is-warn" : ""}`;
+  card.dataset.key = key;
+  card.setAttribute("role", opts.autoHideMs ? "status" : "alert");
+  card.innerHTML = `
+    <div class="offer-toast-top"><span class="offer-toast-tag">${icon(opts.icon)}<span>${escapeHtml(opts.tag || "Update")}</span></span><button type="button" class="offer-toast-x" aria-label="Close">${icon("close") || "×"}</button></div>
+    ${opts.title ? `<p class="offer-toast-title">${escapeHtml(opts.title)}</p>` : ""}
+    ${opts.route ? `<ol class="offer-toast-route" aria-label="Route"><li class="is-from"><span class="sr-only">From </span>${escapeHtml(opts.route.from)}</li><li class="is-to"><span class="sr-only">To </span>${escapeHtml(opts.route.to)}</li></ol>` : ""}
+    ${opts.body ? `<p class="offer-toast-body">${escapeHtml(opts.body)}</p>` : ""}
+    ${opts.meta ? `<p class="offer-toast-meta">${escapeHtml(opts.meta)}</p>` : ""}
+    ${opts.actionLabel || opts.note ? `<div class="offer-toast-foot"><span class="offer-toast-earn">${opts.note || ""}</span>${opts.actionLabel ? `<button type="button" class="offer-toast-go">${escapeHtml(opts.actionLabel)}</button>` : ""}</div>` : ""}`;
+  stack.prepend(card);
+  let timer = null;
+  const close = () => {
+    clearTimeout(timer);
+    card.classList.add("is-leaving");
+    setTimeout(() => card.remove(), 260);
+  };
+  const arm = () => { if (opts.autoHideMs) timer = setTimeout(close, opts.autoHideMs); };
+  card.querySelector(".offer-toast-x").addEventListener("click", close);
+  card.querySelector(".offer-toast-go")?.addEventListener("click", () => { close(); if (opts.onAction) opts.onAction(); });
+  // Reading it keeps it open.
+  card.addEventListener("mouseenter", () => clearTimeout(timer));
+  card.addEventListener("mouseleave", arm);
+  card.addEventListener("touchstart", () => clearTimeout(timer), { passive: true });
+  requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add("is-in")));
+  arm();
+  if (opts.chime !== false) playChime(opts.tone === "warn" ? [660, 520] : undefined);
+  try { if (opts.vibrate !== false && navigator.vibrate) navigator.vibrate([160, 80, 160]); } catch {
+  }
+  return { close };
+}
+
 function showNotification(message, type = "info") {
   const colors = {
     success: "bg-green-600",
