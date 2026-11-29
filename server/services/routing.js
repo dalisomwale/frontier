@@ -292,7 +292,15 @@ function geocoderName() {
   if (name === "ors" || name === "google") return name;
   return fallbackOn() ? "photon" : null;
 }
-const fallbackOn = () => !/^(off|0|false|no)$/i.test(String(process.env.PLACE_SEARCH_FALLBACK || "").trim());
+// The OpenStreetMap backup. Off by default with Google (everything on the
+// maps then comes from Google, as its terms expect); PLACE_SEARCH_FALLBACK=on
+// turns it on anyway, =off turns it off for the others.
+function fallbackOn() {
+  const v = String(process.env.PLACE_SEARCH_FALLBACK || "").trim();
+  if (/^(off|0|false|no)$/i.test(v)) return false;
+  if (/^(on|1|true|yes)$/i.test(v)) return true;
+  return provider() !== "google";
+}
 
 // The main geocoder's last failure, logged at most every 10 minutes so the
 // reason shows in the server log without flooding it.
@@ -580,10 +588,11 @@ async function suggest(query, focus = null, session = null) {
 // under the map, and to fill an empty address after "Use My Current Location".
 // -> { label, road, area, district, province } or null. Never throws.
 async function reverse(point) {
-  if (!validPoint(point) || !fallbackOn()) return null;
+  const google = geocoderName() === "google";
+  if (!validPoint(point) || (!google && !fallbackOn())) return null;
   const lat = Number(point.lat);
   const lng = Number(point.lng);
-  const k = `rev:${lat.toFixed(4)},${lng.toFixed(4)}`;
+  const k = `rev:${google ? "g:" : ""}${lat.toFixed(4)},${lng.toFixed(4)}`;
   const hit = cached(k);
   if (hit !== undefined && hit !== null) return hit;
   const tidy = ({ road, house, area, town, county, state }) => {
@@ -593,6 +602,36 @@ async function reverse(point) {
     return parts.length ? { label: [...new Set(parts)].join(", "), road: road || null, area: area || null, district, province } : null;
   };
   let out = null;
+  if (google) {
+    // Google Geocoding, the most precise result first (a street address, a
+    // road, then the area).
+    try {
+      const body = await request(`https://maps.googleapis.com/maps/api/geocode/json?${new URLSearchParams({ latlng: `${lat},${lng}`, language: "en", key: process.env.GOOGLE_MAPS_API_KEY })}`);
+      if (body && body.status && !["OK", "ZERO_RESULTS"].includes(body.status)) throw new RoutingError(`Google Geocoding: ${body.status}${body.error_message ? ` (${body.error_message})` : ""}`);
+      const results = (body && body.results) || [];
+      const all = (type) => {
+        for (const r of results) {
+          const c = (r.address_components || []).find((x) => (x.types || []).includes(type));
+          if (c) return c.long_name;
+        }
+        return null;
+      };
+      // "Unnamed Road" and plus codes ("XX7C+2F") aren't useful as an address.
+      const road = all("route");
+      out = tidy({
+        road: road && !/^unnamed/i.test(road) ? road : null,
+        house: all("street_number"),
+        area: all("sublocality") || all("sublocality_level_1") || all("neighborhood"),
+        town: all("locality") || all("postal_town"),
+        county: all("administrative_area_level_2"),
+        state: all("administrative_area_level_1"),
+      });
+    } catch (error) {
+      warn("google reverse", error, "backup");
+    }
+    if (out) remember(k, out);
+    if (out || !fallbackOn()) return out;
+  }
   try {
     const base = String(process.env.PHOTON_URL || "https://photon.komoot.io").replace(/\/+$/, "");
     const body = await requestOnce(`${base}/reverse?${new URLSearchParams({ lat: String(lat), lon: String(lng), lang: "en", limit: "1" })}`, { timeout: BACKUP_TIMEOUT_MS, headers: { "User-Agent": UA, Accept: "application/json" } });
@@ -619,4 +658,4 @@ async function reverse(point) {
   return out;
 }
 
-module.exports = { provider, enabled, problem, route, matrix, RoutingError, decodePolyline, validPoint, geocode, geocoderName, suggest, placeDetails, photon, osmSearch, reverse, splitDetail };
+module.exports = { provider, enabled, problem, route, matrix, RoutingError, decodePolyline, validPoint, geocode, geocoderName, fallbackOn, suggest, placeDetails, photon, osmSearch, reverse, splitDetail };

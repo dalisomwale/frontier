@@ -59,7 +59,14 @@ router.get("/geocode", async (req, res, next) => {
     if (!buyer) return res.status(401).json({ success: false, message: "Please log in." });
     const q = text(req.query.q, 120);
     if (!q || q.length < 3) return res.json({ success: true, data: [] });
-    res.json({ success: true, data: await require("../services/routing").geocode(q) });
+    let data = [];
+    try {
+      data = await require("../services/routing").geocode(q);
+    } catch (error) {
+      // Place search is a convenience: the pin can still be placed by hand.
+      console.error(`Place search failed: ${error.message}`);
+    }
+    res.json({ success: true, data });
   } catch (error) {
     next(error);
   }

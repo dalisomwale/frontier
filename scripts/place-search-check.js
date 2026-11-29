@@ -36,5 +36,5 @@ const show = (rows) => (rows.length ? rows.slice(0, 4).map((r) => `    ${r.label
       console.log(`    FAILED: ${error.message}`);
     }
   }
-  console.log(/^(off|0|false|no)$/i.test(String(process.env.PLACE_SEARCH_FALLBACK || "")) ? "\nThe backup is OFF (PLACE_SEARCH_FALLBACK)." : "\nThe backup is on: it answers whenever the main geocoder fails or finds nothing.");
+  console.log(!routing.fallbackOn() ? "\nThe OpenStreetMap backup is OFF (off by default with Google; PLACE_SEARCH_FALLBACK=on turns it on)." : "\nThe backup is on: it answers whenever the main geocoder fails or finds nothing.");
 })();
