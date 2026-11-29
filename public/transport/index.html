@@ -615,35 +615,70 @@
         const list = document.getElementById("vehicles-list");
         const label = (k) => (meta.cargo_types.find((c) => c.key === k) || { label: k }).label;
         list.innerHTML = vehicles.length ? vehicles.map((v) => `
-          <div class="tp-vehicle">
-            ${v.photos[0] ? `<img src="${escapeHtml(v.photos[0].thumb_path)}" alt="${escapeHtml(v.registration)}">` : ""}
-            <div class="tp-vehicle-body">
-              <div class="flex items-center justify-between gap-2"><b>${escapeHtml(v.registration)}</b><span class="so-pill ${v.status === "active" ? (v.busy_booking ? "so-act" : "so-done") : "so-off"}">${v.status === "active" ? (v.busy_booking ? `On ${escapeHtml(v.busy_booking.reference)}` : "Active") : "Inactive"}</span></div>
-              ${me.kind === "company" ? `<p class="text-sm mt-1 ${v.driver_name ? "text-gray-700" : "text-amber-700 font-semibold"}">${v.driver_name ? `Driver: <b>${escapeHtml(v.driver_name)}</b>` : "No driver yet (Drivers)"}</p>` : ""}
-              <p class="text-sm text-gray-600 mt-1">${v.size_label ? `<span class="tp-size">${escapeHtml(v.size_label)}</span> ` : ""}${escapeHtml(v.vehicle_type)}</p>
-              ${v.size_label ? "" : `<p class="tr-warn-box mt-2">Choose this vehicle's size (Edit), so it can get delivery requests.</p>`}
-              ${v.photos.length ? "" : `<p class="tr-note-box mt-2">Add a photo of this vehicle (Edit).</p>`}
-              <div class="tr-actions mt-3"><button type="button" class="acc-mini-btn" data-edit="${v.id}">Edit</button>
-                <button type="button" class="acc-mini-btn" data-toggle="${v.id}">${v.status === "active" ? "Deactivate" : "Activate"}</button></div>
-            </div>
-          </div>`).join("")
+          <button type="button" class="tp-vehicle tp-vehicle-card${v.status === "active" ? "" : " is-off"}" data-open-vehicle="${v.id}" aria-label="${escapeHtml(`${v.vehicle_type}, ${v.registration}`)}">
+            ${v.photos[0] ? `<img src="${escapeHtml(v.photos[0].thumb_path)}" alt="" loading="lazy">` : `<span class="tp-vehicle-noimg">${trVehicleArt(v.size_class || "small")}</span>`}
+            <span class="tp-vehicle-body"><b class="tp-vehicle-name">${escapeHtml(v.vehicle_type)}</b><span class="tp-plate">${escapeHtml(v.registration)}</span></span>
+          </button>`).join("")
           : `<div class="empty-state">${trCartoon("pending", mySize())}<p class="font-semibold text-gray-800">No vehicles yet</p><p class="text-sm mt-1">Add the vehicles you use.</p></div>`;
-        list.querySelectorAll("[data-edit]").forEach((b) => b.addEventListener("click", () => openVehicle(vehicles.find((v) => String(v.id) === b.dataset.edit))));
-        list.querySelectorAll("[data-toggle]").forEach((b) => b.addEventListener("click", async () => {
-          const v = vehicles.find((x) => String(x.id) === b.dataset.toggle);
-          try {
-            const res = await transportApi(`/api/transport/vehicles/${v.id}/status`, { method: "PATCH", body: { status: v.status === "active" ? "inactive" : "active" } });
-            showNotification(res.message, "success");
-            loadVehicles();
-          } catch (error) { showNotification(error.message, "error"); }
-        }));
+        list.querySelectorAll("[data-open-vehicle]").forEach((b) => b.addEventListener("click", () => openVehicleDetails(Number(b.dataset.openVehicle))));
         // Owner-drivers have one vehicle; companies can add more.
         document.getElementById("add-vehicle").hidden = me.kind !== "company" && vehicles.length >= 1;
         renderBanner();
       }
       document.getElementById("add-vehicle").addEventListener("click", () => openVehicle(null));
 
-      function openVehicle(v) {
+      // Vehicle details: everything about one vehicle, with Edit and
+      // Activate / Deactivate. The list only shows photo, name and plate.
+      function openVehicleDetails(id) {
+        const view = openAdminView({ title: (vehicles.find((x) => x.id === id) || {}).registration || "Vehicle", params: {} });
+        const paint = () => {
+          const v = vehicles.find((x) => x.id === id);
+          if (!v) { view.close(true); return; }
+          const cargoLabel = (k) => ((meta.cargo_types || []).find((c) => c.key === k) || { label: k }).label;
+          const status = v.status !== "active" ? ["Inactive", "so-off"] : v.busy_booking ? [`On delivery ${v.busy_booking.reference}`, "so-act"] : ["Active", "so-done"];
+          view.body.innerHTML = `
+            <div class="sv-head"><h1 class="admin-view-title !mb-0">${escapeHtml(v.vehicle_type)}</h1><span class="so-pill ${status[1]} so-pill-lg">${escapeHtml(status[0])}</span></div>
+            <div class="tr-two">
+              <div class="space-y-4 min-w-0">
+                <div class="acc-card">${v.photos.length
+                  ? `<a href="${escapeHtml(v.photos[0].image_path)}" target="_blank" rel="noopener" class="tp-vd-main"><img src="${escapeHtml(v.photos[0].image_path)}" alt="${escapeHtml(v.registration)}"></a>${v.photos.length > 1 ? `<div class="acc-photos tr-photos mt-3">${v.photos.slice(1).map((p) => `<a href="${escapeHtml(p.image_path)}" target="_blank" rel="noopener"><img src="${escapeHtml(p.thumb_path)}" alt="" loading="lazy"></a>`).join("")}</div>` : ""}`
+                  : `<div class="tp-vd-noimg">${trVehicleArt(v.size_class || "small")}<p class="tr-note-box mt-3">Add a photo of this vehicle (Edit).</p></div>`}</div>
+              </div>
+              <div class="space-y-4 min-w-0">
+                <div class="acc-card"><h2 class="txd-card-title">Vehicle Details</h2>
+                  <dl class="sv-facts">
+                    <div><dt>Name</dt><dd>${escapeHtml(v.vehicle_type)}</dd></div>
+                    <div><dt>Plate number</dt><dd><span class="tp-plate">${escapeHtml(v.registration)}</span></dd></div>
+                    <div><dt>Size</dt><dd>${v.size_label ? escapeHtml(v.size_label) : `<span class="text-amber-700 font-semibold">Not set</span>`}</dd></div>
+                    <div><dt>Status</dt><dd>${escapeHtml(status[0])}</dd></div>
+                    ${me.kind === "company" ? `<div><dt>Driver</dt><dd>${v.driver_name ? escapeHtml(v.driver_name) : `<span class="text-amber-700 font-semibold">No driver yet</span>`}</dd></div>` : ""}
+                    ${v.cargo.length ? `<div><dt>Can carry</dt><dd>${v.cargo.map((c) => `${escapeHtml(cargoLabel(c.key))} (up to ${c.max})`).join("<br>")}</dd></div>` : ""}
+                    ${v.capacity_note ? `<div><dt>Notes</dt><dd>${escapeHtml(v.capacity_note)}</dd></div>` : ""}
+                    <div><dt>Added</dt><dd>${escapeHtml(formatDateShort(v.created_at))}</dd></div>
+                  </dl>
+                  ${v.size_label ? "" : `<p class="tr-warn-box mt-3">Choose this vehicle's size (Edit), so it can get delivery requests.</p>`}
+                  ${me.kind === "company" && !v.driver_name ? `<p class="tr-note-box mt-3">Give this vehicle a driver in the Drivers tab.</p>` : ""}
+                </div>
+                ${v.documents.length ? `<div class="acc-card"><h2 class="txd-card-title">Documents</h2><ul class="tr-qty">${v.documents.map((d0) => `<li><a class="acc-link" href="/api/transport/vehicles/${v.id}/files/${d0.id}" target="_blank" rel="noopener">${escapeHtml(d0.original_name || "Document")}</a><span class="text-gray-500">${escapeHtml(formatDateShort(d0.created_at))}</span></li>`).join("")}</ul></div>` : ""}
+                <div class="acc-card"><div class="tr-actions"><button type="button" class="acc-btn" data-v-edit>Edit Vehicle</button><button type="button" class="acc-mini-btn" data-v-toggle>${v.status === "active" ? "Deactivate" : "Activate"}</button></div></div>
+              </div>
+            </div>`;
+          view.body.querySelector("[data-v-edit]").addEventListener("click", () => openVehicle(v, { onSaved: paint }));
+          view.body.querySelector("[data-v-toggle]").addEventListener("click", async (e) => {
+            const btn = e.currentTarget;
+            if (v.status === "active" && !(await confirmAction({ title: `Deactivate ${v.registration}?`, message: "It won't get new delivery requests until you activate it again.", confirmText: "Deactivate" }))) return;
+            try {
+              const res = await withBusy(btn, "Saving…", () => transportApi(`/api/transport/vehicles/${v.id}/status`, { method: "PATCH", body: { status: v.status === "active" ? "inactive" : "active" } }));
+              showNotification(res.message, "success");
+              await loadVehicles();
+              paint();
+            } catch (error) { showNotification(error.message, "error"); }
+          });
+        };
+        paint();
+      }
+
+      function openVehicle(v, { onSaved } = {}) {
         const view = openAdminView({ title: v ? v.registration : "Add Vehicle", params: {} });
         view.body.innerHTML = `
           <form class="acc-card max-w-2xl" novalidate>
@@ -671,7 +706,8 @@
             await transportApi(`/api/transport/vehicles/${v.id}/files/${b.dataset.rmFile}`, { method: "DELETE" });
             await view.close(true);
             await loadVehicles();
-            openVehicle(vehicles.find((x) => x.id === v.id));
+            if (onSaved) onSaved();
+            openVehicle(vehicles.find((x) => x.id === v.id), { onSaved });
           } catch (error) { showNotification(error.message, "error"); }
         }));
         form.addEventListener("submit", async (e) => {
@@ -684,7 +720,8 @@
             const res = await withBusy(form.querySelector("button[type=submit]"), "Saving…", () => transportApi(v ? `/api/transport/vehicles/${v.id}` : "/api/transport/vehicles", { method: v ? "PUT" : "POST", body: fd }));
             showNotification(res.message, "success");
             await view.close(true);
-            loadVehicles();
+            await loadVehicles();
+            if (onSaved) onSaved();
           } catch (error) {
             showFieldErrors(form, error);
             showNotification(error.message, "error");
