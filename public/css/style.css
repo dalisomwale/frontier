@@ -7869,3 +7869,33 @@ main.has-view ~ * .tp-switch, body:has(main.has-view) .portal-hero .tp-switch { 
 .code-card-note { margin-top: 10px; font-size: 13px; color: #4b5563; line-height: 1.45; }
 .code-input { display: block; width: 100%; margin-top: 16px; height: 60px; border-radius: 12px; border: 1px solid #d1d5db; text-align: center; font-size: 30px; font-weight: 800; letter-spacing: 0.5em; padding-left: 0.5em; color: #10231a; font-variant-numeric: tabular-nums; }
 .code-input:focus { outline: 2px solid #166534; outline-offset: 1px; border-color: transparent; }
+
+/* Transport provider: a new request slides down from the top and settles */
+.offer-stack { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 140; width: min(440px, calc(100% - 24px)); display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+.offer-toast {
+  pointer-events: auto; padding: 14px 16px 14px; border-radius: 18px; background: #fff; color: #10231a;
+  border: 1px solid #e3ecdd; box-shadow: 0 18px 40px -14px rgba(16, 35, 26, 0.45), 0 2px 6px rgba(16, 35, 26, 0.08);
+  transform: translateY(-140%); opacity: 0;
+  transition: transform 0.55s cubic-bezier(0.22, 1.25, 0.36, 1), opacity 0.3s ease;
+}
+.offer-toast.is-in { transform: translateY(0); opacity: 1; }
+.offer-toast.is-leaving { transform: translateY(-140%); opacity: 0; transition: transform 0.25s ease-in, opacity 0.2s ease-in; }
+.offer-toast-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.offer-toast-tag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 8px; border-radius: 999px; background: linear-gradient(90deg, #fde047, #bef264); font-size: 12px; font-weight: 800; letter-spacing: 0.02em; color: #10231a; }
+.offer-toast-tag svg { width: 15px; height: 15px; }
+.offer-toast-x { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 999px; color: #6b7280; }
+.offer-toast-x:hover { background: #f3f4f6; color: #10231a; }
+.offer-toast-x svg { width: 16px; height: 16px; }
+.offer-toast-route { position: relative; margin: 12px 0 0; padding: 0; list-style: none; font-size: 15px; font-weight: 700; line-height: 1.35; }
+.offer-toast-route li { position: relative; padding-left: 22px; }
+.offer-toast-route li + li { margin-top: 8px; }
+.offer-toast-route li::before { content: ""; position: absolute; left: 3px; top: 5px; width: 10px; height: 10px; border-radius: 999px; background: #166534; box-shadow: 0 0 0 3px #dcfce7; }
+.offer-toast-route li.is-to::before { background: #c2410c; box-shadow: 0 0 0 3px #ffedd5; }
+.offer-toast-route li.is-from::after { content: ""; position: absolute; left: 7px; top: 18px; bottom: -8px; width: 2px; background: repeating-linear-gradient(#cbd5c0 0 3px, transparent 3px 6px); }
+.offer-toast-meta { margin-top: 4px; font-size: 13px; color: #6b7280; }
+.offer-toast-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
+.offer-toast-earn { font-size: 13.5px; color: #4b5563; }
+.offer-toast-earn b { color: #10231a; font-size: 15px; }
+.offer-toast-go { flex: none; height: 40px; padding: 0 18px; border-radius: 999px; background: #166534; color: #fff; font-weight: 700; font-size: 14px; }
+.offer-toast-go:hover { background: #14532d; }
+@media (prefers-reduced-motion: reduce) { .offer-toast, .offer-toast.is-leaving { transition: opacity 0.2s ease; transform: none; } }

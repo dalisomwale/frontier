@@ -189,6 +189,16 @@ async function offer(bookingId, { actor = "system", actorName = null } = {}) {
           ["Your earning", kwacha(b.provider_earning)],
         ],
       });
+      // An open dashboard shows it straight away as a card sliding in from the top.
+      require("../../services/notifications").pingProvider(id, "offer", {
+        booking_id: b.id,
+        reference: core.bookingRef(b.id),
+        from: core.pickupPlace(b),
+        to: core.destPlace(b),
+        distance_km: Number(b.distance_km),
+        cargo: b.cargo_summary || "",
+        earning: Number(b.provider_earning),
+      });
     }
     notify.live(b, "offers");
   }

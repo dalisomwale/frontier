@@ -906,6 +906,58 @@
         }
       });
 
+      // ------------------------------------------------- new request card
+      // Slides down from the top and settles there until it's opened or
+      // closed. Up to three stack; a short chime and vibration on phones.
+      function offerChime() {
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          const ctx = offerChime.ctx || (offerChime.ctx = new AC());
+          if (ctx.state === "suspended") ctx.resume();
+          [[880, 0], [1175, 0.16]].forEach(([hz, at]) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.value = hz;
+            gain.gain.setValueAtTime(0.0001, ctx.currentTime + at);
+            gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + at + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + at + 0.35);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(ctx.currentTime + at);
+            osc.stop(ctx.currentTime + at + 0.4);
+          });
+        } catch {}
+      }
+      function offerToast(o) {
+        let stack = document.getElementById("offer-stack");
+        if (!stack) {
+          stack = document.createElement("div");
+          stack.id = "offer-stack";
+          stack.className = "offer-stack";
+          stack.setAttribute("aria-live", "assertive");
+          document.body.appendChild(stack);
+        }
+        if (stack.querySelector(`[data-offer="${o.booking_id}"]`)) return;
+        while (stack.children.length >= 3) stack.lastElementChild.remove();
+        const card = document.createElement("div");
+        card.className = "offer-toast";
+        card.dataset.offer = o.booking_id;
+        card.setAttribute("role", "alert");
+        card.innerHTML = `
+          <div class="offer-toast-top"><span class="offer-toast-tag">${uiIcon("truck")}<span>New delivery request</span></span><button type="button" class="offer-toast-x" aria-label="Close">${uiIcon("close")}</button></div>
+          <ol class="offer-toast-route" aria-label="Route"><li class="is-from"><span class="sr-only">From </span>${escapeHtml(o.from)}</li><li class="is-to"><span class="sr-only">To </span>${escapeHtml(o.to)}</li></ol>
+          <p class="offer-toast-meta">${escapeHtml(trKm(o.distance_km))}${o.cargo ? ` · ${escapeHtml(o.cargo)}` : ""}</p>
+          <div class="offer-toast-foot"><span class="offer-toast-earn">You earn <b>${kwacha(o.earning)}</b></span><button type="button" class="offer-toast-go">View request</button></div>`;
+        stack.prepend(card);
+        const close = () => { card.classList.add("is-leaving"); setTimeout(() => card.remove(), 260); };
+        card.querySelector(".offer-toast-x").addEventListener("click", close);
+        card.querySelector(".offer-toast-go").addEventListener("click", () => { close(); setTab("requests"); openBooking(o.booking_id); });
+        requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add("is-in")));
+        offerChime();
+        try { if (navigator.vibrate) navigator.vibrate([180, 90, 180]); } catch {}
+      }
+
       // ------------------------------------------------------- go to / live
       async function goTo(q) {
         setTab(q.tab || (q.booking ? "deliveries" : "requests"));
@@ -919,7 +971,8 @@
         es.addEventListener("notification", async (e) => {
           const { notification, unread } = JSON.parse(e.data);
           setBadge("[data-notif-badge]", unread);
-          showNotification(notification.title, "info");
+          // New requests get their own sliding card (the "offer" event).
+          if (!/^New delivery request/.test(notification.title)) showNotification(notification.title, "info");
           if (notification.type === "account") { me = { ...me, ...(await transportApi("/api/transport/auth/me")).data }; renderBanner(); }
           if (state.tab === "requests") loadRequests();
           if (state.tab === "deliveries") loadDeliveries();
@@ -932,6 +985,12 @@
             if (trEditing(bookingView.el)) showNotification("This delivery was just updated. Your form is kept; reopen the delivery after saving to see the change.", "info");
             else openBooking(t.booking_id, { replace: true });
           }
+          loadStats();
+        });
+        es.addEventListener("offer", (e) => {
+          const o = JSON.parse(e.data);
+          offerToast(o);
+          if (state.tab === "requests") loadRequests();
           loadStats();
         });
         es.addEventListener("signed-out", () => { es.close(); window.location.href = "/transport/login"; });
