@@ -61,11 +61,166 @@ async function trBaseMap(el, { center = ZAMBIA_CENTER, zoom = 6, scroll = false 
     return null;
   }
   const map = L.map(el, { scrollWheelZoom: scroll, attributionControl: true });
-  L.tileLayer(cfg.tiles, { attribution: cfg.attribution, maxZoom: 19 }).addTo(map);
   map.setView(center, zoom);
+  const osm = () => L.tileLayer(cfg.tiles, { attribution: cfg.attribution, maxZoom: 19 }).addTo(map);
+  if (cfg.google && cfg.google.key) trGoogleBase(map, cfg.google.key, osm);
+  else osm();
   // Maps inside views that were hidden while building need a size check.
   setTimeout(() => map.invalidateSize(), 60);
   return map;
+}
+
+// Google's map (Map Tiles API), with a Map / Satellite switch. Each map type
+// needs a session from Google; one is kept in this browser for up to a day
+// (Google's last about two weeks) so pages don't ask for a new one each
+// time. Google's rules: its logo at the bottom left and the copyright line
+// for what is in view. If Google's map can't load (key, quota, network),
+// fallback() shows the OpenStreetMap one instead.
+const trGoogleSessions = {};
+const trHiDpi = () => (window.devicePixelRatio || 1) > 1.5;
+function trGoogleSession(key, type, { fresh = false } = {}) {
+  const store = `frontier.gmt.${type}.${trHiDpi() ? 2 : 1}`;
+  const tag = key.slice(-8);
+  if (fresh) {
+    delete trGoogleSessions[store];
+    try { localStorage.removeItem(store); } catch { /* storage off */ }
+  }
+  if (!trGoogleSessions[store]) {
+    trGoogleSessions[store] = (async () => {
+      try {
+        const saved = JSON.parse(localStorage.getItem(store) || "null");
+        if (saved && saved.tag === tag && saved.until > Date.now() && saved.session) return saved.session;
+      } catch { /* storage off */ }
+      const res = await fetch(`https://tile.googleapis.com/v1/createSession?key=${encodeURIComponent(key)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mapType: type,
+          language: "en-GB",
+          region: "ZM",
+          // Satellite with road names and places on top.
+          ...(type === "satellite" ? { layerTypes: ["layerRoadmap"] } : {}),
+          ...(trHiDpi() ? { scale: "scaleFactor2x", highDpi: true } : {}),
+        }),
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok || !body || !body.session) throw new Error((body && body.error && body.error.message) || `Google map: HTTP ${res.status}`);
+      const until = Math.min(Number(body.expiry) * 1000 - 3600000, Date.now() + 24 * 3600000);
+      try { localStorage.setItem(store, JSON.stringify({ tag, session: body.session, until })); } catch { /* storage off */ }
+      return body.session;
+    })();
+    trGoogleSessions[store].catch(() => { delete trGoogleSessions[store]; });
+  }
+  return trGoogleSessions[store];
+}
+
+function trGoogleBase(map, key, fallback) {
+  let type = "roadmap";
+  try { if (localStorage.getItem("frontier.mapType") === "satellite") type = "satellite"; } catch { /* storage off */ }
+  let layer = null;
+  let session = null;
+  let gaveUp = false;
+  let attr = "";
+  const setCopyright = (text) => {
+    if (attr) map.attributionControl.removeAttribution(attr);
+    attr = text ? escapeHtml(text) : "";
+    if (attr) map.attributionControl.addAttribution(attr);
+  };
+  const logo = L.control({ position: "bottomleft" });
+  logo.onAdd = () => {
+    const box = L.DomUtil.create("div", "tr-google-logo");
+    box.innerHTML = `<img alt="Google" width="66" height="26">`;
+    return box;
+  };
+  const switcher = L.control({ position: "topright" });
+  switcher.onAdd = () => {
+    const bar = L.DomUtil.create("div", "tr-maptype");
+    bar.innerHTML = `<button type="button" data-t="roadmap">Map</button><button type="button" data-t="satellite">Satellite</button>`;
+    L.DomEvent.disableClickPropagation(bar);
+    L.DomEvent.disableScrollPropagation(bar);
+    bar.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-t]");
+      if (!b || b.dataset.t === type) return;
+      try { localStorage.setItem("frontier.mapType", b.dataset.t); } catch { /* storage off */ }
+      show(b.dataset.t);
+    });
+    return bar;
+  };
+  logo.addTo(map);
+  switcher.addTo(map);
+  const paint = () => {
+    const img = logo.getContainer().querySelector("img");
+    img.src = type === "satellite" ? "/images/google/google-white.png" : "/images/google/google-colour.png";
+    switcher.getContainer().querySelectorAll("[data-t]").forEach((b) => {
+      b.classList.toggle("is-on", b.dataset.t === type);
+      b.setAttribute("aria-pressed", String(b.dataset.t === type));
+    });
+  };
+  const giveUp = (why) => {
+    if (gaveUp) return;
+    gaveUp = true;
+    if (window.console) console.warn(`Google map unavailable, using OpenStreetMap: ${why}`);
+    if (layer) layer.remove();
+    logo.remove();
+    switcher.remove();
+    setCopyright("");
+    fallback();
+  };
+  // The copyright line for the area in view, from Google, once the map settles.
+  let copyrightTimer = null;
+  const refreshCopyright = () => {
+    clearTimeout(copyrightTimer);
+    copyrightTimer = setTimeout(async () => {
+      if (!session || gaveUp) return;
+      const b = map.getBounds();
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      const params = new URLSearchParams({
+        session, key, zoom: String(Math.round(map.getZoom())),
+        north: clamp(b.getNorth(), -90, 90), south: clamp(b.getSouth(), -90, 90),
+        east: clamp(b.getEast(), -180, 180), west: clamp(b.getWest(), -180, 180),
+      });
+      try {
+        const res = await fetch(`https://tile.googleapis.com/tile/v1/viewport?${params}`);
+        if (res.ok) {
+          const body = await res.json();
+          if (!gaveUp) setCopyright(body.copyright || "Map data ©Google");
+        }
+      } catch { /* keep the last line */ }
+    }, 600);
+  };
+  map.on("moveend", refreshCopyright);
+  const show = async (t, fresh = false) => {
+    let s;
+    try { s = await trGoogleSession(key, t, { fresh }); } catch (error) { return giveUp(error.message); }
+    if (gaveUp) return;
+    type = t;
+    session = s;
+    const next = L.tileLayer(`https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=${encodeURIComponent(s)}&key=${encodeURIComponent(key)}`, {
+      maxZoom: 21,
+      // Satellite photos stop at about this level in most of Zambia; closer
+      // in, the last photo is enlarged rather than showing blank squares.
+      maxNativeZoom: t === "satellite" ? 19 : 21,
+    });
+    let loaded = 0;
+    let failed = 0;
+    next.on("tileload", () => { loaded += 1; });
+    next.on("tileerror", () => {
+      if (loaded || layer !== next) return;
+      failed += 1;
+      if (failed === 4) {
+        // A saved session may have expired: try once with a new one.
+        if (!fresh) show(t, true);
+        else giveUp("map tiles refused");
+      }
+    });
+    next.addTo(map);
+    if (layer) layer.remove();
+    layer = next;
+    if (!attr) setCopyright("Map data ©Google");
+    paint();
+    refreshCopyright();
+  };
+  show(type);
 }
 
 function trPin(kind, title = "") {
@@ -594,10 +749,19 @@ function trDistrictField(input, province, { onPick } = {}) {
   };
 }
 
-// Address suggestions while typing (OpenRouteService place search). Picking
-// one fills the address and calls onPick({ label, name, lat, lng, province,
-// district }) so the page can move the map pin and fill the province and
-// district. near(): a point to favour (the map pin), optional.
+// Address suggestions while typing (Google Places, or OpenRouteService /
+// OpenStreetMap search). Picking one fills the address and calls
+// onPick({ label, name, lat, lng, province, district }) so the page can move
+// the map pin and fill the province and district (lat is null when the
+// place couldn't be looked up). near(): a point to favour (the map pin).
+// Google suggestions carry no point: it is looked up when one is picked,
+// in the same search session as the typing (Google bills them as one).
+function trSearchSession() {
+  try {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  } catch { /* not a secure page */ }
+  return `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
+}
 function trAddressSuggest(input, { onPick, near } = {}) {
   if (!input || input.dataset.addressSuggest) return;
   input.dataset.addressSuggest = "1";
@@ -614,19 +778,32 @@ function trAddressSuggest(input, { onPick, near } = {}) {
   let seq = 0;
   let found = [];
   let active = -1;
+  let session = trSearchSession();
   const close = () => { list.hidden = true; active = -1; seq++; };
   const paint = () => {
     list.innerHTML = found.length
       ? found.map((r, i) => `<li data-i="${i}" class="${i === active ? "is-active" : ""}">${uiIcon("location")}<span>${escapeHtml(r.name)}<small>${escapeHtml(r.label)}</small></span></li>`).join("")
         + `<li class="tr-combo-none">Not listed? Type the address and place the pin on the map.</li>`
+        + (found.some((r) => r.place_id) ? `<li class="tr-combo-by" aria-hidden="true"><img src="/images/google/google-colour.png" alt="Google" width="50" height="20"></li>` : "")
       : `<li class="tr-combo-none">No matching places. Type the address and place the pin on the map.</li>`;
     list.hidden = false;
   };
-  const pick = (r) => {
+  const pick = async (r) => {
     input.value = r.name;
     close();
     input.dispatchEvent(new Event("input", { bubbles: true }));
-    if (onPick) onPick(r);
+    let place = r;
+    if (r.place_id && (r.lat === null || r.lat === undefined)) {
+      const used = session;
+      session = trSearchSession();
+      wrap.classList.add("is-busy");
+      let found2 = null;
+      try { found2 = (await apiRequest(`/api/geocode/place?${new URLSearchParams({ id: r.place_id, session: used })}`)).data; } catch { found2 = null; }
+      wrap.classList.remove("is-busy");
+      if (input.value !== r.name) return; // typed on meanwhile
+      place = found2 ? { ...found2, name: r.name, label: r.label, approx: r.approx, detail: r.detail } : { ...r, lat: null, lng: null };
+    }
+    if (onPick) onPick(place);
   };
   input.addEventListener("input", (e) => {
     if (!e.isTrusted) return;
@@ -636,7 +813,7 @@ function trAddressSuggest(input, { onPick, near } = {}) {
     timer = setTimeout(async () => {
       const mine = ++seq;
       const p = near ? near() : null;
-      const params = new URLSearchParams({ q, mode: "suggest" });
+      const params = new URLSearchParams({ q, mode: "suggest", session });
       if (p && p.lat) { params.set("lat", p.lat); params.set("lng", p.lng); }
       let rows = [];
       try { rows = (await apiRequest(`/api/geocode?${params}`)).data; } catch { rows = []; }
@@ -733,8 +910,15 @@ function trPlaceFields({ province, district, address, picker, provinceValue, aut
   trAddressSuggest(address, {
     near: () => (pin() ? pin().get() : null),
     onPick: (r) => {
-      fromSuggestion = true;
       clearTimeout(timer);
+      // The place couldn't be looked up: find the typed address instead.
+      if (r.lat === null || r.lat === undefined) {
+        fromSuggestion = false;
+        lastKey = "";
+        placeFromAddress();
+        return;
+      }
+      fromSuggestion = true;
       if (province && r.province && province.value !== r.province) {
         province.value = r.province;
         province.dispatchEvent(new Event("change", { bubbles: true }));

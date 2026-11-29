@@ -100,6 +100,18 @@ async function approachRoute(b) {
   }
 }
 
+// The planned road route when none is stored (Google's isn't kept): asked
+// for again, and kept in memory for half an hour by the routing service.
+async function plannedRoute(b) {
+  if (!routing.enabled() || b.pickup_lat === null || b.dest_lat === null) return null;
+  try {
+    const r = await routing.route({ lat: Number(b.pickup_lat), lng: Number(b.pickup_lng) }, { lat: Number(b.dest_lat), lng: Number(b.dest_lng) });
+    return r.geometry && r.geometry.length > 1 ? r.geometry : null;
+  } catch {
+    return null;
+  }
+}
+
 function parseRoute(text) {
   if (!text) return null;
   try {
@@ -233,7 +245,7 @@ async function detail(b, role, { offer = null, conn = pool } = {}) {
     quantities: qty.map((q) => ({ order_id: q.order_id, stage: q.stage, quantity: q.quantity, id_details: q.id_details, created_at: q.created_at })),
     tracking: {
       last: b.last_lat !== null ? { lat: num(b.last_lat), lng: num(b.last_lng), at: b.last_location_at } : null,
-      route: parseRoute(b.route_geometry),
+      route: parseRoute(b.route_geometry) || (await plannedRoute(b)),
       approach: await approachRoute(b),
       routing_provider: b.routing_provider,
     },

@@ -442,9 +442,90 @@ async function geocode(query, { strict = false, loose = true } = {}) {
   return out;
 }
 
-// Address suggestions while typing: ORS autocomplete, or Photon (which is
-// made for it), or a normal search; near the map's pin when there is one.
-async function suggest(query, focus = null) {
+// Google Places (New) suggestions while typing, in Zambia, favouring the area
+// around the map's pin. They carry no point: placeDetails() looks it up once
+// one is picked. session: the browser's search session (a random token), so
+// Google bills the typing and the pick together as one search.
+const PLACES = "https://places.googleapis.com/v1";
+const goodSession = (s) => /^[A-Za-z0-9_-]{8,36}$/.test(String(s || ""));
+const noCountry = (s) => String(s || "").replace(/,\s*Zambia$/i, "").trim();
+async function googleSuggest(q, focus, session) {
+  const body = {
+    input: q,
+    includedRegionCodes: ["zm"],
+    languageCode: "en",
+    regionCode: "zm",
+    locationBias: focus && validPoint(focus)
+      ? { circle: { center: { latitude: Number(focus.lat), longitude: Number(focus.lng) }, radius: 50000 } }
+      : { rectangle: { low: { latitude: -18.3, longitude: 21.8 }, high: { latitude: -8.0, longitude: 33.9 } } },
+  };
+  if (goodSession(session)) body.sessionToken = session;
+  const res = await request(`${PLACES}/places:autocomplete`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Goog-Api-Key": process.env.GOOGLE_MAPS_API_KEY,
+      "X-Goog-FieldMask": "suggestions.placePrediction.placeId,suggestions.placePrediction.text.text,suggestions.placePrediction.structuredFormat",
+    },
+    body: JSON.stringify(body),
+  });
+  return ((res && res.suggestions) || [])
+    .map((x) => x.placePrediction)
+    .filter((p) => p && p.placeId)
+    .slice(0, 7)
+    .map((p) => {
+      const full = (p.text && p.text.text) || "";
+      const main = p.structuredFormat && p.structuredFormat.mainText ? p.structuredFormat.mainText.text : full;
+      const second = p.structuredFormat && p.structuredFormat.secondaryText ? noCountry(p.structuredFormat.secondaryText.text) : "";
+      return {
+        label: full || [main, second].filter(Boolean).join(", "),
+        name: noCountry([main, second.split(",")[0].trim()].filter((x, i, all) => x && all.indexOf(x) === i).join(", ")) || noCountry(full),
+        place_id: p.placeId,
+        lat: null,
+        lng: null,
+        province: null,
+        district: null,
+      };
+    })
+    .filter((r) => r.label);
+}
+
+// Where a picked Google suggestion is: { label, name, lat, lng, province,
+// district } or null. Only basic fields are asked for (Google's cheapest
+// Place Details tier).
+async function placeDetails(id, session) {
+  if (geocoderName() !== "google") return null;
+  const placeId = String(id || "");
+  if (!/^[A-Za-z0-9_-]{10,300}$/.test(placeId)) return null;
+  const k = `place:${placeId}`;
+  const hit = cached(k);
+  if (hit) return hit;
+  const params = new URLSearchParams({ languageCode: "en", regionCode: "zm" });
+  if (goodSession(session)) params.set("sessionToken", session);
+  const p = await request(`${PLACES}/places/${encodeURIComponent(placeId)}?${params}`, {
+    headers: { "X-Goog-Api-Key": process.env.GOOGLE_MAPS_API_KEY, "X-Goog-FieldMask": "id,formattedAddress,shortFormattedAddress,location,addressComponents" },
+  });
+  if (!p || !p.location) return null;
+  const part = (type) => ((p.addressComponents || []).find((c) => (c.types || []).includes(type)) || {}).longText || null;
+  const province = provinceOfName(part("administrative_area_level_1"));
+  const district = districtIn(province, part("administrative_area_level_2")) || districtIn(province, part("locality"));
+  const out = {
+    label: p.formattedAddress || p.shortFormattedAddress || "",
+    name: noCountry(p.shortFormattedAddress || p.formattedAddress),
+    lat: Number(p.location.latitude),
+    lng: Number(p.location.longitude),
+    province,
+    district,
+  };
+  if (!validPoint(out)) return null;
+  remember(k, out);
+  return out;
+}
+
+// Address suggestions while typing: Google Places, ORS autocomplete, or
+// Photon (which is made for it), or a normal search; near the map's pin when
+// there is one.
+async function suggest(query, focus = null, session = null) {
   const q = String(query || "").trim().slice(0, 120);
   const name = geocoderName();
   if (q.length < 3 || !name) return [];
@@ -469,6 +550,14 @@ async function suggest(query, focus = null) {
           district: districtIn(province, p.county),
         };
       }).filter((r) => r.label && validPoint(r));
+    } else if (name === "google") {
+      try {
+        out = await googleSuggest(q, focus, session);
+      } catch (error) {
+        // Places not enabled for the key, quota reached...: a normal search.
+        warn("google suggestions", error);
+        out = await geocode(q);
+      }
     } else if (name !== "photon") {
       out = await geocode(q);
     }
@@ -481,7 +570,7 @@ async function suggest(query, focus = null) {
   // so the address field keeps it.
   if (!out.length && !(backupDown && name === "photon")) {
     const split = splitDetail(q);
-    if (split) out = (await suggest(split.rest, focus)).map((r) => ({ ...r, name: `${split.detail}, ${r.name}`, approx: true, detail: split.detail }));
+    if (split) out = (await suggest(split.rest, focus, session)).map((r) => ({ ...r, name: `${split.detail}, ${r.name}`, approx: true, detail: split.detail }));
   }
   if (out.length) remember(k, out);
   return out;
@@ -530,4 +619,4 @@ async function reverse(point) {
   return out;
 }
 
-module.exports = { provider, enabled, problem, route, matrix, RoutingError, decodePolyline, validPoint, geocode, geocoderName, suggest, photon, osmSearch, reverse, splitDetail };
+module.exports = { provider, enabled, problem, route, matrix, RoutingError, decodePolyline, validPoint, geocode, geocoderName, suggest, placeDetails, photon, osmSearch, reverse, splitDetail };

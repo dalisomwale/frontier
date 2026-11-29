@@ -34,6 +34,12 @@ app.disable("x-powered-by");
 // by default; MAP_TILE_URL can point at another tile service.
 const MAP_TILES = process.env.MAP_TILE_URL || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const MAP_ATTRIBUTION = process.env.MAP_TILE_ATTRIBUTION || '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
+// Google's map and satellite view (Map Tiles API) when a browser key is set:
+// GOOGLE_MAPS_BROWSER_KEY, restricted in Google Cloud to this site's address
+// and the Map Tiles API. It is sent to browsers (that is how it is used), so
+// it must never be the server key. MAP_PROVIDER=osm keeps OpenStreetMap.
+const GOOGLE_BROWSER_KEY = /^osm$/i.test(String(process.env.MAP_PROVIDER || "").trim()) ? "" : String(process.env.GOOGLE_MAPS_BROWSER_KEY || "").trim();
+const GOOGLE_TILES = "https://tile.googleapis.com";
 const MAP_TILE_ORIGIN = (() => {
   try {
     const u = new URL(MAP_TILES.replace(/\{[a-z]\}/gi, "0"));
@@ -55,8 +61,8 @@ app.use(
         "script-src": ["'self'", "'unsafe-inline'"],
         "script-src-attr": ["'unsafe-inline'"],
         "style-src": ["'self'", "'unsafe-inline'"],
-        "img-src": ["'self'", "data:", "blob:", "https://images.unsplash.com", MAP_TILE_ORIGIN],
-        "connect-src": ["'self'"],
+        "img-src": ["'self'", "data:", "blob:", "https://images.unsplash.com", MAP_TILE_ORIGIN, ...(GOOGLE_BROWSER_KEY ? [GOOGLE_TILES] : [])],
+        "connect-src": ["'self'", ...(GOOGLE_BROWSER_KEY ? [GOOGLE_TILES] : [])],
         // Lipila's secure card form can be shown inside the checkout page.
         "frame-src": ["'self'", "https:", ...(isProduction ? [] : ["http://127.0.0.1:*"])],
         "upgrade-insecure-requests": isProduction ? [] : null,
@@ -320,13 +326,24 @@ app.get("/api/geocode", limiter(400), async (req, res, next) => {
     const routing = require("./services/routing");
     if (req.query.mode === "suggest") {
       const focus = { lat: Number(req.query.lat), lng: Number(req.query.lng) };
-      return res.json({ success: true, data: await routing.suggest(q, req.query.lat ? focus : null) });
+      return res.json({ success: true, data: await routing.suggest(q, req.query.lat ? focus : null, req.query.session) });
     }
     res.json({ success: true, data: await routing.geocode(q) });
   } catch (error) {
     // Place search is a convenience: when the geocoder fails, the pin is placed by hand.
     console.error(`Place search failed: ${error.message}`);
     res.json({ success: true, data: [] });
+  }
+});
+// A picked Google suggestion: where it is (suggestions don't carry the point).
+// session: the browser's search session, so Google bills the typing and the
+// pick as one search.
+app.get("/api/geocode/place", limiter(400), async (req, res) => {
+  try {
+    res.json({ success: true, data: await require("./services/routing").placeDetails(req.query.id, req.query.session) });
+  } catch (error) {
+    console.error(`Place details failed: ${error.message}`);
+    res.json({ success: true, data: null });
   }
 });
 // What is at a point: the road and area under the map pin.
@@ -337,7 +354,15 @@ app.get("/api/geocode/reverse", limiter(400), async (req, res) => {
 });
 app.get("/api/map-config", (req, res) => {
   res.set("Cache-Control", "public, max-age=3600");
-  res.json({ success: true, data: { tiles: MAP_TILES, attribution: MAP_ATTRIBUTION, search: Boolean(require("./services/routing").geocoderName()) } });
+  res.json({
+    success: true,
+    data: {
+      tiles: MAP_TILES,
+      attribution: MAP_ATTRIBUTION,
+      search: Boolean(require("./services/routing").geocoderName()),
+      google: GOOGLE_BROWSER_KEY ? { key: GOOGLE_BROWSER_KEY } : null,
+    },
+  });
 });
 app.use("/api", publicRoutes);
 app.use("/api/inquiries", inquiryRoutes);

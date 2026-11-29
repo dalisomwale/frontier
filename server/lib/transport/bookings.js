@@ -249,7 +249,9 @@ async function insertBookings(conn, { checkoutId, buyerId, dest, plan, created }
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_payment')`,
       [checkoutId, buyerId || null, g.seller_id || null, String(g.pickup.label).slice(0, 150), g.pickup.address, g.pickup.district, g.pickup.province, g.pickup.phone,
         g.pickup.lat, g.pickup.lng, dest.province, dest.district, dest.address, dest.notes, dest.lat, dest.lng, dest.contact_name, dest.contact_phone,
-        g.distance_km, g.duration_min, g.geometry && g.geometry.length ? JSON.stringify(g.geometry) : null, g.routing_provider,
+        // Google's terms don't allow keeping its route lines: they are drawn
+        // fresh when the delivery is viewed (views.plannedRoute).
+        g.distance_km, g.duration_min, g.geometry && g.geometry.length && g.routing_provider !== "google" ? JSON.stringify(g.geometry) : null, g.routing_provider,
         g.band.id, g.band.min_km, g.band.max_km, g.band.base_fee, g.band.per_km, g.fee,
         g.commission_pct || 0, g.commission || 0, g.earning, String(g.cargo_summary || "").slice(0, 500), plan.vehicle_size || null],
     );
