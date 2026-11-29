@@ -262,11 +262,18 @@ async function trPointPicker(holder, opts = {}) {
       if (place) holder.dispatchEvent(new CustomEvent("tr-pin-near", { bubbles: true, detail: { place, source } }));
     }, 500);
   };
+  // Where the pin came from last: the person's own placing (their location,
+  // a drag, a tap close in, or a point saved before) isn't moved by typing.
+  let placedBy = point ? "start" : null;
+  // Set while "Use my location" is still listening; a drag or tap stops it.
+  let stopLocating = null;
   const set = (lat, lng, { pan = true, zoom = null, source = "set", quiet = false } = {}) => {
     point = { lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6 };
+    placedBy = source;
     if (!map) return;
     if (!marker) {
       marker = L.marker([point.lat, point.lng], { draggable: true, autoPan: true, icon: trPin(opts.kind || "dest", opts.label) }).addTo(map);
+      marker.on("dragstart", () => { if (stopLocating) stopLocating(); });
       marker.on("dragend", () => { const p = marker.getLatLng(); clearAccuracy(); set(p.lat, p.lng, { pan: false, source: "drag" }); });
     } else marker.setLatLng([point.lat, point.lng]);
     if (pan) map.setView([point.lat, point.lng], zoom || Math.max(map.getZoom(), 15));
@@ -281,7 +288,8 @@ async function trPointPicker(holder, opts = {}) {
     // pin can be put on the right street; closer in, it places the pin there.
     map.on("click", (e) => {
       const z = map.getZoom();
-      set(e.latlng.lat, e.latlng.lng, { pan: z < 13, zoom: z < 10 ? 13 : z < 13 ? 16 : null, source: "tap" });
+      if (stopLocating) stopLocating();
+      set(e.latlng.lat, e.latlng.lng, { pan: z < 13, zoom: z < 10 ? 13 : z < 13 ? 16 : null, source: z < 13 ? "tap-far" : "tap" });
     });
     const Locate = L.Control.extend({
       options: { position: "topleft" },
@@ -309,10 +317,12 @@ async function trPointPicker(holder, opts = {}) {
       if (accuracyCircle) accuracyCircle.setLatLng([c.latitude, c.longitude]).setRadius(acc);
       else accuracyCircle = L.circle([c.latitude, c.longitude], { radius: acc, color: "#2563eb", weight: 1, fillOpacity: 0.08, interactive: false }).addTo(map);
     }
-    const rough = acc > 300;
-    say(rough
-      ? `Your device only knows roughly where you are (within ${describe(acc)}): computers without GPS estimate it from the internet connection. Drag the pin to the exact spot.`
-      : `Pin placed at your location (accurate to ${describe(acc)})${final ? "" : ", improving…"}. Drag it if needed.`, rough);
+    const rough = acc > 100;
+    say(acc > 1000
+      ? `Your device only knows roughly where you are (within ${describe(acc)})${final ? "" : ", still trying…"}. Computers and phones with location (GPS) off estimate it from the internet connection. Turn on location or drag the pin to the exact spot.`
+      : rough
+        ? `Your location is approximate (within ${describe(acc)})${final ? "" : ", improving…"}. Check the pin and drag it to the exact spot.`
+        : `Pin placed at your location (accurate to ${describe(acc)})${final ? "" : ", improving…"}. Drag it if needed.`, rough);
   };
   const locate = (btn) => {
     if (!window.isSecureContext) return showNotification("Your location can only be used on the secure (https) address of the site. Place the pin on the map instead.", "error");
@@ -325,20 +335,28 @@ async function trPointPicker(holder, opts = {}) {
     let best = null;
     let done = false;
     let watch = null;
-    const finish = () => {
+    const started = Date.now();
+    // keep: false when the person moved the pin themselves meanwhile.
+    const finish = (keep = true) => {
       if (done) return;
       done = true;
+      stopLocating = null;
       if (watch !== null) navigator.geolocation.clearWatch(watch);
       btn.disabled = false;
       btn.innerHTML = label;
       if (!wide) btn.setAttribute("aria-label", "Go to my current location");
-      if (best) showFix(best, true);
+      if (best && keep) showFix(best, true);
     };
+    stopLocating = () => finish(false);
+    // Phones first give a rough position from the mobile network, then GPS
+    // once it locks on (it can take 20 seconds or more). Keep the best one,
+    // and stop once it is precise or after 30 seconds.
     watch = navigator.geolocation.watchPosition(
       (pos) => {
         if (done) return;
         if (!best || pos.coords.accuracy < best.coords.accuracy) { best = pos; showFix(pos, false); }
-        if (pos.coords.accuracy <= 25) finish();
+        const acc = best.coords.accuracy;
+        if (acc <= 20 || (acc <= 50 && Date.now() - started > 8000)) finish();
       },
       (err) => {
         if (done) return;
@@ -351,13 +369,12 @@ async function trPointPicker(holder, opts = {}) {
         }[err.code] || "We couldn't get your location. Place the pin on the map instead.";
         showNotification(why, "error");
       },
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 },
     );
-    // Stop listening after 12 seconds and keep the best position so far.
     setTimeout(() => {
       if (done) return;
       if (best) finish();
-    }, 12000);
+    }, 30000);
   };
   holder.querySelector("[data-locate]")?.addEventListener("click", (e) => locate(e.currentTarget));
   const search = holder.querySelector("[data-search]");
@@ -387,6 +404,8 @@ async function trPointPicker(holder, opts = {}) {
   }
   return {
     get: () => point,
+    // The pin is where the person put it (not just found from an address).
+    placedByPerson: () => ["start", "locate", "drag", "tap"].includes(placedBy),
     // opts: { zoom, source }; the map moves to the point.
     set: (lat, lng, o = {}) => set(lat, lng, { ...o, quiet: Boolean(o.quiet) }),
     map,
@@ -866,10 +885,21 @@ function trPlaceFields({ province, district, address, picker, provinceValue, aut
     const find = async (q) => {
       try { return ((await apiRequest(`/api/geocode?${new URLSearchParams({ q })}`)).data || []).find(inZambia) || null; } catch { return null; }
     };
+    const placed = p.placedByPerson && p.placedByPerson();
     let hit = await find(parts.join(", "));
     let rough = false;
-    if (!hit && district && district.value) { hit = await find(`${district.value}, ${getProvince()}`); rough = Boolean(hit); }
+    if (!hit && district && district.value && !placed) { hit = await find(`${district.value}, ${getProvince()}`); rough = Boolean(hit); }
     if (key !== lastKey || fromSuggestion) return; // changed meanwhile
+    // The person put the pin there (their location, a drag or a tap): it
+    // stays. Only say so when the typed address seems to be elsewhere.
+    if (placed) {
+      const at = p.get();
+      if (hit && at && !hit.approx) {
+        const km = Math.hypot((hit.lat - at.lat) * 111, (hit.lng - at.lng) * 107);
+        if (km > 2) p.note(`The address you typed seems to be about ${km < 10 ? km.toFixed(1) : Math.round(km)} km from the pin. The pin hasn't moved: check it is on the right spot, or pick the address from the suggestions to move it there.`, true);
+      }
+      return;
+    }
     if (!hit) {
       if (p.note) p.note("We couldn't find this address on the map. Tap the map where the delivery point is.", true);
       return;
