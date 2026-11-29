@@ -410,12 +410,10 @@ function client(base, header) {
     const coll = await drv("POST", `/api/transport/bookings/${bk.id}/collection`, pf({ comment: "ok", lat: -15.33, lng: 28.68 }, [["images", photo, "goods.png", "image/png"]]), { form: true });
     ok(coll.status === 200, "the driver records the collection with a photo", coll.body);
     const [collected] = await q("SELECT status FROM transport_bookings WHERE id = ?", [bk.id]);
-    ok(collected.status === "collection_confirmed", "the driver's record with photos confirms the collection", collected);
+    ok(collected.status === "in_transit", "Collected confirms the collection and starts the delivery", collected);
     const again = await drv("POST", `/api/transport/bookings/${bk.id}/collection`, pf({ comment: "ok" }, [["images", photo, "goods.png", "image/png"]]), { form: true });
     ok(again.status === 409, "the collection is recorded once", again.body);
-    const started = await drv("POST", `/api/transport/bookings/${bk.id}/start`, { lat: -15.33, lng: 28.68 });
-    ok(started.status === 200, "the driver starts the delivery", started.body);
-    ok((await drv("POST", `/api/transport/bookings/${bk.id}/start`, {})).status === 409, "it can't start twice");
+    ok((await drv("POST", `/api/transport/bookings/${bk.id}/start`, {})).status === 409, "there's no separate Start step any more");
     const loc = await drv("POST", `/api/transport/bookings/${bk.id}/location`, { lat: -15.38, lng: 28.5, accuracy: 12 });
     ok(loc.status === 200, "the driver's location is recorded on the way", loc.body);
     const tracking = (await buyer("GET", `/api/buyer/deliveries/${bk.id}/track`)).body;

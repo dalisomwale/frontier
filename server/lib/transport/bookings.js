@@ -677,6 +677,8 @@ async function providerCollected(who, bookingId, files, body = {}) {
       if (b.status === "awaiting_collection") await core.transition(conn, b, "collection_submitted", { event: "provider_collection", actor: "provider", actorName: who.name, detail });
       else await core.logEvent(conn, b.id, { event: "provider_collection", actor: "provider", actorName: who.name, detail });
       await core.transition(conn, b, "collection_confirmed", { event: "collection_confirmed", actor: "system", detail: "Collection recorded by the provider.", set: { collection_confirmed_at: { raw: "NOW()" } } });
+      // Collected means on the way: the delivery starts at once.
+      await core.transition(conn, b, "in_transit", { event: "in_transit", actor: "system", detail: "The delivery started.", set: { started_at: { raw: "NOW()" }, delay_alert_at: null } });
       if (point) await recordPoint(conn, b, who.id, { ...point, recorded_at: body.recorded_at });
     });
   } catch (error) {
@@ -684,23 +686,31 @@ async function providerCollected(who, bookingId, files, body = {}) {
     throw error;
   }
   const b = await loadBooking(bookingId);
+  const code = await handoverCode(b.id);
   notify.seller(b, {
     title: `Your goods were collected (${bookingRef(b.id)})`,
-    body: `${who.name} collected them${b.vehicle_registration ? ` with ${b.vehicle_registration}` : ""} for delivery to ${core.destPlace(b)}. ${c.note}`,
+    body: `${who.name} collected them${b.vehicle_registration ? ` with ${b.vehicle_registration}` : ""} and is on the way to ${core.destPlace(b)}. ${c.note}`,
     subject: `Collected: ${bookingRef(b.id)}`,
     heading: "Your goods have been collected",
-    paragraphs: [`${who.name} collected the goods and will now deliver them to the buyer. You can see their photos and follow the delivery in your seller account.`, `Provider's comment: ${c.note}`],
+    paragraphs: [`${who.name} collected the goods and the delivery to the buyer has started. You can see their photos and follow the delivery live in your seller account.`, `Provider's comment: ${c.note}`],
   });
   notify.customer(b, {
-    title: `Your order has been collected (${bookingRef(b.id)})`,
-    body: `${who.name} collected it from the seller. You'll be told when the delivery starts.`,
+    title: `Your delivery is on its way (${bookingRef(b.id)})`,
+    body: `${who.name} collected your order and is heading to you. Your delivery code is ${code}: give it to the driver only once your order has been handed over to you.`,
+    subject: `On its way: delivery ${bookingRef(b.id)}`,
+    heading: "Your delivery is on its way",
+    paragraphs: [
+      `${who.name} has collected your order from the seller and is now driving to you. You can follow the vehicle live in your account; the position comes from the provider's phone.`,
+      `Your delivery code is ${code}. The driver needs it to mark your order as delivered. Give it to them only once your animals or feed have been handed over to you, and never before.`,
+    ],
+    rows: [["Delivery code", code], ["Vehicle", `${b.vehicle_registration || "-"} (${b.vehicle_type || ""})`], ["Destination", core.destPlace(b)]],
   });
   notify.team(b, {
     subject: `${c.problem ? "Collected with a problem" : "Collected"}: ${bookingRef(b.id)}`,
-    heading: c.problem ? "A provider reported a problem at collection" : "Goods collected",
+    heading: c.problem ? "A provider reported a problem at collection" : "Goods collected, delivery on its way",
     paragraphs: [`${who.name}: ${c.note}`],
   });
-  notify.live(b, "collection_confirmed");
+  notify.live(b, "in_transit");
   return b;
 }
 

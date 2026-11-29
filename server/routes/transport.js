@@ -1063,7 +1063,7 @@ async function onlyAssigned(req, res, next) {
 router.post("/bookings/:id/collection", requireProvider, requireApproved, onlyAssigned, uploadTransportPhotos, async (req, res, next) => {
   try {
     await bookings.providerCollected(req.who, positiveInt(req.params.id), req.files, req.body);
-    res.json({ success: true, message: "Collected. Tap Start delivery when you leave." });
+    res.json({ success: true, message: "Collected. The delivery has started; the buyer and seller have been told." });
   } catch (error) {
     next(error);
   }

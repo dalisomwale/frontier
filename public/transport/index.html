@@ -404,7 +404,7 @@
         const onWay = ["provider_accepted", "vehicle_selected", "awaiting_collection", "collection_submitted"].includes(d.status);
         let action = "";
         if (can.collect) {
-          action = commentForm("data-collect", "At The Pickup", "Check the goods, add photos, then tap Collected.", d.comments.collection, "Collected");
+          action = commentForm("data-collect", "At The Pickup", "Check the goods, add photos, then tap Collected. The delivery starts straight away.", d.comments.collection, "Collected");
         } else if (can.start) {
           action = `<div class="acc-card tp-next"><h2 class="tp-next-title">Collected</h2><p class="tp-next-text">Tap when you leave for the buyer.</p><button type="button" class="acc-btn mt-4" data-start>${uiIcon("truck")}<span>Start Delivery</span></button></div>`;
         } else if (can.deliver) {
