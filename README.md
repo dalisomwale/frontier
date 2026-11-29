@@ -383,6 +383,10 @@ database/
 scripts/
   create-admin.js       npm run create-admin
   test-email.js         npm run test-email
+test/
+  transport-e2e.js      npm run test:transport - providers, vehicles, sizes, checkout with transport, a delivery to the buyer's rating
+  platform-e2e.js       npm run test:platform - listings and review, inquiries, a paid self-collection order to the seller's payout, newsletter, password resets, profiles
+                        Both run against a test database (DB_NAME ending in "_test", after npm run db:setup); payments, maps and email are stood in for.
 server/
   server.js             Express app, security headers, sessions, rate limits, v1 URL redirects
   db.js                 MySQL pool

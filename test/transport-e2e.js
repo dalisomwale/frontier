@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // End-to-end check of transport: seller pickup points (registration, admin add/edit), the
 // admin adding and editing transport providers, their papers and vehicles, vehicle sizes
-// (checkout choice, price, matching, accepting) and the payment page's delivery tracker.
+// (checkout choice, price, matching, accepting), the payment page's delivery tracker, and a
+// delivery from collection to the buyer's confirmation and rating.
 //
 //   DB_HOST=127.0.0.1 DB_PORT=3306 DB_USER=... DB_PASSWORD=... DB_NAME=frontier_test npm run test:transport
 //
@@ -392,6 +393,55 @@ function client(base, header) {
       && (await relog("POST", "/api/transport/auth/driver-login", { phone: add2.body.data.phone, password: newCode.body.code })).status === 200, "a new code replaces the old one");
     const after = (await buyer("GET", `/api/checkout/${cid}?token=${placed.body.data.token}`)).body.data.transport[0];
     ok(after.step.n === 2, "tracker moves to Driver Assigned", after.step);
+
+    // ------------------------------------------------ the delivery, to the end
+    console.log("The delivery, to the end");
+    const drv = relog;
+    const sell = client(base, "X-Frontier-Seller");
+    ok((await sell("POST", "/api/seller/auth/login", { email: `grace${stamp}@test.zm`, password: "Green#Pasture7" })).status === 200, "the seller signs in");
+    const ready = await sell("POST", `/api/seller/transport/${bk.id}/ready`, {});
+    ok(ready.status === 200, "the seller marks the goods ready for collection", ready.body);
+    const noPhoto = await drv("POST", `/api/transport/bookings/${bk.id}/collection`, pf({ comment: "ok" }), { form: true });
+    ok(noPhoto.status === 422 && noPhoto.body.errors.images, "the collection needs a photo of the goods", noPhoto.body);
+    const noComment = await drv("POST", `/api/transport/bookings/${bk.id}/collection`, pf({}, [["images", photo, "goods.png", "image/png"]]), { form: true });
+    ok(noComment.status === 422 && noComment.body.errors.comment, "and a comment on their condition", noComment.body);
+    const early = await drv("POST", `/api/transport/bookings/${bk.id}/start`, {});
+    ok(early.status === 409, "the delivery can't start before the collection is recorded", early.body);
+    const coll = await drv("POST", `/api/transport/bookings/${bk.id}/collection`, pf({ comment: "ok", lat: -15.33, lng: 28.68 }, [["images", photo, "goods.png", "image/png"]]), { form: true });
+    ok(coll.status === 200, "the driver records the collection with a photo", coll.body);
+    const [collected] = await q("SELECT status FROM transport_bookings WHERE id = ?", [bk.id]);
+    ok(collected.status === "collection_confirmed", "the driver's record with photos confirms the collection", collected);
+    const again = await drv("POST", `/api/transport/bookings/${bk.id}/collection`, pf({ comment: "ok" }, [["images", photo, "goods.png", "image/png"]]), { form: true });
+    ok(again.status === 409, "the collection is recorded once", again.body);
+    const started = await drv("POST", `/api/transport/bookings/${bk.id}/start`, { lat: -15.33, lng: 28.68 });
+    ok(started.status === 200, "the driver starts the delivery", started.body);
+    ok((await drv("POST", `/api/transport/bookings/${bk.id}/start`, {})).status === 409, "it can't start twice");
+    const loc = await drv("POST", `/api/transport/bookings/${bk.id}/location`, { lat: -15.38, lng: 28.5, accuracy: 12 });
+    ok(loc.status === 200, "the driver's location is recorded on the way", loc.body);
+    const tracking = (await buyer("GET", `/api/buyer/deliveries/${bk.id}/track`)).body;
+    ok(tracking && tracking.success, "the buyer can follow the delivery", tracking);
+    const arrived = await drv("POST", `/api/transport/bookings/${bk.id}/arrive`, { lat: -15.42, lng: 28.32 });
+    ok(arrived.status === 200, "the driver marks arrival", arrived.body);
+    const delivered = await drv("POST", `/api/transport/bookings/${bk.id}/delivery`, pf({ comment: "ok", lat: -15.42, lng: 28.32 }, [["images", photo, "handed.png", "image/png"]]), { form: true });
+    ok(delivered.status === 200, "the driver records the delivery", delivered.body);
+    const [atConfirm] = await q("SELECT status FROM transport_bookings WHERE id = ?", [bk.id]);
+    ok(atConfirm.status === "awaiting_confirmation", "the delivery waits for the buyer", atConfirm);
+    const rateEarly = await buyer("POST", `/api/buyer/deliveries/${bk.id}/rating`, { stars: 5 });
+    ok(rateEarly.status === 409, "the provider can't be rated before the buyer confirms", rateEarly.body);
+    const received = await buyer("POST", `/api/buyer/deliveries/${bk.id}/confirm`, pf({ note: "All well" }), { form: true });
+    ok(received.status === 200, "the buyer confirms they received it", received.body);
+    const [doneBk] = await q("SELECT status FROM transport_bookings WHERE id = ?", [bk.id]);
+    ok(doneBk.status === "completed", "the delivery is complete", doneBk);
+    ok((await buyer("POST", `/api/buyer/deliveries/${bk.id}/confirm`, pf({}), { form: true })).status === 409, "it can't be confirmed twice");
+    const badStars = await buyer("POST", `/api/buyer/deliveries/${bk.id}/rating`, { stars: 9 });
+    ok(badStars.status === 422, "stars must be 1 to 5", badStars.body);
+    const rated = await buyer("POST", `/api/buyer/deliveries/${bk.id}/rating`, { stars: 5, feedback: "Careful and on time" });
+    ok(rated.status === 200 || rated.status === 201, "the buyer rates the provider", rated.body);
+    ok((await buyer("POST", `/api/buyer/deliveries/${bk.id}/rating`, { stars: 4 })).status === 409, "a delivery is rated once");
+    const theirRatings = await provider("GET", "/api/transport/ratings");
+    ok(theirRatings.status === 200 && JSON.stringify(theirRatings.body).includes("Careful and on time"), "the provider sees the rating", theirRatings.body);
+    const history = await provider("GET", "/api/transport/bookings?group=history");
+    ok(history.status === 200, "the delivery is in the provider's history", history.body);
   } catch (error) {
     failures += 1;
     console.log("  ERROR", error.stack);

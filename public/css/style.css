@@ -7063,8 +7063,13 @@ body:has(> #site-footer) > main.max-w-7xl, body:has(> #site-footer) > main[class
 .tx-export-bar { flex-shrink: 0; justify-content: center; padding: 8px 14px; font-size: 13.5px; white-space: nowrap; }
 .search-export { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .search-export-in { flex: 1 1 auto; min-width: 0; }
-@media (min-width: 768px) { .se-fixed .search-export-in { flex: 0 0 17rem; } }
-@media (min-width: 768px) and (max-width: 1439px) { .se-fixed .search-export-in { flex-basis: 13rem; } }
+@media (min-width: 1280px) { .se-fixed .search-export-in { flex: 0 0 17rem; } }
+@media (min-width: 1280px) and (max-width: 1439px) { .se-fixed .search-export-in { flex-basis: 13rem; } }
+/* Tablets and small laptops: the toolbar wraps, and the search takes the room left beside Export. */
+@media (min-width: 768px) and (max-width: 1279px) {
+  :is(div, section):has(> .search-export.se-fixed), :is(div, section):has(> div > .search-export.se-fixed) { flex-wrap: wrap; }
+  .search-export.se-fixed { flex: 1 1 100%; margin-left: 0; }
+}
 
 /* ==========================================================================
    Transport: maps, delivery progress, records, ratings

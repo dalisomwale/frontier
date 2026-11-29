@@ -588,7 +588,8 @@ router.post("/listings", requireSeller, requireApproved, uploadImages, async (re
   }
 });
 
-// Any edit hides the listing again until an admin re-approves it.
+// Edits to an approved listing save straight away (it stays live or hidden as it
+// was); a listing in review stays in review; one sent back goes back for review.
 router.put("/listings/:id", requireSeller, requireApproved, uploadImages, async (req, res, next) => {
   const conn = await pool.getConnection();
   try {
