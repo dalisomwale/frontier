@@ -257,7 +257,7 @@
         if (!res.data.length) { box.innerHTML = `<p class="text-sm text-gray-500 p-4">No requests ${periodWord}.</p>`; return; }
         box.innerHTML = `<table class="admin-table tp-hist"><thead><tr><th>Received</th><th>Request</th><th class="hidden md:table-cell">Route</th><th class="hidden lg:table-cell">Load</th><th class="text-right">Earning</th></tr></thead>
           <tbody>${res.data.map((b) => { const [label, cls] = OUTCOME[b.outcome] || OUTCOME.closed; return `<tr data-recent="${b.id}" tabindex="0">
-            <td class="whitespace-nowrap text-gray-600">${escapeHtml(trWhen(b.offered_at))}</td>
+            <td class="whitespace-nowrap text-gray-600">${escapeHtml(formatDateShort(b.offered_at))}</td>
             <td><b class="text-gray-900">${escapeHtml(b.reference)}</b> <span class="so-pill ${cls}">${label}</span>${b.decline_reason ? `<small class="block text-gray-500">${escapeHtml(b.decline_reason)}</small>` : ""}<small class="block text-gray-500 md:hidden">${escapeHtml(b.from)} → ${escapeHtml(b.to)}</small></td>
             <td class="hidden md:table-cell text-gray-700">${escapeHtml(b.from)} → ${escapeHtml(b.to)}</td>
             <td class="hidden lg:table-cell text-gray-700">${escapeHtml(b.cargo_summary || "-")}</td>

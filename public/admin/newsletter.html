@@ -81,7 +81,8 @@
     <script>
       const state = { tab: "subscribers", status: "subscribed", q: "", rows: [], summary: {}, campaigns: [] };
       const TABS = [["subscribers", "Subscribers"], ["compose", "Send a newsletter"], ["sent", "Sent"]];
-      const when = (v) => (v ? new Date(v).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
+      // Tables and exports show the date only.
+      const when = (v) => (v ? formatDateShort(v) : "");
 
       function renderTabs() {
         document.getElementById("tabs").innerHTML = TABS.map(([v, l]) => `<button type="button" data-tab="${v}" class="${state.tab === v ? "active" : ""}">${l}</button>`).join("");

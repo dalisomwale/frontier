@@ -64,6 +64,8 @@
         { value: "closed", label: "Cancelled / refunds" }, { value: "unpaid", label: "Awaiting payment" }, { value: "live", label: "Live map" },
       ];
       const when = (v) => (v ? new Date(v).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
+      // Tables and exports show the date only.
+      const day = (v) => (v ? formatDateShort(v) : "");
 
       async function loadOverview() {
         const o = (await adminApi("/api/admin/transport/overview")).data;
@@ -135,7 +137,7 @@
           <tbody>${state.rows.map((b) => `
             <tr class="cursor-pointer" data-open="${b.id}">
               <td class="whitespace-nowrap font-semibold text-gray-900">${escapeHtml(b.reference)}${b.delayed ? ` <span class="so-pill tr-pill-alert">Delayed?</span>` : b.unaccepted ? ` <span class="so-pill tr-pill-alert">Not accepted</span>` : b.on_hold ? ` <span class="so-pill so-open">Held</span>` : ""}</td>
-              <td class="hidden md:table-cell whitespace-nowrap text-gray-600">${escapeHtml(when(b.created_at))}</td>
+              <td class="hidden md:table-cell whitespace-nowrap text-gray-600">${escapeHtml(day(b.created_at))}</td>
               <td><span class="block text-gray-900">${escapeHtml(b.from)} → ${escapeHtml(b.to)}</span><small class="text-gray-500">${trKm(b.distance_km)} · ${escapeHtml(b.cargo_summary || "")}</small></td>
               <td class="hidden lg:table-cell text-gray-700">${escapeHtml(b.seller_label || "")}</td>
               <td class="hidden lg:table-cell text-gray-700">${escapeHtml(b.customer_name || "")}</td>
@@ -176,7 +178,7 @@
         box.querySelector("[data-live-list]").innerHTML = rows.length ? `<table class="admin-table"><thead><tr><th>Delivery</th><th>Provider</th><th>Status</th><th>Last GPS</th></tr></thead><tbody>${rows.map((b) => `
           <tr class="cursor-pointer" data-open="${b.id}"><td class="font-semibold">${escapeHtml(b.reference)}<small class="block text-gray-500">${escapeHtml(b.from)} → ${escapeHtml(b.to)}</small></td>
           <td>${escapeHtml(b.provider_name || "-")}<small class="block text-gray-500">${escapeHtml(b.vehicle_registration || "")}</small></td><td>${trPill(b)}</td>
-          <td class="${b.stale ? "text-red-700 font-semibold" : "text-gray-700"}">${b.last ? escapeHtml(when(b.last.at)) : "None yet"}${b.stale ? " · no recent update" : ""}</td></tr>`).join("")}</tbody></table>`
+          <td class="${b.stale ? "text-red-700 font-semibold" : "text-gray-700"}">${b.last ? escapeHtml(timeAgo(b.last.at)) : "None yet"}${b.stale ? " · no recent update" : ""}</td></tr>`).join("")}</tbody></table>`
           : `<p class="text-sm text-gray-600 p-3">No deliveries on the road right now.</p>`;
         box.querySelectorAll("[data-open]").forEach((tr) => tr.addEventListener("click", () => openDelivery(tr.dataset.open)));
         setTimeout(() => liveMap.invalidateSize(), 60);
@@ -380,7 +382,7 @@
 
       function exportExcel() {
         const header = ["Delivery", "Booked", "Status", "From", "To", "Km", "Load", "Seller", "Buyer", "Provider", "Vehicle", "Fee (ZMW)", "Provider earning (ZMW)", "Completed"];
-        const lines = state.rows.map((b) => [b.reference, when(b.created_at), b.status_label, b.from, b.to, b.distance_km, b.cargo_summary || "", b.seller_label || "", b.customer_name || "", b.provider_name || "", b.vehicle_registration || "", Number(b.fee).toFixed(2), Number(b.provider_earning).toFixed(2), when(b.completed_at)]);
+        const lines = state.rows.map((b) => [b.reference, day(b.created_at), b.status_label, b.from, b.to, b.distance_km, b.cargo_summary || "", b.seller_label || "", b.customer_name || "", b.provider_name || "", b.vehicle_registration || "", Number(b.fee).toFixed(2), Number(b.provider_earning).toFixed(2), when(b.completed_at)]);
         downloadXlsx(`frontier-transport-${new Date().toISOString().slice(0, 10)}.xlsx`, "Deliveries", header, lines, { numberCols: [5, 11, 12] });
       }
 

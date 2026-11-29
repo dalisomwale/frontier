@@ -138,7 +138,7 @@ router.get("/export", async (req, res, next) => {
     const [rows] = await pool.query(`SELECT ${LIST_FIELDS} FROM checkouts c ${f.sql} ORDER BY c.id DESC LIMIT 5000`, f.args);
     const header = ["Order", "Date", "Buyer", "Email", "Phone", "Items", "Quantity", "Amount (ZMW)", "Method", "Network", "Paying number",
       "Status", "Payment reference", "Lipila ID", "Attempts", "Paid at", "Reason not completed"];
-    const fmt = (d) => (d ? new Date(d).toISOString().replace("T", " ").slice(0, 19) : "");
+    const fmt = (d) => (d ? new Date(d).toISOString().slice(0, 10) : "");
     const lines = rows.map((r) => [
       checkoutRef(r.id), fmt(r.created_at), r.full_name, r.email, r.phone, r.titles || "", r.quantities || "", Number(r.total).toFixed(2),
       r.payment_method === "card" ? "Visa / Mastercard" : r.payment_method === "mobile_money" ? "Mobile money" : r.payment_method || "",

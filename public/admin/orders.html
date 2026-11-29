@@ -181,7 +181,7 @@
           const params = listParams(1);
           params.set("export", "1");
           const res = await adminApi(`/api/admin/orders?${params}`);
-          const fmt = (d) => (d ? new Date(d).toLocaleString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }).replace(",", "") : "");
+          const fmt = (d) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" }) : "");
           const header = ["Order", "Date", "Items", "Quantity", "Name", "Email", "Phone", "Delivery", "Payment method", "Amount (ZMW)", "Collection", "Status", "Payment", "Seller", "Delivered / collected", "Buyer confirmed", "Handed over", "Seller paid"];
           const lines = res.data.map((o) => [
             o.reference, fmt(o.created_at), o.livestock_title, Number(o.quantity) || 0,
