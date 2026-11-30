@@ -44,7 +44,7 @@ async function vehiclesOf(ids) {
   const [rows] = await pool.query(
     `SELECT v.id, v.provider_id, v.registration, v.vehicle_type, v.size_class, v.status,
             EXISTS (SELECT 1 FROM transport_bookings b WHERE b.vehicle_id = v.id AND b.status IN (?)) AS busy
-     FROM transport_vehicles v WHERE v.provider_id IN (?) ORDER BY v.id`,
+     FROM transport_vehicles v WHERE v.provider_id IN (?) AND v.removed_at IS NULL ORDER BY v.id`,
     [core.VEHICLE_BUSY, ids],
   );
   const out = new Map();

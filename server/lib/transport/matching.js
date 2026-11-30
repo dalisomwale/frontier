@@ -24,7 +24,7 @@ async function providersWithVehicles(conn, { providerIds = null, excludeBooking 
   if (!providers.length) return [];
   const [vehicles] = await conn.query(
     `SELECT v.*, EXISTS (SELECT 1 FROM transport_bookings b WHERE b.vehicle_id = v.id AND b.id <> ? AND b.status IN (?)) AS busy
-     FROM transport_vehicles v WHERE v.provider_id IN (?)`,
+     FROM transport_vehicles v WHERE v.provider_id IN (?) AND v.removed_at IS NULL`,
     [excludeBooking, core.VEHICLE_BUSY, providers.map((p) => p.id)],
   );
   const [cargo] = vehicles.length

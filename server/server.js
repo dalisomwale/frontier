@@ -493,6 +493,7 @@ const LATE_COLUMNS = [
   ["transport_bookings", "handover_failures", "TINYINT UNSIGNED NOT NULL DEFAULT 0 AFTER handover_code"],
   ["transport_bookings", "handover_locked_until", "DATETIME NULL AFTER handover_failures"],
   ["transport_vehicles", "size_class", "ENUM('bike', 'small', 'medium', 'large', 'extra_large') NULL AFTER vehicle_type"],
+  ["transport_vehicles", "removed_at", "DATETIME NULL AFTER status"],
   ["transport_bookings", "vehicle_size", "ENUM('bike', 'small', 'medium', 'large', 'extra_large') NULL AFTER cargo_summary"],
   ["transport_providers", "preferred_coverage_km", "DECIMAL(7,1) NULL AFTER coverage_active"],
   ["transport_providers", "preferred_coverage_at", "DATETIME NULL AFTER preferred_coverage_km"],

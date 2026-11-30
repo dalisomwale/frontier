@@ -580,7 +580,7 @@ async function vehiclesOf(providerId, id = null) {
   const [vehicles] = await pool.query(
     `SELECT v.*, (SELECT b.id FROM transport_bookings b WHERE b.vehicle_id = v.id AND b.status IN (?) LIMIT 1) AS busy_booking,
        (SELECT d.name FROM transport_drivers d WHERE d.vehicle_id = v.id LIMIT 1) AS driver_name
-     FROM transport_vehicles v WHERE v.provider_id = ? ${id ? "AND v.id = ?" : ""} ORDER BY v.status, v.id`,
+     FROM transport_vehicles v WHERE v.provider_id = ? AND v.removed_at IS NULL ${id ? "AND v.id = ?" : ""} ORDER BY v.status, v.id`,
     [core.VEHICLE_BUSY, providerId, ...(id ? [id] : [])],
   );
   if (!vehicles.length) return [];
@@ -612,8 +612,8 @@ async function vehiclePayload(body, providerId, exceptId = 0) {
   const reg = registration ? registration.toUpperCase().replace(/\s+/g, " ") : null;
   if (!reg || reg.length < 3) errors.registration = "Please enter the registration number.";
   else {
-    const [[taken]] = await pool.query("SELECT provider_id FROM transport_vehicles WHERE registration = ? AND id <> ?", [reg, exceptId]);
-    if (taken) errors.registration = Number(taken.provider_id) === Number(providerId) ? "You've already registered this vehicle." : "This vehicle is registered by another provider. Please contact Frontier.";
+    const [[taken]] = await pool.query("SELECT provider_id, removed_at FROM transport_vehicles WHERE registration = ? AND id <> ?", [reg, exceptId]);
+    if (taken && !(taken.removed_at && Number(taken.provider_id) === Number(providerId))) errors.registration = Number(taken.provider_id) === Number(providerId) ? "You've already registered this vehicle." : "This vehicle is registered by another provider. Please contact Frontier.";
   }
   if (!type || type.length < 2) errors.vehicle_type = "Please enter the vehicle name, e.g. Toyota Hilux.";
   if (!size) errors.size_class = "Please choose the vehicle size.";
@@ -660,17 +660,26 @@ router.post("/vehicles", requireProvider, ownerOnly, uploadVehicleFiles, async (
     if (!((req.files && req.files.photos) || []).length) errors.photos = "Please add at least one photo of the vehicle.";
     // Owner-drivers have one vehicle; more vehicles means registering as a company.
     if (req.provider.kind !== "company") {
-      const [[n]] = await pool.query("SELECT COUNT(*) AS n FROM transport_vehicles WHERE provider_id = ?", [req.provider.id]);
-      if (Number(n.n) >= 1) throw new HttpError(409, "Owner-drivers have one vehicle. Edit it, or ask Frontier to register you as a company to add more.");
+      const [[n]] = await pool.query("SELECT COUNT(*) AS n FROM transport_vehicles WHERE provider_id = ? AND removed_at IS NULL", [req.provider.id]);
+      if (Number(n.n) >= 1) throw new HttpError(409, "Individuals have one vehicle. To change it, edit it or delete it and add the new one. Register as a company to have more vehicles.");
     }
     if (Object.keys(errors).length) throw validationError(errors);
     await conn.beginTransaction();
-    const [r] = await conn.query("INSERT INTO transport_vehicles (provider_id, registration, vehicle_type, size_class, capacity_note) VALUES (?, ?, ?, ?, ?)", [req.provider.id, data.registration, data.vehicle_type, data.size_class, data.capacity_note]);
-    for (const c of cargo) await conn.query("INSERT INTO transport_vehicle_cargo (vehicle_id, cargo_key, max_quantity) VALUES (?, ?, ?)", [r.insertId, c.key, c.max]);
-    await saveVehicleFiles(conn, r.insertId, req.files);
+    // A vehicle this provider deleted before (kept for past deliveries) comes back.
+    const [[old]] = await conn.query("SELECT id FROM transport_vehicles WHERE registration = ? AND provider_id = ? AND removed_at IS NOT NULL", [data.registration, req.provider.id]);
+    let vehicleId;
+    if (old) {
+      vehicleId = old.id;
+      await conn.query("UPDATE transport_vehicles SET vehicle_type = ?, size_class = ?, capacity_note = ?, status = 'active', removed_at = NULL WHERE id = ?", [data.vehicle_type, data.size_class, data.capacity_note, old.id]);
+    } else {
+      const [r] = await conn.query("INSERT INTO transport_vehicles (provider_id, registration, vehicle_type, size_class, capacity_note) VALUES (?, ?, ?, ?, ?)", [req.provider.id, data.registration, data.vehicle_type, data.size_class, data.capacity_note]);
+      vehicleId = r.insertId;
+    }
+    for (const c of cargo) await conn.query("INSERT INTO transport_vehicle_cargo (vehicle_id, cargo_key, max_quantity) VALUES (?, ?, ?)", [vehicleId, c.key, c.max]);
+    await saveVehicleFiles(conn, vehicleId, req.files);
     await conn.commit();
     notifications.broadcastAdmin("transport", { change: "vehicle", provider_id: req.provider.id });
-    res.status(201).json({ success: true, message: "Vehicle added.", data: (await vehiclesOf(req.provider.id, r.insertId))[0] });
+    res.status(201).json({ success: true, message: "Vehicle added.", data: (await vehiclesOf(req.provider.id, vehicleId))[0] });
   } catch (error) {
     await conn.rollback().catch(() => {});
     if (error.code === "ER_DUP_ENTRY") return next(validationError({ registration: "This vehicle is already registered." }));
@@ -681,7 +690,7 @@ router.post("/vehicles", requireProvider, ownerOnly, uploadVehicleFiles, async (
 });
 
 async function ownVehicle(providerId, id) {
-  const [[v]] = await pool.query("SELECT * FROM transport_vehicles WHERE id = ? AND provider_id = ?", [id || 0, providerId]);
+  const [[v]] = await pool.query("SELECT * FROM transport_vehicles WHERE id = ? AND provider_id = ? AND removed_at IS NULL", [id || 0, providerId]);
   if (!v) throw notFound("Vehicle not found.");
   return v;
 }
@@ -725,6 +734,34 @@ router.patch("/vehicles/:id/status", requireProvider, ownerOnly, async (req, res
   }
 });
 
+// Deleting a vehicle: straight away, no approval. One used on past deliveries
+// is kept out of sight for those records; otherwise it's removed with its files.
+router.delete("/vehicles/:id", requireProvider, ownerOnly, async (req, res, next) => {
+  const conn = await pool.getConnection();
+  try {
+    const v = await ownVehicle(req.provider.id, positiveInt(req.params.id));
+    if (await vehicleBusy(v.id)) throw new HttpError(409, "This vehicle is on a delivery. You can delete it once the delivery is done.");
+    const [[used]] = await conn.query("SELECT id FROM transport_bookings WHERE vehicle_id = ? LIMIT 1", [v.id]);
+    const [files] = await conn.query("SELECT kind, image_path, thumb_path, file_name FROM transport_vehicle_files WHERE vehicle_id = ?", [v.id]);
+    await conn.beginTransaction();
+    await conn.query("UPDATE transport_drivers SET vehicle_id = NULL WHERE vehicle_id = ?", [v.id]);
+    if (used) await conn.query("UPDATE transport_vehicles SET status = 'inactive', removed_at = NOW() WHERE id = ?", [v.id]);
+    else await conn.query("DELETE FROM transport_vehicles WHERE id = ?", [v.id]);
+    await conn.commit();
+    if (!used) {
+      deleteImageFiles(...files.filter((f) => f.kind === "photo").flatMap((f) => [f.image_path, f.thumb_path]));
+      deletePrivateDocuments(...files.filter((f) => f.kind === "document").map((f) => f.file_name));
+    }
+    notifications.broadcastAdmin("transport", { change: "vehicle", provider_id: req.provider.id });
+    res.json({ success: true, message: "Vehicle deleted." });
+  } catch (error) {
+    await conn.rollback().catch(() => {});
+    next(error);
+  } finally {
+    conn.release();
+  }
+});
+
 router.delete("/vehicles/:id/files/:fileId", requireProvider, ownerOnly, async (req, res, next) => {
   try {
     const v = await ownVehicle(req.provider.id, positiveInt(req.params.id));
@@ -762,7 +799,7 @@ function companyOnly(req, res, next) {
 // One vehicle per driver, one driver per vehicle.
 async function vehicleForDriver(providerId, vehicleId, exceptDriverId = 0) {
   if (!vehicleId) return { id: null };
-  const [[v]] = await pool.query("SELECT id FROM transport_vehicles WHERE id = ? AND provider_id = ?", [vehicleId, providerId]);
+  const [[v]] = await pool.query("SELECT id FROM transport_vehicles WHERE id = ? AND provider_id = ? AND removed_at IS NULL", [vehicleId, providerId]);
   if (!v) return { error: "Please choose one of your vehicles." };
   const [[other]] = await pool.query("SELECT name FROM transport_drivers WHERE vehicle_id = ? AND id <> ?", [vehicleId, exceptDriverId]);
   if (other) return { error: `This vehicle is ${other.name}'s. Each driver has their own vehicle.` };

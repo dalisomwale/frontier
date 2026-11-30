@@ -269,6 +269,14 @@ function client(base, header) {
     ok(soloVeh.length === 1 && soloVeh[0].size_class === "bike", "the owner-driver's one vehicle is saved (a Bike, no load limits needed; a 2nd is ignored)", soloVeh);
     const solo2 = await soloClient("POST", "/api/transport/vehicles", pf({ registration: `SOLO3 ${tag}`, vehicle_type: "Van", size_class: "small" }, [["photos", await sharp({ create: { width: 20, height: 20, channels: 3, background: "#777" } }).png().toBuffer(), "v.png", "image/png"]]), { form: true });
     ok(solo2.status === 409, "an owner-driver can't add a second vehicle", solo2.body);
+    // Vehicles are the provider's own to change: no approval, even before the account is approved.
+    const soloList = (await soloClient("GET", "/api/transport/vehicles")).body.data;
+    const soloDel = await soloClient("DELETE", `/api/transport/vehicles/${soloList[0].id}`);
+    ok(soloDel.status === 200 && !(await soloClient("GET", "/api/transport/vehicles")).body.data.length, "an owner-driver deletes their vehicle straight away", soloDel.body);
+    ok(!(await q("SELECT id FROM transport_vehicles WHERE id = ?", [soloList[0].id])).length, "a vehicle never used on a delivery is removed completely");
+    const soloNew = await soloClient("POST", "/api/transport/vehicles", pf({ registration: `SOLO4 ${tag}`, vehicle_type: "Van", size_class: "small" }, [["photos", await sharp({ create: { width: 20, height: 20, channels: 3, background: "#777" } }).png().toBuffer(), "v.png", "image/png"]]), { form: true });
+    ok(soloNew.status === 201, "then adds their new vehicle, no approval needed", soloNew.body);
+    ok(solo2.status === 409 && (await soloClient("POST", "/api/transport/vehicles", pf({ registration: `SOLO5 ${tag}`, vehicle_type: "Van", size_class: "small" }, [["photos", await sharp({ create: { width: 20, height: 20, channels: 3, background: "#777" } }).png().toBuffer(), "v.png", "image/png"]]), { form: true })).status === 409, "and still only one vehicle as an individual");
 
     // Vehicles, added by the admin (photos optional here).
     const vf = (reg2, size) => pf({ registration: reg2, vehicle_type: "Truck with crate", ...(size ? { size_class: size } : {}), cargo_a1: "10" });
@@ -456,6 +464,21 @@ function client(base, header) {
     ok(theirRatings.status === 200 && JSON.stringify(theirRatings.body).includes("Careful and on time"), "the provider sees the rating", theirRatings.body);
     const history = await provider("GET", "/api/transport/bookings?group=history");
     ok(history.status === 200, "the delivery is in the provider's history", history.body);
+
+    // Deleting a vehicle that was used on this delivery: gone from the lists,
+    // kept for the delivery's records; adding it again brings it back.
+    const [usedRow] = await q("SELECT vehicle_id FROM transport_bookings WHERE id = ?", [bk.id]);
+    const usedV = (await q("SELECT id, registration, provider_id FROM transport_vehicles WHERE id = ?", [usedRow.vehicle_id]))[0];
+    const ownerOf = usedV && (await q("SELECT email FROM transport_providers WHERE id = ?", [usedV.provider_id]))[0];
+    const usedDel = await provider("DELETE", `/api/transport/vehicles/${usedV.id}`);
+    ok(usedDel.status === 200, "the provider deletes a vehicle used on a past delivery", { body: usedDel.body, ownerOf });
+    const [kept] = await q("SELECT removed_at, status FROM transport_vehicles WHERE id = ?", [usedV.id]);
+    ok(kept && kept.removed_at && kept.status === "inactive", "it's kept for the delivery's records, out of use", kept);
+    ok(!(await provider("GET", "/api/transport/vehicles")).body.data.some((v) => v.id === usedV.id), "and no longer in their vehicle list");
+    const [stillThere] = await q("SELECT vehicle_registration FROM transport_bookings WHERE id = ?", [bk.id]);
+    ok(stillThere && stillThere.vehicle_registration === usedV.registration, "the delivery still shows which vehicle did it", stillThere);
+    const back = await provider("POST", "/api/transport/vehicles", pf({ registration: usedV.registration, vehicle_type: "Pickup", size_class: "small" }, [["photos", photo, "v.png", "image/png"]]), { form: true });
+    ok(back.status === 201 && back.body.data.id === usedV.id, "adding the same plate again brings the vehicle back", back.body);
   } catch (error) {
     failures += 1;
     console.log("  ERROR", error.stack);

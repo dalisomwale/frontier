@@ -660,10 +660,23 @@
                   ${me.kind === "company" && !v.driver_name ? `<p class="tr-note-box mt-3">Give this vehicle a driver in the Drivers tab.</p>` : ""}
                 </div>
                 ${v.documents.length ? `<div class="acc-card"><h2 class="txd-card-title">Documents</h2><ul class="tr-qty">${v.documents.map((d0) => `<li><a class="acc-link" href="/api/transport/vehicles/${v.id}/files/${d0.id}" target="_blank" rel="noopener">${escapeHtml(d0.original_name || "Document")}</a><span class="text-gray-500">${escapeHtml(formatDateShort(d0.created_at))}</span></li>`).join("")}</ul></div>` : ""}
-                <div class="acc-card"><div class="tr-actions"><button type="button" class="acc-btn" data-v-edit>Edit Vehicle</button><button type="button" class="acc-mini-btn" data-v-toggle>${v.status === "active" ? "Deactivate" : "Activate"}</button></div></div>
+                <div class="acc-card"><div class="tr-actions"><button type="button" class="acc-btn" data-v-edit>Edit Vehicle</button><button type="button" class="acc-mini-btn" data-v-toggle>${v.status === "active" ? "Deactivate" : "Activate"}</button><button type="button" class="acc-mini-btn tp-v-delete" data-v-delete>Delete Vehicle</button></div></div>
               </div>
             </div>`;
           view.body.querySelector("[data-v-edit]").addEventListener("click", () => openVehicle(v, { onSaved: paint }));
+          view.body.querySelector("[data-v-delete]").addEventListener("click", async (e) => {
+            const btn = e.currentTarget;
+            const msg = me.kind === "company"
+              ? "It's removed from your vehicles straight away and won't get delivery requests."
+              : "It's removed straight away. You can then add your new vehicle.";
+            if (!(await confirmAction({ title: `Delete ${v.registration}?`, message: msg, confirmText: "Delete", variant: "danger" }))) return;
+            try {
+              const res = await withBusy(btn, "Deleting…", () => transportApi(`/api/transport/vehicles/${v.id}`, { method: "DELETE" }));
+              showNotification(res.message, "success");
+              view.close(true);
+              await loadVehicles();
+            } catch (error) { showNotification(error.message, "error"); }
+          });
           view.body.querySelector("[data-v-toggle]").addEventListener("click", async (e) => {
             const btn = e.currentTarget;
             if (v.status === "active" && !(await confirmAction({ title: `Deactivate ${v.registration}?`, message: "It won't get new delivery requests until you activate it again.", confirmText: "Deactivate" }))) return;

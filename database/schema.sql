@@ -579,6 +579,8 @@ CREATE TABLE IF NOT EXISTS transport_vehicles (
   size_class     ENUM('bike', 'small', 'medium', 'large', 'extra_large') NULL,
   capacity_note  VARCHAR(255) NULL,
   status         ENUM('active', 'inactive') NOT NULL DEFAULT 'active',
+  -- Deleted by the provider but used on past deliveries (kept for their records).
+  removed_at     DATETIME NULL,
   created_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_tv_provider FOREIGN KEY (provider_id)

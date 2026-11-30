@@ -253,7 +253,7 @@ router.post("/bookings/:id/seller-collection", uploadTransportPhotos, act((req, 
 // ------------------------------------------------------------- providers
 const PROVIDER_LIST = `
   SELECT p.*,
-    (SELECT COUNT(*) FROM transport_vehicles v WHERE v.provider_id = p.id AND v.status = 'active') AS vehicles,
+    (SELECT COUNT(*) FROM transport_vehicles v WHERE v.provider_id = p.id AND v.status = 'active' AND v.removed_at IS NULL) AS vehicles,
     (SELECT COUNT(*) FROM transport_bookings b WHERE b.provider_id = p.id AND b.status = 'completed') AS completed,
     (SELECT COUNT(*) FROM transport_bookings b WHERE b.provider_id = p.id AND b.status IN (?)) AS active,
     (SELECT COUNT(*) FROM transport_provider_documents d WHERE d.provider_id = p.id) AS documents,
