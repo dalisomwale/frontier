@@ -107,6 +107,7 @@ app.use("/api/transport/auth/forgot", limiter(5, 60));
 app.use("/api/transport/auth/reset", limiter(10, 60));
 app.use("/api/checkout/transport-quote", limiter(60));
 app.use("/api/checkout/geocode", limiter(60));
+app.use("/api/checkout/transporters", limiter(120));
 app.use("/api/admin/auth/login", limiter(10));
 app.use("/api/seller/auth/login", limiter(10));
 app.use("/api/seller/auth/register", limiter(5, 60));

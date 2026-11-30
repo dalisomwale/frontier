@@ -278,6 +278,15 @@ function providerRow(p) {
   };
 }
 
+// Every provider on a map: base, status, vehicles, position on a delivery.
+router.get("/providers-map", async (req, res, next) => {
+  try {
+    res.json({ success: true, meta: { sizes: core.SIZES }, data: await require("../../lib/transport/fleetmap").all() });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.get("/providers", async (req, res, next) => {
   try {
     const where = [];

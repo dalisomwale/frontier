@@ -51,6 +51,18 @@ router.post("/transport-quote", async (req, res, next) => {
   }
 });
 
+// Transport providers available near the delivery point, for the map:
+// approximate spots and vehicle sizes only (lib/transport/fleetmap.js).
+router.get("/transporters", async (req, res, next) => {
+  try {
+    const buyer = await currentBuyer(req);
+    if (!buyer) return res.status(401).json({ success: false, message: "Please log in." });
+    res.json({ success: true, data: await require("../lib/transport/fleetmap").near({ lat: Number(req.query.lat), lng: Number(req.query.lng) }) });
+  } catch (error) {
+    next(error);
+  }
+});
+
 // Place search for the delivery map (through the routing service's
 // geocoder, so the browser never talks to it directly).
 router.get("/geocode", async (req, res, next) => {

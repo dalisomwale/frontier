@@ -227,6 +227,58 @@ function trPin(kind, title = "") {
   return L.divIcon({ className: "", html: `<span class="tr-pin tr-pin-${kind}" title="${escapeHtml(title)}"></span>`, iconSize: [22, 22], iconAnchor: [11, 11] });
 }
 
+// Transport providers on a map: a round vehicle badge, coloured by state
+// (available, busy, off, or "live" for the position on a delivery).
+function trFleetIcon(state = "available", title = "") {
+  return L.divIcon({
+    className: "",
+    html: `<span class="tr-fleet-pin is-${state}" title="${escapeHtml(title)}">${uiIcon("truck")}</span>`,
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
+    tooltipAnchor: [0, -14],
+  });
+}
+const trSizeNames = (keys) => (keys || []).map((k) => ({ bike: "Bike", small: "Small", medium: "Medium", large: "Large", extra_large: "Extra Large" })[k] || k).join(", ");
+
+// The checkout map: transport providers available near the delivery point
+// (approximate spots, no names). Returns { refresh(point) }; onCount(n) is
+// told how many are shown.
+function trNearbyFleet(map, { onCount } = {}) {
+  const layer = L.layerGroup().addTo(map);
+  let timer = null;
+  let seq = 0;
+  let lastKey = "";
+  return {
+    refresh(point) {
+      clearTimeout(timer);
+      if (!point) { layer.clearLayers(); if (onCount) onCount(0); return; }
+      const k = `${point.lat.toFixed(2)},${point.lng.toFixed(2)}`;
+      if (k === lastKey) return;
+      timer = setTimeout(async () => {
+        const mine = ++seq;
+        let list = [];
+        try { list = (await apiRequest(`/api/checkout/transporters?${new URLSearchParams({ lat: point.lat, lng: point.lng })}`)).data || []; } catch { return; }
+        if (mine !== seq) return;
+        lastKey = k;
+        layer.clearLayers();
+        list.forEach((t) => {
+          L.marker([t.lat, t.lng], { icon: trFleetIcon("available"), interactive: true, keyboard: false, zIndexOffset: -100 })
+            .bindTooltip(`Transporter available: ${escapeHtml(trSizeNames(t.sizes))}`, { direction: "top" })
+            .addTo(layer);
+        });
+        if (onCount) onCount(list.length);
+      }, 600);
+    },
+    // Zooms out to show the delivery point and the nearest transporters.
+    show(point) {
+      const near = layer.getLayers().map((m) => m.getLatLng())
+        .sort((a, b) => map.distance(a, point) - map.distance(b, point)).slice(0, 5);
+      if (!near.length) return;
+      map.fitBounds([[point.lat, point.lng], ...near.map((ll) => [ll.lat, ll.lng])], { padding: [36, 36], maxZoom: 14 });
+    },
+  };
+}
+
 // A map to choose a point (delivery point, pickup point, operating location).
 // opts: { lat, lng, label, search: true|false, onChange(point) }
 // Returns { get() -> {lat, lng} | null, set(lat, lng) }.

@@ -33,6 +33,14 @@
         </div>
         <button type="button" id="add-provider" class="btn-grad inline-flex items-center gap-2 px-4 py-2.5 rounded-lg font-semibold"><span class="w-5 h-5" data-icon="plus"></span> Add Transport Provider</button>
       </div>
+      <section class="bg-white rounded-xl border border-gray-100 mb-6" id="fleet-card">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
+          <h2 class="font-semibold text-gray-900">Transporters on the map</h2>
+          <small class="text-gray-500">Bases; on a delivery, the last position from the phone.</small>
+        </div>
+        <div class="fleet-legend" id="fleet-legend"></div>
+        <div class="fleet-map" id="fleet-map"></div>
+      </section>
       <div class="bg-white rounded-xl border border-gray-100">
         <div class="tx-filters">
           <div class="seg" id="tabs"></div>
@@ -637,6 +645,65 @@
         });
       }
 
+      // ------------------------------------------------ transporters map
+      const FLEET_STATE = {
+        available: ["Available", "#16a34a"],
+        busy: ["All vehicles on deliveries", "#d97706"],
+        off: ["Not taking requests", "#9ca3af"],
+        live: ["On a delivery (live)", "#2563eb"],
+      };
+      const fleet = { map: null, layer: null, circle: null, fitted: false };
+      async function loadFleet() {
+        let rows = [];
+        try { rows = (await adminApi("/api/admin/transport/providers-map")).data; } catch (error) { return; }
+        if (!fleet.map) {
+          fleet.map = await trBaseMap(document.getElementById("fleet-map"), { scroll: false });
+          if (!fleet.map) return;
+          fleet.layer = L.layerGroup().addTo(fleet.map);
+        }
+        fleet.layer.clearLayers();
+        const count = { available: 0, busy: 0, off: 0, live: 0 };
+        const bounds = [];
+        rows.forEach((p) => {
+          count[p.state] += 1;
+          const vehicles = p.vehicles.length
+            ? `<ul>${p.vehicles.map((v) => `<li>${escapeHtml(v.type)} · ${escapeHtml(v.registration)}${v.size ? ` · ${escapeHtml(trSizeNames([v.size]))}` : ""}${!v.active ? " (inactive)" : v.busy ? " (on a delivery)" : ""}</li>`).join("")}</ul>`
+            : "<small>No vehicles</small>";
+          const pop = `<div class="fleet-pop"><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.phone)} · ${escapeHtml(p.place)}</small>
+            <small>${FLEET_STATE[p.state][0]}${p.coverage_km ? ` · covers ${p.coverage_km} km` : ""}${p.status !== "approved" ? ` · ${escapeHtml(p.status)}` : ""}</small>
+            ${vehicles}
+            ${p.on_delivery ? `<small><a href="/admin/transport?id=${p.on_delivery.booking_id}">On delivery ${escapeHtml(p.on_delivery.reference)}</a></small>` : ""}
+            <small><a href="#" data-open-provider="${p.id}">Open provider</a></small></div>`;
+          const base = L.marker([p.lat, p.lng], { icon: trFleetIcon(p.state, p.name) }).bindPopup(pop).addTo(fleet.layer);
+          base.on("click", () => {
+            if (fleet.circle) fleet.circle.remove();
+            fleet.circle = p.coverage_km ? L.circle([p.lat, p.lng], { radius: p.coverage_km * 1000, color: FLEET_STATE[p.state][1], weight: 1, fillOpacity: 0.06, interactive: false }).addTo(fleet.layer) : null;
+          });
+          bounds.push([p.lat, p.lng]);
+          const last = p.on_delivery && p.on_delivery.last;
+          if (last) {
+            count.live += 1;
+            L.marker([last.lat, last.lng], { icon: trFleetIcon("live", p.name), zIndexOffset: 500 })
+              .bindPopup(`<div class="fleet-pop"><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.on_delivery.reference)} · last position ${escapeHtml(trWhen(last.at))}</small><small><a href="/admin/transport?id=${p.on_delivery.booking_id}">Open the delivery</a></small></div>`)
+              .addTo(fleet.layer);
+            bounds.push([last.lat, last.lng]);
+          }
+        });
+        document.getElementById("fleet-legend").innerHTML = Object.entries(FLEET_STATE)
+          .map(([k, [label, colour]]) => `<span><i style="background:${colour}"></i>${label}: <b>${count[k]}</b></span>`).join("");
+        if (!fleet.fitted && bounds.length) {
+          fleet.fitted = true;
+          if (bounds.length > 1) fleet.map.fitBounds(bounds, { padding: [30, 30], maxZoom: 12 });
+          else fleet.map.setView(bounds[0], 11);
+        }
+      }
+      document.getElementById("fleet-map").addEventListener("click", (e) => {
+        const a = e.target.closest("[data-open-provider]");
+        if (!a) return;
+        e.preventDefault();
+        openProvider(a.dataset.openProvider);
+      });
+
       function exportExcel() {
         const header = ["Provider", "Type", "Phone", "Email", "District", "Province", "Status", "Active", "Coverage km", "Coverage on", "Vehicles", "Completed", "Rating"];
         const lines = state.rows.map((p) => [p.name, p.kind, p.phone, p.email, p.district, p.province, p.status, p.is_active ? "Yes" : "No", p.coverage_km ?? "", p.coverage_active ? "Yes" : "No", p.vehicles, p.completed, p.rating ?? ""]);
@@ -652,10 +719,14 @@
         document.getElementById("export").addEventListener("click", exportExcel);
         document.getElementById("add-provider").addEventListener("click", openAddProvider);
         await load();
+        loadFleet();
+        // Positions change during deliveries: refresh every minute.
+        setInterval(() => { if (!document.hidden) loadFleet(); }, 60000);
         if (q.id) openProvider(q.id);
         window.addEventListener("admin:change", (e) => {
           if (e.detail.kind !== "transport" || !["provider_registered", "coverage_request"].includes(e.detail.change)) return;
           load();
+          loadFleet();
           if (view && e.detail.provider_id && getQueryParams().id === String(e.detail.provider_id)) openProvider(e.detail.provider_id, { replace: true });
         });
       })();

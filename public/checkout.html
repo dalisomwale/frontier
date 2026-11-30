@@ -169,6 +169,7 @@
                   </div>
                   <div>
                     <div data-dest-map></div>
+                    <p class="co-fleet" data-fleet hidden></p>
                     <p class="field-error hidden" data-error-for="dest_point"></p>
                   </div>
                   <div data-journeys></div>
@@ -321,8 +322,22 @@
             tstate.picker = await trPointPicker(form.querySelector("[data-dest-map]"), {
               kind: "dest", label: "Delivery point",
               hint: "Drag the pin to the exact spot.",
-              onChange: () => { form.querySelector('[data-error-for="dest_point"]').classList.add("hidden"); requote(); },
+              onChange: (pt) => { form.querySelector('[data-error-for="dest_point"]').classList.add("hidden"); requote(); if (tstate.fleet) tstate.fleet.refresh(pt); },
             });
+            // Transporters available near the delivery point, on the map.
+            if (tstate.picker.map) {
+              const fleetLine = form.querySelector("[data-fleet]");
+              tstate.fleet = trNearbyFleet(tstate.picker.map, {
+                onCount: (n) => {
+                  fleetLine.hidden = !n;
+                  fleetLine.innerHTML = n ? `${uiIcon("truck")}<span>${n} transporter${n === 1 ? "" : "s"} available near this delivery point</span><button type="button" class="co-fleet-show" data-fleet-show>Show on map</button>` : "";
+                },
+              });
+              fleetLine.addEventListener("click", (e) => {
+                if (e.target.closest("[data-fleet-show]") && tstate.picker.get()) tstate.fleet.show(tstate.picker.get());
+              });
+              if (tstate.picker.get()) tstate.fleet.refresh(tstate.picker.get());
+            }
           }
           if (on && tstate.picker && tstate.picker.map) setTimeout(() => tstate.picker.map.invalidateSize(), 50);
           requote();
