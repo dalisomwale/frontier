@@ -154,13 +154,7 @@ async function quote(items) {
     payment: { provider: provider(), operators: operators(), methods: methods() },
     // Whether "Include transport" can be offered at all (the fee itself is
     // worked out once the buyer gives the delivery point).
-    transport: {
-      offered: !transportOff.reason,
-      reason: transportOff.reason,
-      search: Boolean(require("../services/routing").geocoderName()),
-      // The vehicle sizes, so the buyer can choose one before the price is known.
-      sizes: require("./transport/core").SIZES,
-    },
+    transport: { offered: !transportOff.reason, reason: transportOff.reason, search: Boolean(require("../services/routing").geocoderName()) },
     items: out,
     total: Math.round(ok.reduce((s, i) => s + i.line_total, 0) * 100) / 100,
     sellers: new Set(ok.map((i) => i.seller_key)).size,
