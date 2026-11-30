@@ -268,7 +268,7 @@
             ${tq.available && (tq.size_options || []).length ? `
               <p class="field-label">Vehicle Size</p>
               <div class="co-sizes" role="radiogroup" aria-label="Vehicle size">${tq.size_options.filter((o) => o.available).map((o) => `
-                <label class="co-size${o.available ? "" : " is-off"}" title="${escapeHtml(o.hint)}">
+                <label class="co-size${o.available ? "" : " is-off"}">
                   <input type="radio" name="vehicle_size" value="${o.key}" ${o.key === tq.vehicle_size ? "checked" : ""} ${o.available ? "" : "disabled"}>
                   <span>${trVehicleArt(o.key)}<b>${escapeHtml(o.label)}</b><em>${o.available ? kwacha(o.fee_total) : "Unavailable"}</em></span>
                 </label>`).join("")}</div>` : ""}

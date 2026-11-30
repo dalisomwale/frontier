@@ -157,7 +157,6 @@
         f.querySelector("[data-size-fields]").innerHTML = (res.sizes || []).map((x) => `
           <div><label class="field-label" for="sz-${x.key}">${escapeHtml(x.label)} (%)</label>
             <input id="sz-${x.key}" name="size_pct_${x.key}" type="number" min="1" max="1000" step="1" class="field-input" value="${Number(s.size_pct && s.size_pct[x.key]) || 100}">
-            <p class="text-xs text-gray-500 mt-1">${escapeHtml(x.hint)}</p>
             <p class="field-error hidden" data-error-for="size_pct_${x.key}"></p></div>`).join("");
         f.frontier_pickup_province.innerHTML = `<option value="">Choose…</option>${ZAMBIA_PROVINCES.map((p) => `<option ${p === s.frontier_pickup.province ? "selected" : ""}>${p}</option>`).join("")}`;
         f.frontier_pickup_label.value = s.frontier_pickup.label;
