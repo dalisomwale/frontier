@@ -37,6 +37,9 @@ async function payload(body, { required = false, lockedPrice = false } = {}) {
   const sellerGiven = body.seller_id !== undefined;
   const sellerId = body.seller_id === "" || body.seller_id === undefined || body.seller_id === null ? null : positiveInt(body.seller_id);
   const type = text(body.livestock_type, 40);
+  // Weight per animal (or bag): one of the ranges, e.g. "300-500" or "800-".
+  const weightGiven = body.weight_range !== undefined;
+  const weight = weightGiven && body.weight_range !== "" ? require("../../lib/transport/core").parseRange(body.weight_range) : null;
   const status = oneOf(body.status || "unpublished", STATUSES);
   const verification = body.verification === undefined ? undefined : oneOf(body.verification, VERIFICATIONS);
   const quantity = body.quantity === "" || body.quantity === undefined ? 1 : positiveInt(body.quantity);
@@ -109,6 +112,9 @@ async function payload(body, { required = false, lockedPrice = false } = {}) {
     }
   }
 
+  if (weightGiven && body.weight_range !== "" && !weight) errors.weight_range = "Please choose one of the weights.";
+  else if (required && !weight) errors.weight_range = "Please choose the weight.";
+
   if (sellerId && !errors.seller_id) {
     const [sellers] = await pool.query("SELECT id FROM sellers WHERE id = ?", [sellerId]);
     if (!sellers.length) errors.seller_id = "That seller does not exist.";
@@ -138,7 +144,16 @@ async function payload(body, { required = false, lockedPrice = false } = {}) {
     price,
     price_unit: priceUnit || "head",
     price_negotiable: 0, // "Negotiable" was removed; the column stays for old rows
+    weight_given: weightGiven,
+    weight_min: weight ? weight.min : null,
+    weight_max: weight ? weight.max : null,
   };
+}
+
+// The weight range, when the form sent one.
+async function saveWeight(conn, id, p) {
+  if (!p.weight_given) return;
+  await conn.query("UPDATE livestock SET weight_min = ?, weight_max = ? WHERE id = ?", [p.weight_min, p.weight_max, id]);
 }
 
 async function storeImages(conn, livestockId, files) {
@@ -358,6 +373,7 @@ router.post("/", uploadImages, async (req, res, next) => {
       [p.title, p.category_id, p.breed_id, p.livestock_type, p.quantity, p.price, p.price_unit, p.price_negotiable,
         p.age_months, p.location, p.description, p.status, p.status, p.verification || "unverified", p.seller_id, req.admin.id],
     );
+    await saveWeight(conn, result.insertId, p);
     await storeImages(conn, result.insertId, req.files);
     await conn.commit();
     res.status(201).json({ success: true, data: await loadOne(result.insertId) });
@@ -397,6 +413,7 @@ router.put("/:id", uploadImages, async (req, res, next) => {
         p.price_given ? 1 : 0, p.price, p.price_given ? 1 : 0, p.price_unit, p.price_given ? 1 : 0, p.price_negotiable,
         p.status, p.status, id],
     );
+    await saveWeight(conn, id, p);
     filesToDelete.push(...(await applyPhotoChanges(conn, id, photoChanges, req.files)));
     await conn.commit();
     deleteImageFiles(...filesToDelete);
@@ -523,4 +540,4 @@ router.post("/:id/review", async (req, res, next) => {
 });
 
 module.exports = router;
-module.exports.helpers = { payload, parsePhotoChanges, applyPhotoChanges, storeImages, loadOne, PUBLISHED_AT_SQL };
+module.exports.helpers = { payload, parsePhotoChanges, applyPhotoChanges, storeImages, loadOne, saveWeight, PUBLISHED_AT_SQL };

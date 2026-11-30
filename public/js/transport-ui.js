@@ -1103,7 +1103,7 @@ function trVehicleArt(key) {
 // group; the picked key is also copied into a [data-size-value] field inside
 // the nearest [data-size-pick] (for forms that read fields by data-f).
 function trSizeCards(sizes, { name = "size_class", current = "" } = {}) {
-  return `<div class="tp-sizes" role="radiogroup" aria-label="Vehicle size">${(sizes || []).map((x) => `<label class="tp-size-opt"><input type="radio" name="${name}" value="${x.key}" ${x.key === current ? "checked" : ""}><span>${trVehicleArt(x.key)}<b>${escapeHtml(x.label)}</b></span></label>`).join("")}</div>`;
+  return `<div class="tp-sizes" role="radiogroup" aria-label="Vehicle size">${(sizes || []).map((x) => `<label class="tp-size-opt"><input type="radio" name="${name}" value="${x.key}" ${x.key === current ? "checked" : ""}><span>${trVehicleArt(x.key)}<b>${escapeHtml(x.label)}</b>${x.range ? `<small>${escapeHtml(x.range)}</small>` : ""}</span></label>`).join("")}</div>`;
 }
 let trSizeSeq = 0;
 const trSizeName = () => `size_pick_${++trSizeSeq}`;

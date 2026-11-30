@@ -23,13 +23,24 @@ const LOAD_CLASSES = [
   { key: "other", label: "Others", unit: "head" },
   { key: "feed", label: "Feed", unit: "bags" },
 ];
+// (Space: the weight limit below covers how heavy the animals are.)
 const DEFAULT_CAPACITY = {
-  bike: { cattle: 0, goat: 1, sheep: 1, pig: 1, poultry: 30, other: 0, feed: 3 },
-  small: { cattle: 2, goat: 10, sheep: 10, pig: 5, poultry: 200, other: 2, feed: 20 },
-  medium: { cattle: 8, goat: 40, sheep: 40, pig: 20, poultry: 1000, other: 8, feed: 80 },
-  large: { cattle: 16, goat: 80, sheep: 80, pig: 40, poultry: 2500, other: 16, feed: 200 },
-  extra_large: { cattle: 40, goat: 200, sheep: 200, pig: 100, poultry: 6000, other: 40, feed: 600 },
+  bike: { cattle: 0, goat: 2, sheep: 2, pig: 2, poultry: 40, other: 0, feed: 4 },
+  small: { cattle: 4, goat: 15, sheep: 15, pig: 8, poultry: 300, other: 4, feed: 25 },
+  medium: { cattle: 12, goat: 50, sheep: 50, pig: 30, poultry: 1200, other: 12, feed: 100 },
+  large: { cattle: 25, goat: 100, sheep: 100, pig: 60, poultry: 3000, other: 25, feed: 250 },
+  extra_large: { cattle: 60, goat: 250, sheep: 250, pig: 150, poultry: 7000, other: 60, feed: 700 },
 };
+
+// Weight. Sellers choose each listing's weight per animal (or per bag) from
+// ranges Frontier sets (the boundaries below: Under 5 kg, 5 - 50 kg, ...,
+// Over 800 kg). Each vehicle size also has a weight limit, shown to buyers
+// and transporters as its range ("1 - 4 t"). A load must be within both the
+// weight and the head limits above.
+const DEFAULT_WEIGHT_BOUNDS = [5, 50, 150, 300, 500, 800];
+const DEFAULT_MAX_KG = { bike: 150, small: 1000, medium: 4000, large: 10000, extra_large: 30000 };
+// A listing without a weight is counted at a typical weight for its kind.
+const DEFAULT_UNIT_KG = { cattle: 400, goat: 35, sheep: 40, pig: 80, poultry: 2.5, other: 100, feed: 50 };
 
 const DEFAULT_SETTINGS = {
   enabled: "1",
@@ -52,6 +63,9 @@ const DEFAULT_SETTINGS = {
   size_pct_extra_large: "100",
   // What each size carries (JSON, see DEFAULT_CAPACITY).
   size_capacity: "",
+  // JSON: the weight range boundaries (kg) and each size's weight limit (kg).
+  weight_bounds: "",
+  size_max_kg: "",
 };
 
 // Vehicle sizes: providers give each vehicle one; buyers choose one at
@@ -65,6 +79,73 @@ const SIZES = [
 ];
 const SIZE_KEYS = SIZES.map((x) => x.key);
 const sizeLabel = (k) => (SIZES.find((x) => x.key === k) || {}).label || null;
+
+// ------------------------------------------------------------- weights
+function readBounds(text) {
+  let list = null;
+  try { list = text ? JSON.parse(text) : null; } catch { list = null; }
+  const clean = Array.isArray(list) ? [...new Set(list.map(Number).filter((n) => Number.isFinite(n) && n > 0 && n <= 100000).map((n) => Math.round(n)))].sort((a, b) => a - b) : [];
+  return clean.length ? clean : [...DEFAULT_WEIGHT_BOUNDS];
+}
+function readMaxKg(text) {
+  let saved = {};
+  try { saved = text ? JSON.parse(text) : {}; } catch { saved = {}; }
+  return Object.fromEntries(SIZE_KEYS.map((k) => {
+    const v = Number(saved && saved[k]);
+    return [k, Number.isFinite(v) && v > 0 ? v : DEFAULT_MAX_KG[k]];
+  }));
+}
+const kgNum = (n) => Number(n).toLocaleString("en-GB", { maximumFractionDigits: 1 });
+// 950 -> "950 kg"; 4000 -> "4 t"
+const kgText = (kg) => (kg >= 1000 ? `${kgNum(kg / 1000)} t` : `${kgNum(kg)} kg`);
+function rangeLabel(min, max) {
+  if (!min) return `Under ${kgText(max)}`;
+  if (max === null || max === undefined) return `Over ${kgText(min)}`;
+  return min >= 1000 && max >= 1000 ? `${kgNum(min / 1000)} – ${kgNum(max / 1000)} t` : `${kgNum(min)} – ${kgText(max)}`;
+}
+// The ranges sellers choose from: [{ value: "5-50", min, max, label }].
+function rangesFrom(bounds) {
+  const edges = [0, ...bounds];
+  return edges.map((min, i) => {
+    const max = i + 1 < edges.length ? edges[i + 1] : null;
+    return { value: `${min}-${max === null ? "" : max}`, min, max, label: rangeLabel(min, max) };
+  });
+}
+// "300-500" or "800-" -> { min, max } (kg), or null.
+function parseRange(value) {
+  const m = String(value || "").trim().match(/^(\d{1,6})-(\d{1,6})?$/);
+  if (!m) return null;
+  const min = Number(m[1]);
+  const max = m[2] === undefined ? null : Number(m[2]);
+  if (max !== null && max <= min) return null;
+  return { min, max };
+}
+// One animal's (or bag's) weight used for the load: the middle of its range.
+const unitKg = (min, max) => (max === null || max === undefined ? Number(min) * 1.2 : (Number(min) + Number(max)) / 2);
+// The load's weight in kg: each line's quantity x its weight (a typical
+// weight for its kind when the listing has none).
+function loadKg(items, ctx) {
+  let kg = 0;
+  for (const it of items || []) {
+    const key = cargoKeyOf(it);
+    if (!key) continue;
+    const known = it.weight_min !== null && it.weight_min !== undefined;
+    kg += Number(it.quantity || 0) * (known ? unitKg(it.weight_min, it.weight_max) : DEFAULT_UNIT_KG[classOfKey(key, ctx.labels)] || 100);
+  }
+  return Math.round(kg);
+}
+// Each size's weight range for buyers and transporters: "Up to 150 kg", "150 kg - 1 t", ...
+function sizeRanges(maxKg) {
+  return Object.fromEntries(SIZE_KEYS.map((k, i) => {
+    const prev = i ? maxKg[SIZE_KEYS[i - 1]] : 0;
+    return [k, prev ? `${kgText(prev)} – ${kgText(maxKg[k])}` : `Up to ${kgText(maxKg[k])}`];
+  }));
+}
+// The sizes with what each carries by weight, for the pages.
+async function sizesWithRanges(conn = pool) {
+  const ranges = sizeRanges((await getSettings(conn)).max_kg);
+  return SIZES.map((x) => ({ ...x, range: ranges[x.key] }));
+}
 
 function readCapacity(text) {
   let saved = {};
@@ -88,6 +169,9 @@ async function getSettings(conn = pool) {
     auto_complete_hours: Math.min(168, Math.max(0, Math.round(num(out.auto_complete_hours, 24)))),
     size_pct: Object.fromEntries(SIZE_KEYS.map((k) => [k, Math.min(1000, Math.max(1, num(out[`size_pct_${k}`], 100)))])),
     capacity: readCapacity(out.size_capacity),
+    weight_bounds: readBounds(out.weight_bounds),
+    weight_ranges: rangesFrom(readBounds(out.weight_bounds)),
+    max_kg: readMaxKg(out.size_max_kg),
     frontier_pickup: {
       label: out.frontier_pickup_label || "Frontier Farms & Consult",
       address: out.frontier_pickup_address || "",
@@ -328,7 +412,7 @@ const classOfKey = (key, labels) => (key === "feed" ? "feed" : classOfName(((lab
 // What the size checks need: { capacity, labels }.
 async function fitContext(conn = pool) {
   const [settings, labels] = await Promise.all([getSettings(conn), cargoLabels(conn)]);
-  return { capacity: settings.capacity, labels };
+  return { capacity: settings.capacity, max_kg: settings.max_kg, labels };
 }
 // How full one vehicle of this size is with the load (1 = full; Infinity =
 // it can't carry some of it).
@@ -343,13 +427,15 @@ function loadShare(load, size, ctx) {
   }
   return share;
 }
-const sizeFits = (size, load, ctx) => Boolean(size) && Object.keys(load || {}).length > 0 && loadShare(load, size, ctx) <= 1 + 1e-9;
+// kg: the load's weight (loadKg), checked against the size's weight limit.
+const sizeFits = (size, load, ctx, kg = 0) => Boolean(size) && Object.keys(load || {}).length > 0 && loadShare(load, size, ctx) <= 1 + 1e-9
+  && (!kg || !ctx.max_kg || kg <= Number(ctx.max_kg[size]));
 // The smallest size that carries the load, or null (too much for one vehicle).
-const smallestSize = (load, ctx) => SIZE_KEYS.find((k) => sizeFits(k, load, ctx)) || null;
+const smallestSize = (load, ctx, kg = 0) => SIZE_KEYS.find((k) => sizeFits(k, load, ctx, kg)) || null;
 const sizeRank = (k) => SIZE_KEYS.indexOf(k);
 // A vehicle can take a job when its size carries the load and it is at least
 // the size the buyer chose (a bigger vehicle can do a smaller size's job).
-const vehicleSuits = (v, job, ctx) => Boolean(v.size_class) && sizeFits(v.size_class, job.load, ctx) && (!job.size || sizeRank(v.size_class) >= sizeRank(job.size));
+const vehicleSuits = (v, job, ctx) => Boolean(v.size_class) && sizeFits(v.size_class, job.load, ctx, job.kg) && (!job.size || sizeRank(v.size_class) >= sizeRank(job.size));
 
 async function cargoLabels(conn = pool) {
   const [animals] = await conn.query("SELECT id, name FROM animals WHERE kind = 'livestock' ORDER BY sort_order, name");
@@ -366,7 +452,7 @@ function loadText(load, labels) {
 // Orders a booking carries, with what each one is.
 async function bookingOrders(conn, bookingId) {
   const [rows] = await conn.query(
-    `SELECT o.*, a.id AS animal_id, a.name AS animal_name, a.kind AS animal_kind,
+    `SELECT o.*, a.id AS animal_id, a.name AS animal_name, a.kind AS animal_kind, l.weight_min, l.weight_max,
        (SELECT li.thumb_path FROM livestock_images li WHERE li.livestock_id = o.livestock_id ORDER BY li.sort_order, li.id LIMIT 1) AS thumb_path
      FROM transport_booking_orders bo
      JOIN orders o ON o.id = bo.order_id
@@ -409,6 +495,7 @@ module.exports = {
   logEvent, transition, withBooking, conflict,
   cargoKeyOf, loadOf, vehicleFits, cargoLabels, loadText, bookingOrders,
   LOAD_CLASSES, DEFAULT_CAPACITY, fitContext, loadShare, sizeFits, smallestSize, sizeRank, vehicleSuits, classOfName,
+  DEFAULT_MAX_KG, DEFAULT_WEIGHT_BOUNDS, rangesFrom, parseRange, rangeLabel, loadKg, kgText, sizeRanges, sizesWithRanges,
   bookingRef, point, placeText, pickupPlace, destPlace,
   SIZES, SIZE_KEYS, sizeLabel,
 };

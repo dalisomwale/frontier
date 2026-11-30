@@ -64,7 +64,7 @@ const newToken = () => crypto.randomBytes(16).toString("hex");
 async function loadListings(ids, conn = pool, lock = false) {
   if (!ids.length) return new Map();
   const [rows] = await conn.query(
-    `SELECT l.id, l.title, l.quantity, l.price, l.price_unit, l.location, l.status, l.seller_id,
+    `SELECT l.id, l.title, l.quantity, l.price, l.price_unit, l.location, l.status, l.seller_id, l.weight_min, l.weight_max,
        a.id AS animal_id, a.name AS animal_name, a.kind AS animal_kind, c.status AS category_status, a.status AS animal_status,
        s.name AS seller_name, s.business_name AS seller_business_name,
        (SELECT li.thumb_path FROM livestock_images li WHERE li.livestock_id = l.id ORDER BY li.sort_order, li.id LIMIT 1) AS thumb_path
@@ -146,6 +146,8 @@ async function quote(items) {
       seller_id: l.seller_id || null,
       seller_label: l.seller_id ? (l.seller_business_name || l.seller_name) : "Frontier Farms",
       animal_id: l.animal_id,
+      weight_min: l.weight_min,
+      weight_max: l.weight_max,
     };
   });
   const ok = out.filter((i) => i.available);

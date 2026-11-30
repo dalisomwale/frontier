@@ -314,19 +314,37 @@ function client(base, header) {
     ok(d.available && byKey.small.available && byKey.medium.available && !byKey.large.available && !byKey.extra_large.available, "only sizes with a free vehicle can be chosen (Small, Medium)", d.size_options);
     ok(byKey.bike && !byKey.bike.available, "Bike is one of the sizes (none free here)", byKey.bike);
     ok(d.vehicle_size === "small", "the smallest free size is chosen first", d.vehicle_size);
-    // The quantity decides the smallest size (Admin > Transport pricing: a Small carries up to 2 cattle).
-    const q3 = (await buyer("POST", "/api/checkout/transport-quote", { items: [{ id: lv.insertId, qty: 3 }], ...dest })).body.data || {};
+    // The quantity and weight decide the smallest size (Admin > Transport pricing).
+    // Listings without a weight count a cow as about 400 kg.
+    const base0 = { enabled: "1", accept_window_minutes: 60, gps_stale_minutes: 15, commission_pct: 10, auto_complete_hours: 24 };
+    const limits = { kg_bike: 150, kg_small: 1000, kg_medium: 4000, kg_large: 10000, kg_extra_large: 30000, cap_bike_cattle: 0, cap_small_cattle: 4, cap_medium_cattle: 12, cap_large_cattle: 25, cap_extra_large_cattle: 60 };
+    const setLimits = await admin("PUT", "/api/admin/transport/settings", { ...base0, ...limits });
+    ok(setLimits.status === 200 && setLimits.body.data.max_kg.small === 1000 && setLimits.body.data.capacity.small.cattle === 4, "admin sets each size's weight limit and room", setLimits.body.data && { kg: setLimits.body.data.max_kg, cap: setLimits.body.data.capacity.small });
+    const tooLight = await admin("PUT", "/api/admin/transport/settings", { ...base0, kg_small: 100 });
+    ok(tooLight.status === 422 && tooLight.body.errors.kg_small, "a size can't carry less than the smaller one", tooLight.body);
+    const quote = async (id, qty) => (await buyer("POST", "/api/checkout/transport-quote", { items: [{ id, qty }], ...dest })).body.data || {};
+    const q3 = await quote(lv.insertId, 3);
     const k3 = Object.fromEntries((q3.size_options || []).map((o) => [o.key, o]));
-    ok(q3.available && !k3.small.available && k3.medium.available && q3.vehicle_size === "medium", "3 cattle are too many for a Small: Medium is chosen", q3.size_options);
-    const q12 = (await buyer("POST", "/api/checkout/transport-quote", { items: [{ id: lv.insertId, qty: 12 }], ...dest })).body.data || {};
+    ok(q3.available && !k3.small.available && k3.medium.available && q3.vehicle_size === "medium", "3 cattle (about 1.2 t) are too heavy for a Small: Medium is chosen", q3.size_options);
+    ok(k3.small.range === "150 kg – 1 t" && k3.medium.range === "1 t – 4 t", "buyers see each size's weight range", { small: k3.small.range, medium: k3.medium.range });
+    const q12 = await quote(lv.insertId, 12);
     ok(!q12.available && /big enough \(Large or bigger\)/.test(q12.reason || ""), "12 cattle need a Large: nobody here has one free", q12.reason);
-    const q20 = (await buyer("POST", "/api/checkout/transport-quote", { items: [{ id: lv.insertId, qty: 20 }], ...dest })).body.data || {};
-    ok(!q20.available && /big enough \(Extra Large\)/.test(q20.reason || ""), "20 cattle need an Extra Large", q20.reason);
-    const capSet = await admin("PUT", "/api/admin/transport/settings", { enabled: "1", accept_window_minutes: 60, gps_stale_minutes: 15, commission_pct: 10, auto_complete_hours: 24, cap_small_cattle: 4 });
-    ok(capSet.status === 200 && capSet.body.data.capacity.small.cattle === 4 && capSet.body.data.capacity.medium.cattle === 8, "admin changes what a size carries (others unchanged)", capSet.body.data && capSet.body.data.capacity);
-    const q3b = (await buyer("POST", "/api/checkout/transport-quote", { items: [{ id: lv.insertId, qty: 3 }], ...dest })).body.data || {};
-    ok(q3b.vehicle_size === "small", "then 3 cattle fit a Small", q3b.vehicle_size);
-    await admin("PUT", "/api/admin/transport/settings", { enabled: "1", accept_window_minutes: 60, gps_stale_minutes: 15, commission_pct: 10, auto_complete_hours: 24, cap_small_cattle: 2 });
+    await pool.query("UPDATE livestock SET quantity = 40 WHERE id = ?", [lv.insertId]);
+    const q30 = await quote(lv.insertId, 30);
+    await pool.query("UPDATE livestock SET quantity = 20 WHERE id = ?", [lv.insertId]);
+    ok(!q30.available && /big enough \(Extra Large\)/.test(q30.reason || ""), "30 cattle need an Extra Large", q30.reason);
+    await admin("PUT", "/api/admin/transport/settings", { ...base0, kg_small: 1500 });
+    ok((await quote(lv.insertId, 3)).vehicle_size === "small", "with a Small allowed 1.5 t, 3 cattle fit it");
+    await admin("PUT", "/api/admin/transport/settings", { ...base0, kg_small: 1000 });
+    // A seller's listing of calves, 50 - 150 kg each (about 100 kg).
+    const [calves] = await pool.query(
+      "INSERT INTO livestock (title, category_id, quantity, price, price_unit, location, status, published_at, seller_id, review_status, weight_min, weight_max) VALUES ('Calves', ?, 20, 2000, 'head', 'Lusaka', 'published', NOW(), ?, 'approved', 50, 150)",
+      [cat.id, g.id],
+    );
+    ok((await quote(calves.insertId, 4)).vehicle_size === "small", "4 calves (about 400 kg) fit a Small");
+    const c5 = await quote(calves.insertId, 5);
+    ok(c5.vehicle_size === "medium", "5 calves are light enough for a Small but need more room: Medium", c5.vehicle_size);
+    await pool.query("UPDATE livestock SET status = 'unpublished' WHERE id = ?", [calves.insertId]);
     const baseFee = d.journeys[0].fee;
     ok(Math.abs(byKey.medium.fee_total - Math.round(baseFee * 1.3 * 100) / 100) < 0.02, "Medium costs 130% of the distance price", { baseFee, medium: byKey.medium.fee_total });
     const order = (size) => buyer("POST", "/api/checkout", { items, accept_terms: true, payment_method: "mobile_money", mobile_operator: "airtel", payment_phone: "0971234567", delivery_option: "transport", ...dest, ...(size ? { vehicle_size: size } : {}) });

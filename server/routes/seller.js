@@ -576,6 +576,7 @@ router.post("/listings", requireSeller, requireApproved, uploadImages, async (re
       [p.title, p.category_id, p.breed_id, p.livestock_type, p.quantity, p.price, p.price_unit, p.price_negotiable,
         p.age_months, p.location, p.description, req.seller.id],
     );
+    await helpers.saveWeight(conn, result.insertId, p);
     await helpers.storeImages(conn, result.insertId, req.files);
     await conn.commit();
     listingNotice(req.seller, p, false, result.insertId);
@@ -630,6 +631,7 @@ router.put("/listings/:id", requireSeller, requireApproved, uploadImages, async 
         p.price_given ? 1 : 0, p.price, p.price_given ? 1 : 0, p.price_unit, p.price_given ? 1 : 0, p.price_negotiable,
         id, req.seller.id],
     );
+    await helpers.saveWeight(conn, id, p);
     const filesToDelete = await helpers.applyPhotoChanges(conn, id, photoChanges, req.files);
     const [[{ photos }]] = await conn.query("SELECT COUNT(*) AS photos FROM livestock_images WHERE livestock_id = ?", [id]);
     if (!Number(photos)) throw validationError({ images: "Please keep at least one photo of the animals." });

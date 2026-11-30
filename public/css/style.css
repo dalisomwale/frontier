@@ -7988,3 +7988,9 @@ main.has-view ~ * .tp-switch, body:has(main.has-view) .portal-hero .tp-switch { 
 .cap-table th[scope=row] { width: 26%; text-align: left; font-weight: 600; color: #374151; font-size: 0.78rem; line-height: 1.2; }
 .cap-table th[scope=row] small { display: block; }
 .cap-input { width: 100%; min-width: 0; padding: 6px 4px !important; font-size: 0.82rem !important; text-align: center; }
+.cap-range { display: block; font-size: 0.62rem; font-weight: 500; color: #6b7280; text-transform: none; letter-spacing: 0; }
+.cap-kg { background: #f0fdf4; }
+.wr-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.wr-chips span { padding: 3px 10px; border-radius: 999px; background: #f0fdf4; color: #166534; font-size: 0.78rem; border: 1px solid #bbf7d0; }
+.cap-input { -moz-appearance: textfield; appearance: textfield; padding-left: 2px !important; padding-right: 2px !important; }
+.cap-input::-webkit-inner-spin-button, .cap-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }

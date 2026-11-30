@@ -301,7 +301,7 @@ router.get("/providers", async (req, res, next) => {
     }
     const [rows] = await pool.query(`${PROVIDER_LIST} ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY p.status = 'pending' DESC, p.name LIMIT 500`, params);
     const [[counts]] = await pool.query("SELECT COUNT(*) AS all_, SUM(status = 'pending') AS pending, SUM(status = 'approved') AS approved, SUM(status = 'suspended') AS suspended, SUM(status = 'rejected') AS rejected FROM transport_providers");
-    res.json({ success: true, meta: { sizes: core.SIZES, doc_types: DOC_TYPES, cargo_types: await core.cargoLabels() }, data: rows.map(providerRow), counts: { all: n(counts.all_) || 0, pending: n(counts.pending) || 0, approved: n(counts.approved) || 0, suspended: n(counts.suspended) || 0, rejected: n(counts.rejected) || 0 } });
+    res.json({ success: true, meta: { sizes: await core.sizesWithRanges(), doc_types: DOC_TYPES, cargo_types: await core.cargoLabels() }, data: rows.map(providerRow), counts: { all: n(counts.all_) || 0, pending: n(counts.pending) || 0, approved: n(counts.approved) || 0, suspended: n(counts.suspended) || 0, rejected: n(counts.rejected) || 0 } });
   } catch (error) {
     next(error);
   }
@@ -435,7 +435,7 @@ router.patch("/drivers/:id/status", async (req, res, next) => {
 
 router.get("/providers/:id", async (req, res, next) => {
   try {
-    res.json({ success: true, data: await loadProviderFull(positiveInt(req.params.id) || 0), cargo_types: await core.cargoLabels(), sizes: core.SIZES, doc_types: DOC_TYPES });
+    res.json({ success: true, data: await loadProviderFull(positiveInt(req.params.id) || 0), cargo_types: await core.cargoLabels(), sizes: await core.sizesWithRanges(), doc_types: DOC_TYPES });
   } catch (error) {
     next(error);
   }
@@ -880,7 +880,7 @@ router.get("/bands/price", async (req, res, next) => {
 
 router.get("/settings", async (req, res, next) => {
   try {
-    res.json({ success: true, data: await core.getSettings(), sizes: core.SIZES, load_classes: core.LOAD_CLASSES, routing: views.routingStatus(), geocoder: routing.geocoderName() });
+    res.json({ success: true, data: await core.getSettings(), sizes: await core.sizesWithRanges(), load_classes: core.LOAD_CLASSES, routing: views.routingStatus(), geocoder: routing.geocoderName() });
   } catch (error) {
     next(error);
   }
@@ -921,6 +921,27 @@ router.put("/settings", async (req, res, next) => {
         else { capacity[size][key] = Math.floor(v); capChanged = true; }
       }
     }
+    // Each size's weight limit (kg_<size>), growing with the size.
+    const maxKg = {};
+    let kgChanged = false;
+    const before = (await core.getSettings()).max_kg;
+    let last = 0;
+    for (const k of core.SIZE_KEYS) {
+      const raw = b[`kg_${k}`];
+      const v = raw === undefined || raw === "" ? before[k] : Number(raw);
+      if (raw !== undefined && raw !== "") kgChanged = true;
+      if (!Number.isFinite(v) || v <= 0 || v > 200000) errors[`kg_${k}`] = "More than 0 kg.";
+      else if (v <= last) errors[`kg_${k}`] = "More than the smaller size.";
+      else { maxKg[k] = Math.round(v); last = v; }
+    }
+    // The weight ranges sellers choose from: their boundaries, e.g. "5, 50, 150".
+    let bounds = null;
+    if (b.weight_bounds !== undefined && String(b.weight_bounds).trim() !== "") {
+      const parts = String(b.weight_bounds).split(/[\s,;]+/).filter(Boolean).map(Number);
+      if (parts.some((n) => !Number.isFinite(n) || n <= 0 || n > 100000)) errors.weight_bounds = "Weights in kg, more than 0, separated by commas.";
+      else if (parts.length < 1 || parts.length > 15) errors.weight_bounds = "From 1 to 15 weights.";
+      else bounds = [...new Set(parts.map((n) => Math.round(n)))].sort((x, y) => x - y);
+    }
     const point = core.point(b.frontier_pickup_lat, b.frontier_pickup_lng);
     if ((b.frontier_pickup_lat || b.frontier_pickup_lng) && !point) errors.frontier_pickup_point = "Mark the pickup point on the map.";
     if (b.frontier_pickup_district && b.frontier_pickup_province && !zambia.match(b.frontier_pickup_province, b.frontier_pickup_district)) errors.frontier_pickup_district = `Choose one of ${b.frontier_pickup_province} Province's districts.`;
@@ -941,6 +962,8 @@ router.put("/settings", async (req, res, next) => {
       frontier_pickup_lng: point ? String(point.lng) : "",
       ...sizePct,
       ...(capChanged ? { size_capacity: JSON.stringify(capacity) } : {}),
+      ...(kgChanged ? { size_max_kg: JSON.stringify(maxKg) } : {}),
+      ...(bounds ? { weight_bounds: JSON.stringify(bounds) } : {}),
     });
     res.json({ success: true, message: "Transport settings saved.", data: saved });
   } catch (error) {

@@ -70,7 +70,7 @@ async function providersWithVehicles(conn, { providerIds = null, excludeBooking 
 async function assess(conn, job, { providerIds = null, excludeBooking = 0 } = {}) {
   const list = await providersWithVehicles(conn, { providerIds, excludeBooking });
   const ctx = await core.fitContext(conn);
-  const needs = core.smallestSize(job.load, ctx);
+  const needs = core.smallestSize(job.load, ctx, job.kg);
   const out = list.map((p) => {
     const reasons = [];
     if (p.status !== "approved") reasons.push(p.status === "pending" ? "Not approved yet" : p.status === "suspended" ? "Suspended" : "Not approved");
@@ -80,7 +80,7 @@ async function assess(conn, job, { providerIds = null, excludeBooking = 0 } = {}
     if (!core.point(p.base_lat, p.base_lng)) reasons.push("No operating location");
     const active = p.vehicles.filter((v) => v.status === "active");
     // Big enough for the load (any size the buyer might choose).
-    const suitable = active.filter((v) => core.vehicleSuits(v, { load: job.load }, ctx));
+    const suitable = active.filter((v) => core.vehicleSuits(v, { load: job.load, kg: job.kg }, ctx));
     const freeAny = suitable.filter((v) => !v.busy);
     // At least the size the buyer chose (D: vehicle sizes).
     const free = freeAny.filter((v) => core.vehicleSuits(v, job, ctx));
@@ -95,7 +95,7 @@ async function assess(conn, job, { providerIds = null, excludeBooking = 0 } = {}
     return {
       provider: p,
       vehicles: free,
-      sizes: core.SIZE_KEYS.filter((k) => core.sizeFits(k, job.load, ctx) && core.sizeRank(k) <= biggest),
+      sizes: core.SIZE_KEYS.filter((k) => core.sizeFits(k, job.load, ctx, job.kg) && core.sizeRank(k) <= biggest),
       pickup_km: null,
       dest_km: null,
       reasons,
@@ -133,12 +133,14 @@ const eligibleOnly = async (conn, job, opts) => (await assess(conn, job, opts)).
 
 async function jobOf(conn, booking) {
   const orders = (await core.bookingOrders(conn, booking.id)).filter((o) => o.status !== "cancelled");
+  const ctx = await core.fitContext(conn);
   return {
     orders,
     job: {
       pickup: core.point(booking.pickup_lat, booking.pickup_lng),
       dest: core.point(booking.dest_lat, booking.dest_lng),
       load: core.loadOf(orders),
+      kg: core.loadKg(orders, ctx),
       size: booking.vehicle_size || null,
     },
   };

@@ -353,6 +353,15 @@ app.get("/api/geocode/reverse", limiter(400), async (req, res) => {
   if (!(point.lat >= -18.5 && point.lat <= -7.8 && point.lng >= 21.5 && point.lng <= 34.2)) return res.json({ success: true, data: null });
   res.json({ success: true, data: await require("./services/routing").reverse(point) });
 });
+// The weight ranges sellers choose from (Admin > Transport pricing).
+app.get("/api/weight-ranges", async (req, res, next) => {
+  try {
+    res.set("Cache-Control", "public, max-age=300");
+    res.json({ success: true, data: (await require("./lib/transport/core").getSettings()).weight_ranges });
+  } catch (error) {
+    next(error);
+  }
+});
 app.get("/api/map-config", (req, res) => {
   res.set("Cache-Control", "public, max-age=3600");
   res.json({
@@ -494,6 +503,8 @@ const LATE_COLUMNS = [
   ["transport_bookings", "handover_locked_until", "DATETIME NULL AFTER handover_failures"],
   ["transport_vehicles", "size_class", "ENUM('bike', 'small', 'medium', 'large', 'extra_large') NULL AFTER vehicle_type"],
   ["transport_vehicles", "removed_at", "DATETIME NULL AFTER status"],
+  ["livestock", "weight_min", "INT UNSIGNED NULL AFTER age_months"],
+  ["livestock", "weight_max", "INT UNSIGNED NULL AFTER weight_min"],
   ["transport_bookings", "vehicle_size", "ENUM('bike', 'small', 'medium', 'large', 'extra_large') NULL AFTER cargo_summary"],
   ["transport_providers", "preferred_coverage_km", "DECIMAL(7,1) NULL AFTER coverage_active"],
   ["transport_providers", "preferred_coverage_at", "DATETIME NULL AFTER preferred_coverage_km"],

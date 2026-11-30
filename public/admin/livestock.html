@@ -453,6 +453,8 @@
 
         const animalId = item.animal_id ?? "";
         const sellerId = id ? item.seller_id ?? "" : getQueryParams().seller_id || "";
+        await loadWeightRanges();
+        const weight = weightRangeOptions(item);
 
         const reviewNotice = item.review_status === "pending"
           ? `<div class="alert alert-warning text-sm mb-0">Submitted by ${escapeHtml(item.seller_business_name || item.seller_name || "a seller")}${item.submitted_at ? ` on ${formatDate(item.submitted_at)}` : ""} and waiting for review. Setting the status to Published approves it.</div>`
@@ -467,10 +469,11 @@
             ${field({ name: "category_id", label: "Production Purpose", value: item.category_id, required: true, options: purposeOptions(animalId, item.category_id) })}
             ${field({ name: "breed_id", label: "Breed", value: item.breed_id, required: !id, options: breedOptions(item.category_id, item.breed_id) })}
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
             ${field({ name: "livestock_type", label: "Type", value: item.livestock_type, options: typeOptions(animalId, item.livestock_type) })}
             ${field({ name: "quantity", label: "Quantity", type: "number", value: item.quantity ?? "", required: !id, attrs: 'min="1" step="1" inputmode="numeric"' })}
             ${field({ name: "age_months", label: "Age (months)", type: "number", value: item.age_months, required: !id, attrs: 'min="0" max="600" step="1" inputmode="numeric"' })}
+            ${field({ name: "weight_range", label: "Weight per animal", value: weight.value, required: !id, options: weight.options })}
           </div>
           ${priceFields(item, !id)}
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -591,7 +594,7 @@
             }
 
             const fd = new FormData();
-            for (const key of ["title", "animal_id", "category_id", "breed_id", "seller_id", "livestock_type", "quantity", "age_months", "location", "description"]) fd.append(key, v[key] ?? "");
+            for (const key of ["title", "animal_id", "category_id", "breed_id", "seller_id", "livestock_type", "quantity", "age_months", "weight_range", "location", "description"]) fd.append(key, v[key] ?? "");
             appendPriceFields(fd, form);
             fd.append("status", v.status);
             fd.append("verification", v.verification);

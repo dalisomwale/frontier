@@ -302,7 +302,7 @@ router.get("/livestock/:id", async (req, res, next) => {
     if (!id) throw notFound("Livestock listing not found.");
 
     const [rows] = await pool.query(
-      `SELECT l.id, l.title, l.location, l.livestock_type, l.quantity, l.age_months,
+      `SELECT l.id, l.title, l.location, l.livestock_type, l.quantity, l.age_months, l.weight_min, l.weight_max,
          l.price, l.price_unit, l.price_negotiable,
          l.description, c.animal_id, a.name AS animal_name, a.kind AS animal_kind,
          l.category_id, c.name AS category_name,

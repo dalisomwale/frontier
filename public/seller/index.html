@@ -291,6 +291,7 @@
                 ${fact("Breed", l.breed_name)}
                 ${fact("Type", l.livestock_type)}
                 ${fact("Age", l.age_months ? `${l.age_months} months` : "")}
+                ${fact(l.animal_kind === "feed" ? "Weight per bag" : "Weight per animal", l.weight_min !== null && l.weight_min !== undefined ? weightLabel(l.weight_min, l.weight_max) : "")}
                 ${fact("Province", l.location)}
                 ${fact("Inquiries", l.inquiry_count)}
                 ${fact("Added", formatDateShort(l.created_at))}
@@ -436,6 +437,8 @@
         const removed = [];
         const animalId = item.animal_id ?? "";
         const live = item.status === "published";
+        await loadWeightRanges();
+        const weight = weightRangeOptions(item);
 
         const body = `
           ${id && !(item.review_status === "approved" && live) ? `<div class="alert alert-info text-sm mb-0">${item.review_status === "approved" ? "Changes you save are kept. Submit it for review to bring it back to the website." : item.review_status === "pending" ? "This listing is waiting for review. Saving updates what our team will review." : "Saving sends this listing to our team for review."}</div>` : ""}
@@ -449,6 +452,7 @@
             ${field({ name: "livestock_type", label: "Type", value: item.livestock_type, options: typeOptions(animalId, item.livestock_type) })}
             ${field({ name: "quantity", label: "Quantity", type: "number", value: item.quantity ?? "", required: true, attrs: 'min="1" step="1" inputmode="numeric"' })}
             ${field({ name: "age_months", label: "Age (months)", type: "number", value: item.age_months, required: true, attrs: 'min="0" max="600" step="1" inputmode="numeric"' })}
+            ${field({ name: "weight_range", label: "Weight per animal", value: weight.value, required: true, options: weight.options })}
             ${field({ name: "location", label: "Province", value: item.location || seller.province || "", required: true,
                 options: [{ value: "", label: "Select province" }, ...ZAMBIA_PROVINCES.map((p) => ({ value: p, label: p }))] })}
           </div>
@@ -564,6 +568,7 @@
             if (!v.animal_id) errors.animal_id = "Please choose a category.";
             if (!v.category_id) errors.category_id = "Please choose a production purpose.";
             if (!v.location) errors.location = "Please choose a province.";
+            if (!v.weight_range) errors.weight_range = "Please choose the weight.";
             if (countWords(v.description) > MAX_DESCRIPTION_WORDS) errors.description = `Description must be ${MAX_DESCRIPTION_WORDS} words or fewer.`;
             if (!photos.length) errors.images = "Please add at least one photo of the animals.";
             if (Object.keys(errors).length) {
@@ -573,7 +578,7 @@
             }
 
             const fd = new FormData();
-            for (const key of ["title", "animal_id", "category_id", "breed_id", "livestock_type", "quantity", "age_months", "location", "description"]) fd.append(key, v[key] ?? "");
+            for (const key of ["title", "animal_id", "category_id", "breed_id", "livestock_type", "quantity", "age_months", "weight_range", "location", "description"]) fd.append(key, v[key] ?? "");
             appendPriceFields(fd, form);
             fd.append("remove_image_ids", JSON.stringify(removed));
             fd.append("image_order", JSON.stringify(photos.filter((p) => p.id).map((p) => p.id)));
@@ -588,6 +593,7 @@
               const order = [coverId, ...res.data.images.filter((im) => im.id !== coverId).map((im) => im.id)];
               const fd2 = new FormData();
               for (const key of ["title", "animal_id", "category_id", "breed_id", "livestock_type", "quantity", "age_months", "location", "description"]) fd2.append(key, res.data[key] ?? "");
+              fd2.append("weight_range", v.weight_range);
               fd2.append("image_order", JSON.stringify(order));
               await sellerApi(`/api/seller/listings/${res.data.id}`, { method: "PUT", body: fd2 });
             }

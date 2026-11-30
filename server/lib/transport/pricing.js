@@ -120,7 +120,8 @@ async function plan(items, dest, { checkProviders = true, size = null } = {}) {
       continue;
     }
     // The smallest vehicle that carries this load (Admin > Transport pricing).
-    out.min_size = core.smallestSize(out.load, fit);
+    out.kg = core.loadKg(g.items, fit);
+    out.min_size = core.smallestSize(out.load, fit, out.kg);
     if (!out.min_size) {
       out.problem = `The order from ${g.seller_label} is more than one vehicle carries. Please order a smaller quantity at a time, or contact us.`;
       continue;
@@ -153,10 +154,10 @@ async function plan(items, dest, { checkProviders = true, size = null } = {}) {
     out.commission_pct = settings.commission_pct;
   }
   const labels = await core.cargoLabels();
-  groups.forEach((g) => { g.cargo_summary = core.loadText(g.load, labels); });
+  groups.forEach((g) => { g.cargo_summary = `${core.loadText(g.load, labels)}${g.kg ? ` (about ${core.kgText(g.kg)})` : ""}`; });
   if (checkProviders) {
     for (const g of groups.filter((x) => !x.problem)) {
-      const found = await matching.assess(pool, { pickup: g.pickup, dest: destPoint, load: g.load });
+      const found = await matching.assess(pool, { pickup: g.pickup, dest: destPoint, load: g.load, kg: g.kg });
       const eligible = found.filter((x) => x.eligible);
       g.providers = eligible.length;
       // Vehicle sizes a provider covering this journey has free, able to carry the load.
@@ -174,7 +175,7 @@ async function plan(items, dest, { checkProviders = true, size = null } = {}) {
   // provider covering each journey has free).
   const possible = checkProviders
     ? core.SIZE_KEYS.filter((k) => priced.length && priced.every((g) => (g.sizes || []).includes(k)))
-    : core.SIZE_KEYS.filter((k) => priced.every((g) => core.sizeFits(k, g.load, fit)));
+    : core.SIZE_KEYS.filter((k) => priced.every((g) => core.sizeFits(k, g.load, fit, g.kg)));
   if (checkProviders && priced.length === groups.length && groups.length && !possible.length) {
     groups[0].problem = "There isn't one vehicle size that can collect from every seller in your cart right now. Please order from one seller at a time, or choose self-collection.";
   }
@@ -193,6 +194,7 @@ async function plan(items, dest, { checkProviders = true, size = null } = {}) {
     vehicle_size: ok ? chosen : null,
     size_options: core.SIZES.map((x) => ({
       ...x,
+      range: core.sizeRanges(settings.max_kg)[x.key],
       available: ok && possible.includes(x.key),
       fee_total: ok && possible.includes(x.key) ? totalFor(x.key) : null,
     })),

@@ -329,6 +329,25 @@ function optionsMarkup(options, value) {
   return html + (group !== null ? "</optgroup>" : "");
 }
 
+// Listing forms: the weight per animal (or bag), as one of the ranges Frontier
+// sets (Admin > Transport pricing). Used to choose the right vehicle size.
+let listingWeightRanges = null;
+async function loadWeightRanges() {
+  if (!listingWeightRanges) {
+    try { listingWeightRanges = (await apiRequest("/api/weight-ranges")).data || []; } catch { listingWeightRanges = []; }
+  }
+  return listingWeightRanges;
+}
+const weightLabel = (min, max) => (max === null || max === undefined ? `Over ${Number(min).toLocaleString("en-GB")} kg` : !Number(min) ? `Under ${Number(max).toLocaleString("en-GB")} kg` : `${Number(min).toLocaleString("en-GB")} – ${Number(max).toLocaleString("en-GB")} kg`);
+function weightRangeOptions(item = {}) {
+  const ranges = listingWeightRanges || [];
+  const current = item.weight_min !== null && item.weight_min !== undefined ? `${item.weight_min}-${item.weight_max ?? ""}` : "";
+  const opts = [{ value: "", label: "Choose the weight" }, ...ranges.map((r) => ({ value: r.value, label: r.label }))];
+  // A range Frontier has since changed stays selectable for this listing.
+  if (current && !ranges.some((r) => r.value === current)) opts.push({ value: current, label: weightLabel(item.weight_min, item.weight_max) });
+  return { value: current, options: opts };
+}
+
 // Listing forms: feed listings (a feed type chosen as the category) have no
 // breed, type or age, and are counted and priced in bags.
 function applyListingKind(form, kind) {
@@ -344,6 +363,7 @@ function applyListingKind(form, kind) {
     if (label && label.firstChild) label.firstChild.textContent = text;
   };
   setLabel("category_id", feed ? "Feed Stage" : "Production Purpose");
+  setLabel("weight_range", feed ? "Weight per bag" : "Weight per animal");
   setLabel("quantity", feed ? "Quantity (bags)" : "Quantity");
   const blank = form.elements.category_id?.querySelector('option[value=""]');
   if (blank && feed) blank.textContent = blank.textContent.replace(/purposes?/i, (w) => (w.toLowerCase().endsWith("s") ? "stages" : "stage"));

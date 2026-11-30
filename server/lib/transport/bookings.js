@@ -401,14 +401,14 @@ async function accept(providerId, bookingId, vehicleId, { admin = null, force = 
   if (vehicle.status !== "active") throw invalid({ vehicle_id: "This vehicle is deactivated." });
   if (vehicle.busy) throw invalid({ vehicle_id: "This vehicle is on another delivery." });
   const ctx = await core.fitContext();
-  const fits = core.vehicleSuits(vehicle, { load: job.load }, ctx);
+  const fits = core.vehicleSuits(vehicle, { load: job.load, kg: job.kg }, ctx);
   if (!force || !admin) {
     if (!check.eligible) {
       const msg = check.reasons.join("; ");
       throw conflict(admin ? `${p.name} can't take this delivery: ${msg}.` : `You can't accept this delivery right now: ${msg}.`);
     }
     if (!fits) {
-      const needs = core.smallestSize(job.load, ctx);
+      const needs = core.smallestSize(job.load, ctx, job.kg);
       throw invalid({ vehicle_id: `This vehicle is too small for this load${needs ? `: it needs a ${core.sizeLabel(needs)} vehicle or bigger` : ""}. Choose another vehicle.` });
     }
     // The buyer chose (and paid for) a vehicle size: that size or bigger.

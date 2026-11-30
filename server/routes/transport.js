@@ -383,7 +383,7 @@ router.post("/auth/driver-login", async (req, res, next) => {
 // What a vehicle can carry and the sizes: for the registration form.
 router.get("/auth/options", async (req, res, next) => {
   try {
-    res.json({ success: true, data: { cargo_types: await core.cargoLabels(), sizes: core.SIZES } });
+    res.json({ success: true, data: { cargo_types: await core.cargoLabels(), sizes: await core.sizesWithRanges() } });
   } catch (error) {
     next(error);
   }
@@ -647,7 +647,7 @@ async function saveVehicleFiles(conn, vehicleId, files) {
 
 router.get("/vehicles", requireProvider, async (req, res, next) => {
   try {
-    res.json({ success: true, data: await vehiclesOf(req.provider.id), cargo_types: await core.cargoLabels(), sizes: core.SIZES });
+    res.json({ success: true, data: await vehiclesOf(req.provider.id), cargo_types: await core.cargoLabels(), sizes: await core.sizesWithRanges() });
   } catch (error) {
     next(error);
   }
