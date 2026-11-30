@@ -326,7 +326,7 @@ app.get("/api/geocode", limiter(400), async (req, res, next) => {
     const routing = require("./services/routing");
     if (req.query.mode === "suggest") {
       const focus = { lat: Number(req.query.lat), lng: Number(req.query.lng) };
-      return res.json({ success: true, data: await routing.suggest(q, req.query.lat ? focus : null, req.query.session) });
+      return res.json({ success: true, data: await routing.suggest(q, req.query.lat ? focus : null, req.query.session, { deep: req.query.deep === "1", context: String(req.query.area || "") }) });
     }
     res.json({ success: true, data: await routing.geocode(q) });
   } catch (error) {

@@ -780,7 +780,9 @@ function trSearchSession() {
   } catch { /* not a secure page */ }
   return `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
 }
-function trAddressSuggest(input, { onPick, near } = {}) {
+// context(): the district and province already filled in ("Chongwe, Lusaka"),
+// so a search that finds nothing at first keeps looking in that area.
+function trAddressSuggest(input, { onPick, near, context } = {}) {
   if (!input || input.dataset.addressSuggest) return;
   input.dataset.addressSuggest = "1";
   input.setAttribute("autocomplete", "off");
@@ -807,7 +809,7 @@ function trAddressSuggest(input, { onPick, near } = {}) {
       list.innerHTML = "";
       return;
     }
-    list.innerHTML = found.map((r, i) => `<li data-i="${i}" class="${i === active ? "is-active" : ""}">${uiIcon("location")}<span>${escapeHtml(r.name)}<small>${escapeHtml(r.label)}</small></span></li>`).join("")
+    list.innerHTML = found.map((r, i) => `<li data-i="${i}" class="${i === active ? "is-active" : ""}">${uiIcon("location")}<span>${escapeHtml(r.name)}<small>${r.approx && r.found ? "Closest match: " : ""}${escapeHtml(r.found || r.label)}</small></span></li>`).join("")
       + (found.some((r) => r.place_id) ? `<li class="tr-combo-by" aria-hidden="true"><img src="/images/google/google-colour.png" alt="Google" width="50" height="20"></li>` : "");
     list.hidden = false;
   };
@@ -824,7 +826,7 @@ function trAddressSuggest(input, { onPick, near } = {}) {
       try { found2 = (await apiRequest(`/api/geocode/place?${new URLSearchParams({ id: r.place_id, session: used })}`)).data; } catch { found2 = null; }
       wrap.classList.remove("is-busy");
       if (input.value !== r.name) return; // typed on meanwhile
-      place = found2 ? { ...found2, name: r.name, label: r.label, approx: r.approx, detail: r.detail } : { ...r, lat: null, lng: null };
+      place = found2 ? { ...found2, name: r.name, label: r.label, approx: r.approx, detail: r.detail, found: r.found } : { ...r, lat: null, lng: null };
     }
     if (onPick) onPick(place);
   };
@@ -833,18 +835,29 @@ function trAddressSuggest(input, { onPick, near } = {}) {
     clearTimeout(timer);
     const q = input.value.trim();
     if (q.length < 3) { close(); return; }
-    timer = setTimeout(async () => {
+    // Quick suggestions while typing; when they find nothing, a deeper search
+    // once the typing has paused (it keeps looking until it finds something).
+    const ask = async (deep) => {
       const mine = ++seq;
       const p = near ? near() : null;
       const params = new URLSearchParams({ q, mode: "suggest", session });
       if (p && p.lat) { params.set("lat", p.lat); params.set("lng", p.lng); }
+      if (deep) {
+        params.set("deep", "1");
+        const area = context ? context() : "";
+        if (area) params.set("area", area);
+        wrap.classList.add("is-busy");
+      }
       let rows = [];
-      try { rows = (await apiRequest(`/api/geocode?${params}`)).data; } catch { rows = []; }
+      try { rows = (await apiRequest(`/api/geocode?${params}`)).data || []; } catch { rows = []; }
+      if (deep) wrap.classList.remove("is-busy");
       if (mine !== seq || document.activeElement !== input) return;
       found = rows;
       active = -1;
       paint();
-    }, 300);
+      if (!rows.length && !deep && q.replace(/[^a-z0-9]/gi, "").length >= 4) timer = setTimeout(() => ask(true), 700);
+    };
+    timer = setTimeout(() => ask(false), 300);
   });
   input.addEventListener("keydown", (e) => {
     if (list.hidden || !found.length) return;
@@ -943,6 +956,7 @@ function trPlaceFields({ province, district, address, picker, provinceValue, aut
   if (district) district.addEventListener("change", () => { if (!fromSuggestion && address.value.trim()) { clearTimeout(timer); timer = setTimeout(placeFromAddress, 300); } });
   trAddressSuggest(address, {
     near: () => (pin() ? pin().get() : null),
+    context: () => [district && district.value.trim(), getProvince()].filter(Boolean).join(", "),
     onPick: (r) => {
       clearTimeout(timer);
       // The place couldn't be looked up: find the typed address instead.
@@ -968,7 +982,13 @@ function trPlaceFields({ province, district, address, picker, provinceValue, aut
       const p = pin();
       if (p) {
         p.set(r.lat, r.lng, { zoom: 17, source: "address" });
-        if (p.note) p.note(r.approx ? `The map doesn't know "${r.detail}", so the pin is on the street. Drag it to the exact plot.` : `Pin placed at ${r.name}. Drag it to the exact spot if needed.`, Boolean(r.approx));
+        if (p.note) {
+          p.note(r.approx
+            ? r.detail
+              ? `The map doesn't know "${r.detail}", so the pin is ${r.found ? `at ${r.found}` : "on the street"}. Drag it to the exact plot.`
+              : `This exact place isn't on the map, so the pin is at the closest match${r.found ? ` (${r.found})` : ""}. Drag it to the exact spot.`
+            : `Pin placed at ${r.name}. Drag it to the exact spot if needed.`, Boolean(r.approx));
+        }
       }
     },
   });

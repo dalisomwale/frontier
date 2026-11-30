@@ -678,11 +678,69 @@ async function placeDetails(id, session) {
 // Address suggestions while typing: Google Places, ORS autocomplete, or
 // Photon (which is made for it), or a normal search; near the map's pin when
 // there is one.
-async function suggest(query, focus = null, session = null) {
+// Shorter and shorter versions of what was typed, to find something close:
+// without the plot number, without the first part ("Shop 3, Arcades, Great
+// East Rd" -> "Arcades, Great East Rd"), without the first or last words
+// ("Kalimba poultry farm Kasisi" -> "poultry farm Kasisi", "Kalimba poultry farm").
+function shorter(q) {
+  const { tries } = looser(q);
+  const out = [...tries];
+  const split = splitDetail(q);
+  const base = split ? split.rest : q;
+  if (!base.includes(",")) {
+    const words = base.split(/\s+/).filter(Boolean);
+    for (let i = 1; i < words.length && i <= 2; i++) out.push(words.slice(i).join(" "));
+    if (words.length > 2) out.push(words.slice(0, -1).join(" "));
+  }
+  const letters = (t) => t.replace(/[^a-z]/gi, "").length;
+  // Only words like "farm" or "road" left would match any farm or road.
+  const GENERIC = new Set(["farm", "farms", "road", "rd", "street", "st", "avenue", "ave", "close", "drive", "lane", "way", "plot", "house", "area", "lodge", "school", "shop", "shops", "market", "compound", "township", "village", "poultry", "the", "of", "and", "near", "behind", "opposite", "off", "next", "to"]);
+  const specific = (t) => t.toLowerCase().split(/[^a-z0-9]+/).some((w) => w.length >= 3 && !GENERIC.has(w));
+  return [...new Set(out.map((t) => t.trim()))].filter((t) => letters(t) >= 4 && specific(t) && t.toLowerCase() !== q.toLowerCase()).slice(0, 5);
+}
+
+// Keeps looking until something is found (the person stopped typing and the
+// quick suggestions had nothing):
+//   1. Google's full place search, in the district typed in the form;
+//   2. shorter versions of what was typed;
+//   3. the area itself (the form's district, or the last part typed).
+// What steps 2 and 3 find is marked approx: the address field keeps what was
+// typed, and the pin goes to what was found, for the person to drag.
+async function deepGoogle(q, area, focus, session) {
+  const safe = async (fn, what) => {
+    try { return await fn(); } catch (error) { warn(what, error); return []; }
+  };
+  const inArea = (t) => (area && !t.toLowerCase().includes(area.split(",")[0].trim().toLowerCase()) ? `${t}, ${area}` : t);
+  const plot = splitDetail(q);
+  const near = (rows, dropped) => rows.map((r) => ({ ...r, name: noCountry(q), approx: true, detail: dropped || null, found: noCountry(r.label) }));
+
+  let rows = await safe(() => googleSearch(inArea(q)), "google place search");
+  if (rows.length) return rows;
+  const tries = shorter(q);
+  for (const [i, t] of tries.entries()) {
+    rows = await safe(() => googleSuggest(t, focus, session), "google suggestions");
+    // The full search for the first two only (it costs more).
+    if (!rows.length && i < 2) rows = await safe(() => googleSearch(inArea(t)), "google place search");
+    if (rows.length) return near(rows.slice(0, 5), plot && t === plot.rest ? plot.detail : null);
+  }
+  const parts = q.split(",").map((x) => x.trim()).filter(Boolean);
+  const where = area || (parts.length > 1 ? parts[parts.length - 1] : "");
+  if (where) {
+    rows = (await safe(() => mainGeocode("google", where), "google area")).filter((r) => validPoint(r)).slice(0, 1);
+    if (rows.length) return near(rows.map((r) => ({ ...r, name: noCountry(r.label) })), null);
+  }
+  return [];
+}
+
+// deep: the person has stopped typing and the quick suggestions found
+// nothing: keep looking (deepGoogle). context: the district and province from
+// the form ("Chongwe, Lusaka"), to look in the right area.
+async function suggest(query, focus = null, session = null, { deep = false, context = "" } = {}) {
   const q = String(query || "").trim().slice(0, 120);
   const name = geocoderName();
   if (q.length < 3 || !name) return [];
-  const k = `suggest:${name}:${q.toLowerCase()}:${focus && validPoint(focus) ? key(focus) : ""}`;
+  const area = String(context || "").trim().slice(0, 120);
+  const k = `suggest:${name}:${q.toLowerCase()}:${focus && validPoint(focus) ? key(focus) : ""}${deep ? `:deep:${area.toLowerCase()}` : ""}`;
   const hit = cached(k);
   if (hit) return hit;
   const exact = await precise(q, name);
@@ -711,18 +769,12 @@ async function suggest(query, focus = null, session = null) {
     } else if (name === "google") {
       try {
         out = await googleSuggest(q, focus, session);
-        if (!out.length) {
-          try {
-            out = await googleSearch(q);
-          } catch (error) {
-            warn("google place search", error);
-          }
-        }
       } catch (error) {
         // Places not enabled for the key, quota reached...: a normal search.
         warn("google suggestions", error);
         out = await geocode(q);
       }
+      if (!out.length && deep) out = await deepGoogle(q, area, focus, session);
     } else if (name !== "photon") {
       out = await geocode(q);
     }
@@ -733,9 +785,10 @@ async function suggest(query, focus = null, session = null) {
   if (!out.length && fallbackOn()) out = await backup(q, { limit: 7, focus });
   // "Plot 5 Kabulonga Road": suggest the street, keeping the plot in the name
   // so the address field keeps it.
-  if (!out.length && !(backupDown && name === "photon")) {
+  // (The deep search has already tried the street without the plot.)
+  if (!out.length && !(backupDown && name === "photon") && !(deep && name === "google")) {
     const split = splitDetail(q);
-    if (split) out = (await suggest(split.rest, focus, session)).map((r) => ({ ...r, name: `${split.detail}, ${r.name}`, approx: true, detail: split.detail }));
+    if (split) out = (await suggest(split.rest, focus, session, { deep, context: area })).map((r) => (r.approx ? r : { ...r, name: `${split.detail}, ${r.name}`, approx: true, detail: split.detail }));
   }
   out = markPlot(out, plotOf(q));
   if (out.length) remember(k, out);
