@@ -7386,6 +7386,9 @@ body:has(> #site-footer) > main.max-w-7xl, body:has(> #site-footer) > main[class
 .co-size input:focus-visible + span { outline: 2px solid #15803d; outline-offset: 2px; }
 .co-size.is-off { cursor: not-allowed; }
 .co-size.is-off span { opacity: 0.5; background: #f9fafb; }
+.co-size svg { max-height: 44px; }
+.co-size-note { margin: -2px 0 8px; font-size: 0.8rem; color: #6b7280; }
+.co-size-note.is-warn { margin: 8px 0 0; color: #92400e; }
 .co-size.is-off em { color: #6b7280; font-weight: 500; }
 
 /* Payment page: following the delivery straight after paying. */

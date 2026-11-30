@@ -96,7 +96,8 @@
       // Include transport: the delivery details, the road-distance quote, and
       // whether the quote still matches what's in the form.
       // size: the vehicle size the buyer picked (or the smallest the quote offered).
-      const tstate = { quote: null, sig: "", busy: false, picker: null, timer: null, size: null };
+      // size: the size the price is for; wanted: the size the buyer chose.
+      const tstate = { quote: null, sig: "", busy: false, picker: null, timer: null, size: null, wanted: null };
       let transportOn = false;
 
       function render() {
@@ -258,19 +259,38 @@
           }
           paintSubmit();
         };
+        // The vehicle sizes are shown as soon as transport is chosen, with what
+        // each carries; the prices appear once the delivery point is known.
+        // A size with no vehicle free for this journey can't be chosen.
+        const paintSizes = (tq) => {
+          // No transport for this journey at all: the reason is shown instead.
+          if (tq && !tq.available) return "";
+          const priced = tq && tq.available && (tq.size_options || []).length;
+          const sizes = priced ? tq.size_options : (quote.transport.sizes || []).map((x) => ({ ...x, available: null, fee_total: null }));
+          if (!sizes.length) return "";
+          const current = priced ? tq.vehicle_size : tstate.wanted;
+          const swapped = priced && tstate.wanted && tq.vehicle_size && tstate.wanted !== tq.vehicle_size;
+          const label = (k) => (sizes.find((x) => x.key === k) || {}).label || k;
+          return `
+            <p class="field-label">Vehicle Size</p>
+            ${priced ? "" : `<p class="co-size-note">Choose the vehicle. Prices show once the delivery point is on the map.</p>`}
+            <div class="co-sizes" role="radiogroup" aria-label="Vehicle size">${sizes.map((o) => {
+              const off = priced && !o.available;
+              return `
+              <label class="co-size${off ? " is-off" : ""}">
+                <input type="radio" name="vehicle_size" value="${o.key}" ${o.key === current ? "checked" : ""} ${off ? "disabled" : ""}>
+                <span>${trVehicleArt(o.key)}<b>${escapeHtml(o.label)}</b><small>${escapeHtml(o.hint || "")}</small>${priced ? `<em>${off ? "No vehicle free now" : kwacha(o.fee_total)}</em>` : ""}</span>
+              </label>`;
+            }).join("")}</div>
+            ${swapped ? `<p class="co-size-note is-warn">No ${escapeHtml(label(tstate.wanted))} vehicle is free for this journey right now, so ${escapeHtml(label(tq.vehicle_size))} is selected.</p>` : ""}`;
+        };
         const paintJourneys = (msg) => {
           const box = form.querySelector("[data-journeys]");
           const tq = tstate.quote;
-          if (msg) { box.innerHTML = `<p class="co-quote-state">${msg}</p>`; return; }
-          if (!tq) { box.innerHTML = ""; return; }
+          if (msg) { box.innerHTML = `${paintSizes(null)}<p class="co-quote-state">${msg}</p>`; return; }
+          if (!tq) { box.innerHTML = paintSizes(null); return; }
           box.innerHTML = `
-            ${tq.available && (tq.size_options || []).length ? `
-              <p class="field-label">Vehicle Size</p>
-              <div class="co-sizes" role="radiogroup" aria-label="Vehicle size">${tq.size_options.filter((o) => o.available).map((o) => `
-                <label class="co-size${o.available ? "" : " is-off"}" title="${escapeHtml(o.hint)}">
-                  <input type="radio" name="vehicle_size" value="${o.key}" ${o.key === tq.vehicle_size ? "checked" : ""} ${o.available ? "" : "disabled"}>
-                  <span>${trVehicleArt(o.key)}<b>${escapeHtml(o.label)}</b><em>${o.available ? kwacha(o.fee_total) : "Unavailable"}</em></span>
-                </label>`).join("")}</div>` : ""}
+            ${paintSizes(tq)}
             ${tq.journeys.length > 1 || tq.journeys.some((j) => j.problem) ? `<ul class="co-journeys">${tq.journeys.map((j) => `
               <li class="co-journey${j.problem ? " is-problem" : ""}">
                 <span><b>${escapeHtml(j.seller)}</b>${j.distance_km !== null ? `<small>${trKm(j.distance_km)}</small>` : ""}${j.problem ? `<small>${escapeHtml(j.problem)}</small>` : ""}</span>
@@ -290,17 +310,13 @@
           paintSubmit();
           tstate.timer = setTimeout(async () => {
             try {
-              const res = await apiRequest("/api/checkout/transport-quote", { method: "POST", body: { items: readCart(), ...v } });
+              const res = await apiRequest("/api/checkout/transport-quote", { method: "POST", body: { items: readCart(), ...v, vehicle_size: tstate.wanted || v.vehicle_size } });
               if (sig !== destSig(form)) return;
               tstate.quote = res.data;
               // The size used for the price: the buyer's pick, or the smallest one free.
               tstate.size = res.data.vehicle_size || null;
               tstate.sig = destSig(form);
               paintJourneys();
-              form.querySelectorAll('input[name="vehicle_size"]').forEach((r) => r.addEventListener("change", () => {
-                tstate.size = r.value;
-                requote();
-              }));
             } catch (error) {
               tstate.quote = null;
               tstate.sig = "";
@@ -328,6 +344,13 @@
           requote();
         };
         tstate.requote = requote;
+        // Choosing a size (before or after the price is known) asks for its price.
+        form.querySelector("[data-journeys]").addEventListener("change", (e) => {
+          if (e.target.name !== "vehicle_size") return;
+          tstate.wanted = e.target.value;
+          tstate.size = e.target.value;
+          requote();
+        });
         // Enter (a phone keyboard's Go key) in a field moves to the next one:
         // only the Pay button places the order and sends the payment prompt.
         form.addEventListener("keydown", (e) => {
