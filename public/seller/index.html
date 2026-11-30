@@ -452,7 +452,7 @@
             ${field({ name: "livestock_type", label: "Type", value: item.livestock_type, options: typeOptions(animalId, item.livestock_type) })}
             ${field({ name: "quantity", label: "Quantity", type: "number", value: item.quantity ?? "", required: true, attrs: 'min="1" step="1" inputmode="numeric"' })}
             ${field({ name: "age_months", label: "Age (months)", type: "number", value: item.age_months, required: true, attrs: 'min="0" max="600" step="1" inputmode="numeric"' })}
-            ${field({ name: "weight_range", label: "Weight per animal", value: weight.value, required: true, options: weight.options })}
+            ${field({ name: "weight_range", label: "Weight per animal", value: weight.value, required: true, options: weight.options, attrs: `data-initial="${escapeHtml(weight.value)}" data-initial-animal="${escapeHtml(String(animalId))}"` })}
             ${field({ name: "location", label: "Province", value: item.location || seller.province || "", required: true,
                 options: [{ value: "", label: "Select province" }, ...ZAMBIA_PROVINCES.map((p) => ({ value: p, label: p }))] })}
           </div>

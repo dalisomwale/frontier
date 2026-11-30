@@ -934,13 +934,17 @@ router.put("/settings", async (req, res, next) => {
       else if (v <= last) errors[`kg_${k}`] = "More than the smaller size.";
       else { maxKg[k] = Math.round(v); last = v; }
     }
-    // The weight ranges sellers choose from: their boundaries, e.g. "5, 50, 150".
-    let bounds = null;
-    if (b.weight_bounds !== undefined && String(b.weight_bounds).trim() !== "") {
-      const parts = String(b.weight_bounds).split(/[\s,;]+/).filter(Boolean).map(Number);
-      if (parts.some((n) => !Number.isFinite(n) || n <= 0 || n > 100000)) errors.weight_bounds = "Weights in kg, more than 0, separated by commas.";
-      else if (parts.length < 1 || parts.length > 15) errors.weight_bounds = "From 1 to 15 weights.";
-      else bounds = [...new Set(parts.map((n) => Math.round(n)))].sort((x, y) => x - y);
+    // The weight ranges sellers choose from, for each kind of animal: where
+    // each range ends, e.g. "100, 200, 350" (feed: the bag sizes).
+    const allBounds = (await core.getSettings()).weight_bounds;
+    let boundsChanged = false;
+    for (const { key } of core.LOAD_CLASSES) {
+      const raw = b[`weight_bounds_${key}`];
+      if (raw === undefined || String(raw).trim() === "") continue;
+      const parts = String(raw).split(/[\s,;]+/).filter(Boolean).map(Number);
+      if (parts.some((n) => !Number.isFinite(n) || n <= 0 || n > 100000)) errors[`weight_bounds_${key}`] = "Weights in kg, more than 0, separated by commas.";
+      else if (parts.length > 15) errors[`weight_bounds_${key}`] = "Up to 15 weights.";
+      else { allBounds[key] = core.cleanBounds(parts); boundsChanged = true; }
     }
     const point = core.point(b.frontier_pickup_lat, b.frontier_pickup_lng);
     if ((b.frontier_pickup_lat || b.frontier_pickup_lng) && !point) errors.frontier_pickup_point = "Mark the pickup point on the map.";
@@ -963,7 +967,7 @@ router.put("/settings", async (req, res, next) => {
       ...sizePct,
       ...(capChanged ? { size_capacity: JSON.stringify(capacity) } : {}),
       ...(kgChanged ? { size_max_kg: JSON.stringify(maxKg) } : {}),
-      ...(bounds ? { weight_bounds: JSON.stringify(bounds) } : {}),
+      ...(boundsChanged ? { weight_bounds: JSON.stringify(allBounds) } : {}),
     });
     res.json({ success: true, message: "Transport settings saved.", data: saved });
   } catch (error) {

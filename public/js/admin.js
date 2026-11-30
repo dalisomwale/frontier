@@ -330,22 +330,41 @@ function optionsMarkup(options, value) {
 }
 
 // Listing forms: the weight per animal (or bag), as one of the ranges Frontier
-// sets (Admin > Transport pricing). Used to choose the right vehicle size.
-let listingWeightRanges = null;
+// sets for that kind of animal (Admin > Transport pricing). Used to choose
+// the right vehicle size.
+let listingWeights = null;
 async function loadWeightRanges() {
-  if (!listingWeightRanges) {
-    try { listingWeightRanges = (await apiRequest("/api/weight-ranges")).data || []; } catch { listingWeightRanges = []; }
+  if (!listingWeights) {
+    try { listingWeights = (await apiRequest("/api/weight-ranges")).data || null; } catch { listingWeights = null; }
   }
-  return listingWeightRanges;
+  return listingWeights;
 }
-const weightLabel = (min, max) => (max === null || max === undefined ? `Over ${Number(min).toLocaleString("en-GB")} kg` : !Number(min) ? `Under ${Number(max).toLocaleString("en-GB")} kg` : `${Number(min).toLocaleString("en-GB")} – ${Number(max).toLocaleString("en-GB")} kg`);
-function weightRangeOptions(item = {}) {
-  const ranges = listingWeightRanges || [];
-  const current = item.weight_min !== null && item.weight_min !== undefined ? `${item.weight_min}-${item.weight_max ?? ""}` : "";
-  const opts = [{ value: "", label: "Choose the weight" }, ...ranges.map((r) => ({ value: r.value, label: r.label }))];
+const kgFmt = (n) => Number(n).toLocaleString("en-GB", { maximumFractionDigits: 2 });
+const weightLabel = (min, max) => (max === null || max === undefined ? `Over ${kgFmt(min)} kg`
+  : Number(min) === Number(max) ? `${kgFmt(min)} kg`
+  : !Number(min) ? `Under ${kgFmt(max)} kg` : `${kgFmt(min)} – ${kgFmt(max)} kg`);
+const weightValue = (min, max) => `${Number(min)}-${max === null || max === undefined ? "" : Number(max)}`;
+function weightRangeOptions(item = {}, animalId = item.animal_id) {
+  const kind = listingWeights && animalId ? listingWeights.animals[animalId] : null;
+  const ranges = (kind && listingWeights.ranges[kind]) || [];
+  const current = item.weight_min !== null && item.weight_min !== undefined ? weightValue(item.weight_min, item.weight_max) : "";
+  const opts = [{ value: "", label: animalId ? "Choose the weight" : "Choose the category first" }, ...ranges.map((r) => ({ value: r.value, label: r.label }))];
   // A range Frontier has since changed stays selectable for this listing.
   if (current && !ranges.some((r) => r.value === current)) opts.push({ value: current, label: weightLabel(item.weight_min, item.weight_max) });
   return { value: current, options: opts };
+}
+// The weight list follows the category chosen (cattle, goats, feed...). The
+// listing's saved weight stays available while its category is unchanged.
+function refreshWeightOptions(form) {
+  const select = form.elements.weight_range;
+  const animal = form.elements.animal_id;
+  if (!select || !animal) return;
+  const keep = select.value;
+  const same = select.dataset.initial && String(animal.value) === String(select.dataset.initialAnimal || "");
+  const [min, max] = same ? select.dataset.initial.split("-") : [];
+  const { options } = weightRangeOptions(same ? { weight_min: Number(min), weight_max: max === "" ? null : Number(max) } : {}, animal.value);
+  select.innerHTML = options.map((o) => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join("");
+  select.value = options.some((o) => o.value === keep) ? keep : "";
 }
 
 // Listing forms: feed listings (a feed type chosen as the category) have no
@@ -364,6 +383,7 @@ function applyListingKind(form, kind) {
   };
   setLabel("category_id", feed ? "Feed Stage" : "Production Purpose");
   setLabel("weight_range", feed ? "Weight per bag" : "Weight per animal");
+  refreshWeightOptions(form);
   setLabel("quantity", feed ? "Quantity (bags)" : "Quantity");
   const blank = form.elements.category_id?.querySelector('option[value=""]');
   if (blank && feed) blank.textContent = blank.textContent.replace(/purposes?/i, (w) => (w.toLowerCase().endsWith("s") ? "stages" : "stage"));

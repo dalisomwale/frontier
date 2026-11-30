@@ -146,8 +146,8 @@ CREATE TABLE IF NOT EXISTS livestock (
   age_months      SMALLINT UNSIGNED NULL,
   -- Weight per animal (or per bag of feed), as a range in kg the seller chose
   -- (Admin > Transport pricing sets the ranges). weight_max NULL = "over".
-  weight_min      INT UNSIGNED NULL,
-  weight_max      INT UNSIGNED NULL,
+  weight_min      DECIMAL(8,2) NULL,
+  weight_max      DECIMAL(8,2) NULL,
   location        VARCHAR(150) NOT NULL,
   description     TEXT NULL,
   status          ENUM('published', 'unpublished') NOT NULL DEFAULT 'unpublished',

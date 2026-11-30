@@ -37,7 +37,25 @@ const DEFAULT_CAPACITY = {
 // Over 800 kg). Each vehicle size also has a weight limit, shown to buyers
 // and transporters as its range ("1 - 4 t"). A load must be within both the
 // weight and the head limits above.
-const DEFAULT_WEIGHT_BOUNDS = [5, 50, 150, 300, 500, 800];
+// Each kind of animal has its own ranges: where each range ends, in kg.
+// Feed is in exact bag sizes instead.
+const DEFAULT_WEIGHT_BOUNDS = {
+  cattle: [100, 200, 350, 500, 700],
+  goat: [10, 20, 30, 45, 60],
+  sheep: [15, 25, 40, 55, 70],
+  pig: [15, 40, 70, 100, 150],
+  poultry: [0.5, 1.5, 2.5, 4],
+  other: [5, 15, 30, 60],
+  feed: [5, 10, 25, 50],
+};
+// What the default ranges usually are, to help sellers choose ("min-max").
+const WEIGHT_HINTS = {
+  cattle: { "0-100": "young calves", "100-200": "weaners", "200-350": "young stock, heifers", "350-500": "cows", "500-700": "large cows, steers", "700-": "bulls, oxen" },
+  goat: { "0-10": "kids", "10-20": "young goats", "20-30": "does", "30-45": "grown goats", "45-60": "large goats, bucks", "60-": "large bucks" },
+  sheep: { "0-15": "lambs", "15-25": "young sheep", "25-40": "ewes", "40-55": "grown sheep", "55-70": "rams", "70-": "large rams" },
+  pig: { "0-15": "piglets", "15-40": "weaners", "40-70": "growers", "70-100": "porkers", "100-150": "baconers", "150-": "sows, boars" },
+  poultry: { "0-0.5": "chicks", "0.5-1.5": "growers, village chickens", "1.5-2.5": "broilers, layers", "2.5-4": "large broilers, ducks", "4-": "turkeys, geese" },
+};
 const DEFAULT_MAX_KG = { bike: 150, small: 1000, medium: 4000, large: 10000, extra_large: 30000 };
 // A listing without a weight is counted at a typical weight for its kind.
 const DEFAULT_UNIT_KG = { cattle: 400, goat: 35, sheep: 40, pig: 80, poultry: 2.5, other: 100, feed: 50 };
@@ -81,11 +99,20 @@ const SIZE_KEYS = SIZES.map((x) => x.key);
 const sizeLabel = (k) => (SIZES.find((x) => x.key === k) || {}).label || null;
 
 // ------------------------------------------------------------- weights
+// A list of kg values: positive, to 0.1 kg, smallest first.
+function cleanBounds(list) {
+  return Array.isArray(list)
+    ? [...new Set(list.map(Number).filter((n) => Number.isFinite(n) && n > 0 && n <= 100000).map((n) => Math.round(n * 10) / 10))].sort((a, b) => a - b)
+    : [];
+}
+// { kind: [bounds] } for every kind (LOAD_CLASSES), defaults where not set.
 function readBounds(text) {
-  let list = null;
-  try { list = text ? JSON.parse(text) : null; } catch { list = null; }
-  const clean = Array.isArray(list) ? [...new Set(list.map(Number).filter((n) => Number.isFinite(n) && n > 0 && n <= 100000).map((n) => Math.round(n)))].sort((a, b) => a - b) : [];
-  return clean.length ? clean : [...DEFAULT_WEIGHT_BOUNDS];
+  let saved = null;
+  try { saved = text ? JSON.parse(text) : null; } catch { saved = null; }
+  return Object.fromEntries(LOAD_CLASSES.map(({ key }) => {
+    const list = saved && !Array.isArray(saved) ? cleanBounds(saved[key]) : [];
+    return [key, list.length ? list : [...DEFAULT_WEIGHT_BOUNDS[key]]];
+  }));
 }
 function readMaxKg(text) {
   let saved = {};
@@ -104,20 +131,29 @@ function rangeLabel(min, max) {
   return min >= 1000 && max >= 1000 ? `${kgNum(min / 1000)} – ${kgNum(max / 1000)} t` : `${kgNum(min)} – ${kgText(max)}`;
 }
 // The ranges sellers choose from: [{ value: "5-50", min, max, label }].
-function rangesFrom(bounds) {
+// kind: for the usual descriptions ("young calves"); feed: exact bag sizes.
+function rangesFrom(bounds, kind = null) {
+  if (kind === "feed") {
+    const bags = bounds.map((kg) => ({ value: `${kg}-${kg}`, min: kg, max: kg, label: `${kgNum(kg)} kg bag` }));
+    const top = bounds[bounds.length - 1];
+    return [...bags, { value: `${top}-`, min: top, max: null, label: `Over ${kgNum(top)} kg` }];
+  }
   const edges = [0, ...bounds];
+  const hints = WEIGHT_HINTS[kind] || {};
   return edges.map((min, i) => {
     const max = i + 1 < edges.length ? edges[i + 1] : null;
-    return { value: `${min}-${max === null ? "" : max}`, min, max, label: rangeLabel(min, max) };
+    const value = `${min}-${max === null ? "" : max}`;
+    return { value, min, max, label: `${rangeLabel(min, max)}${hints[value] ? ` (${hints[value]})` : ""}` };
   });
 }
-// "300-500" or "800-" -> { min, max } (kg), or null.
+const rangesByKind = (bounds) => Object.fromEntries(Object.entries(bounds).map(([k, b]) => [k, rangesFrom(b, k)]));
+// "300-500", "800-" (over 800) or "50-50" (exactly, a bag) -> { min, max } (kg), or null.
 function parseRange(value) {
-  const m = String(value || "").trim().match(/^(\d{1,6})-(\d{1,6})?$/);
+  const m = String(value || "").trim().match(/^(\d{1,6}(?:\.\d{1,2})?)-(\d{1,6}(?:\.\d{1,2})?)?$/);
   if (!m) return null;
   const min = Number(m[1]);
   const max = m[2] === undefined ? null : Number(m[2]);
-  if (max !== null && max <= min) return null;
+  if (max !== null && (max < min || max <= 0)) return null;
   return { min, max };
 }
 // One animal's (or bag's) weight used for the load: the middle of its range.
@@ -170,7 +206,7 @@ async function getSettings(conn = pool) {
     size_pct: Object.fromEntries(SIZE_KEYS.map((k) => [k, Math.min(1000, Math.max(1, num(out[`size_pct_${k}`], 100)))])),
     capacity: readCapacity(out.size_capacity),
     weight_bounds: readBounds(out.weight_bounds),
-    weight_ranges: rangesFrom(readBounds(out.weight_bounds)),
+    weight_ranges: rangesByKind(readBounds(out.weight_bounds)),
     max_kg: readMaxKg(out.size_max_kg),
     frontier_pickup: {
       label: out.frontier_pickup_label || "Frontier Farms & Consult",
@@ -495,7 +531,7 @@ module.exports = {
   logEvent, transition, withBooking, conflict,
   cargoKeyOf, loadOf, vehicleFits, cargoLabels, loadText, bookingOrders,
   LOAD_CLASSES, DEFAULT_CAPACITY, fitContext, loadShare, sizeFits, smallestSize, sizeRank, vehicleSuits, classOfName,
-  DEFAULT_MAX_KG, DEFAULT_WEIGHT_BOUNDS, rangesFrom, parseRange, rangeLabel, loadKg, kgText, sizeRanges, sizesWithRanges,
+  DEFAULT_MAX_KG, DEFAULT_WEIGHT_BOUNDS, rangesFrom, parseRange, rangeLabel, loadKg, kgText, sizeRanges, sizesWithRanges, cleanBounds,
   bookingRef, point, placeText, pickupPlace, destPlace,
   SIZES, SIZE_KEYS, sizeLabel,
 };

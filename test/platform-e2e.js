@@ -164,9 +164,12 @@ function mailCatcher() {
     const tax = await seller("GET", "/api/seller/taxonomy");
     ok(tax.status === 200, "the seller gets the categories", tax.body);
     const [[cat]] = await pool.query("SELECT c.id, (SELECT b.id FROM breeds b WHERE b.category_id = c.id AND b.status = 'active' LIMIT 1) AS breed_id FROM categories c JOIN animals a ON a.id = c.animal_id WHERE a.id = 1 AND c.status = 'active' HAVING breed_id IS NOT NULL LIMIT 1");
-    const listing = { title: `Boran heifers ${stamp}`, category_id: cat.id, breed_id: cat.breed_id, age_months: 18, weight_range: "300-500", quantity: 10, price: 5000, price_unit: "head", location: "Lusaka", description: "Healthy, vaccinated heifers." };
+    const listing = { title: `Boran heifers ${stamp}`, category_id: cat.id, breed_id: cat.breed_id, age_months: 18, weight_range: "350-500", quantity: 10, price: 5000, price_unit: "head", location: "Lusaka", description: "Healthy, vaccinated heifers." };
     const ranges = await client(base, "X-Frontier-Buyer")("GET", "/api/weight-ranges");
-    ok(ranges.status === 200 && ranges.body.data.some((r) => r.value === "300-500" && r.label === "300 – 500 kg") && ranges.body.data[ranges.body.data.length - 1].label === "Over 800 kg", "sellers get the weight ranges to choose from", ranges.body.data);
+    const wr = ranges.body.data || {};
+    ok(ranges.status === 200 && wr.animals[1] === "cattle" && wr.ranges.cattle.some((r) => r.value === "350-500" && r.label === "350 – 500 kg (cows)") && wr.ranges.cattle[wr.ranges.cattle.length - 1].label === "Over 700 kg (bulls, oxen)", "sellers get realistic weight ranges for cattle", wr.ranges && wr.ranges.cattle);
+    ok(wr.ranges.poultry[0].label === "Under 0.5 kg (chicks)" && wr.ranges.goat.some((r) => /kids/.test(r.label)), "poultry and goats have their own ranges", { poultry: wr.ranges.poultry, goat: wr.ranges.goat });
+    ok(wr.ranges.feed.some((r) => r.value === "50-50" && r.label === "50 kg bag"), "feed is in bag sizes", wr.ranges.feed);
     const { weight_range: _w, ...noWeightListing } = listing;
     const noWeight = await seller("POST", "/api/seller/listings", form(noWeightListing, [pic("cow.png")]), { form: true });
     ok(noWeight.status === 422 && noWeight.body.errors.weight_range, "a listing needs its weight per animal", noWeight.body);
@@ -175,7 +178,7 @@ function mailCatcher() {
     const noPhoto = await seller("POST", "/api/seller/listings", form(listing), { form: true });
     ok(noPhoto.status === 422 && noPhoto.body.errors.images, "a listing needs a photo", noPhoto.body);
     const made = await seller("POST", "/api/seller/listings", form(listing, [pic("cow.png")]), { form: true });
-    ok(made.status === 201 && made.body.data.weight_min === 300 && made.body.data.weight_max === 500, "the seller adds a listing with a photo and its weight", made.body);
+    ok(made.status === 201 && Number(made.body.data.weight_min) === 350 && Number(made.body.data.weight_max) === 500, "the seller adds a listing with a photo and its weight", made.body);
     const lid = made.body.data && made.body.data.id;
     const publicList = async () => JSON.stringify((await client(base, "X-Frontier-Buyer")("GET", "/api/livestock?limit=100")).body);
     ok(!(await publicList()).includes(listing.title), "it isn't on the website before review");
@@ -191,7 +194,7 @@ function mailCatcher() {
     ok((await publicList()).includes(listing.title), "it's on the website");
     const page = await client(base, "X-Frontier-Buyer")("GET", `/api/livestock/${lid}`);
     ok(page.status === 200 && page.body.data.images && page.body.data.images.length === 1, "its page shows the photo", page.body);
-    ok(page.body.data.weight_min === 300 && page.body.data.weight_max === 500, "and the weight per animal", page.body.data);
+    ok(Number(page.body.data.weight_min) === 350 && Number(page.body.data.weight_max) === 500, "and the weight per animal", page.body.data);
     const edited = await seller("PUT", `/api/seller/listings/${lid}`, form({ ...listing, age_months: 20, price: 9999, description: "Healthy, vaccinated heifers. Ready now." }), { form: true });
     ok(edited.status === 200 && edited.body.direct && (await publicList()).includes(listing.title), "an edit to an approved listing saves straight away and stays live", edited.body);
     ok(Number(edited.body.data.price) === 5000 && /Ready now/.test(edited.body.data.description), "once live, the price stays as it was (only the details change)", edited.body.data);

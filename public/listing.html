@@ -125,7 +125,7 @@
           ["Quantity", item.quantity ? quantityLabel(item.quantity, item.animal_name, item.animal_kind) : null],
           ["Age", item.age_months !== null && item.age_months !== undefined ? formatAge(item.age_months) : null],
           [item.animal_kind === "feed" ? "Weight per bag" : "Weight per animal", item.weight_min !== null && item.weight_min !== undefined
-            ? (item.weight_max === null ? `Over ${Number(item.weight_min).toLocaleString("en-GB")} kg` : !Number(item.weight_min) ? `Under ${Number(item.weight_max).toLocaleString("en-GB")} kg` : `${Number(item.weight_min).toLocaleString("en-GB")} – ${Number(item.weight_max).toLocaleString("en-GB")} kg`)
+            ? (item.weight_max === null ? `Over ${Number(item.weight_min).toLocaleString("en-GB")} kg` : Number(item.weight_min) === Number(item.weight_max) ? `${Number(item.weight_min).toLocaleString("en-GB")} kg` : !Number(item.weight_min) ? `Under ${Number(item.weight_max).toLocaleString("en-GB")} kg` : `${Number(item.weight_min).toLocaleString("en-GB")} – ${Number(item.weight_max).toLocaleString("en-GB")} kg`)
             : null],
           ["Province", item.location],
           ["Listed", formatDateShort(item.created_at)],

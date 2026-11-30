@@ -69,10 +69,8 @@
             <p class="text-xs text-gray-500 mb-2">The total weight each size carries, and the most animals it has room for. Checkout picks the smallest size that carries the order (by weight and by number), and only transporters with a vehicle that big get the request. Buyers and transporters see each size's weight range. A mixed load adds up. 0 = that size doesn't carry it.</p>
             <div class="overflow-x-auto"><table class="admin-table cap-table" data-capacity></table></div>
             <h3 class="field-label mt-5" id="weights">Weight Ranges Sellers Choose From</h3>
-            <p class="text-xs text-gray-500 mb-2">Sellers choose a listing's weight per animal (or per bag) from these ranges. Enter where each range ends, in kg, separated by commas.</p>
-            <input name="weight_bounds" class="field-input" placeholder="5, 50, 150, 300, 500, 800">
-            <p class="field-error hidden" data-error-for="weight_bounds"></p>
-            <div class="wr-chips" data-weight-preview></div>
+            <p class="text-xs text-gray-500 mb-2">Sellers choose each listing's weight from the list for its kind of animal. Enter where each range ends, in kg, separated by commas (for feed: the bag sizes). The lists sellers see show below each one.</p>
+            <div class="space-y-4" data-weight-kinds></div>
             <h3 class="field-label mt-5" id="pickup">Frontier's own pickup point (for Frontier's stock)</h3>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div><label class="field-label" for="st-label">Name</label><input id="st-label" name="frontier_pickup_label" class="field-input" maxlength="150"></div>
@@ -172,20 +170,30 @@
             <td><input name="kg_${x.key}" type="number" min="1" step="1" class="field-input cap-input" aria-label="${escapeHtml(`${x.label}: total weight in kg`)}" value="${Number(s.max_kg && s.max_kg[x.key]) || ""}"><p class="field-error hidden" data-error-for="kg_${x.key}"></p></td>`).join("")}</tr>
           ${classes.map((c) => `<tr><th scope="row">${escapeHtml(c.label)}<small class="text-gray-400 font-normal">${escapeHtml(c.unit)}</small></th>${(res.sizes || []).map((x) => `
             <td><input name="cap_${x.key}_${c.key}" type="number" min="0" step="1" class="field-input cap-input" aria-label="${escapeHtml(`${x.label}: ${c.label}`)}" value="${Number(s.capacity && s.capacity[x.key] ? s.capacity[x.key][c.key] : 0)}"><p class="field-error hidden" data-error-for="cap_${x.key}_${c.key}"></p></td>`).join("")}</tr>`).join("")}</tbody>`;
-        // The weight ranges sellers see, shown as they type.
-        const wb = f.elements.weight_bounds;
-        wb.value = (s.weight_bounds || []).join(", ");
-        const kgLabel = (n) => `${Number(n).toLocaleString("en-GB")} kg`;
-        const previewRanges = () => {
-          const b = [...new Set(wb.value.split(/[\s,;]+/).filter(Boolean).map(Number).filter((n) => n > 0))].sort((x, y) => x - y);
+        // The weight ranges sellers see for each kind, shown as they type.
+        const kgN = (n) => Number(n).toLocaleString("en-GB", { maximumFractionDigits: 1 });
+        const preview = (kind, text) => {
+          const b = [...new Set(text.split(/[\s,;]+/).filter(Boolean).map(Number).filter((n) => n > 0))].sort((x, y) => x - y);
+          if (!b.length) return "";
+          if (kind === "feed") return [...b.map((n) => `<span>${kgN(n)} kg bag</span>`), `<span>Over ${kgN(b[b.length - 1])} kg</span>`].join("");
           const edges = [0, ...b];
-          f.querySelector("[data-weight-preview]").innerHTML = b.length ? edges.map((min, i) => {
+          return edges.map((min, i) => {
             const max = edges[i + 1];
-            return `<span>${!min ? `Under ${kgLabel(max)}` : max === undefined ? `Over ${kgLabel(min)}` : `${Number(min).toLocaleString("en-GB")} – ${kgLabel(max)}`}</span>`;
-          }).join("") : "";
+            return `<span>${!min ? `Under ${kgN(max)} kg` : max === undefined ? `Over ${kgN(min)} kg` : `${kgN(min)} – ${kgN(max)} kg`}</span>`;
+          }).join("");
         };
-        wb.addEventListener("input", previewRanges);
-        previewRanges();
+        const kindsBox = f.querySelector("[data-weight-kinds]");
+        kindsBox.innerHTML = classes.map((c) => `
+          <div><label class="field-label" for="wb-${c.key}">${escapeHtml(c.label)}${c.key === "feed" ? " (bag sizes)" : ""}</label>
+            <input id="wb-${c.key}" name="weight_bounds_${c.key}" class="field-input" value="${escapeHtml(((s.weight_bounds || {})[c.key] || []).join(", "))}">
+            <p class="field-error hidden" data-error-for="weight_bounds_${c.key}"></p>
+            <div class="wr-chips" data-preview="${c.key}"></div></div>`).join("");
+        kindsBox.querySelectorAll("input").forEach((input) => {
+          const kind = input.name.replace("weight_bounds_", "");
+          const paint = () => { kindsBox.querySelector(`[data-preview="${kind}"]`).innerHTML = preview(kind, input.value); };
+          input.addEventListener("input", paint);
+          paint();
+        });
         f.frontier_pickup_province.innerHTML = `<option value="">Choose…</option>${ZAMBIA_PROVINCES.map((p) => `<option ${p === s.frontier_pickup.province ? "selected" : ""}>${p}</option>`).join("")}`;
         f.frontier_pickup_label.value = s.frontier_pickup.label;
         f.frontier_pickup_phone.value = s.frontier_pickup.phone;

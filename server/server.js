@@ -357,7 +357,16 @@ app.get("/api/geocode/reverse", limiter(400), async (req, res) => {
 app.get("/api/weight-ranges", async (req, res, next) => {
   try {
     res.set("Cache-Control", "public, max-age=300");
-    res.json({ success: true, data: (await require("./lib/transport/core").getSettings()).weight_ranges });
+    const core = require("./lib/transport/core");
+    // Each animal's kind, so the form shows that kind's ranges.
+    const [animals] = await pool.query("SELECT id, name, kind FROM animals");
+    res.json({
+      success: true,
+      data: {
+        ranges: (await core.getSettings()).weight_ranges,
+        animals: Object.fromEntries(animals.map((a) => [a.id, a.kind === "feed" ? "feed" : core.classOfName(a.name)])),
+      },
+    });
   } catch (error) {
     next(error);
   }
@@ -503,8 +512,8 @@ const LATE_COLUMNS = [
   ["transport_bookings", "handover_locked_until", "DATETIME NULL AFTER handover_failures"],
   ["transport_vehicles", "size_class", "ENUM('bike', 'small', 'medium', 'large', 'extra_large') NULL AFTER vehicle_type"],
   ["transport_vehicles", "removed_at", "DATETIME NULL AFTER status"],
-  ["livestock", "weight_min", "INT UNSIGNED NULL AFTER age_months"],
-  ["livestock", "weight_max", "INT UNSIGNED NULL AFTER weight_min"],
+  ["livestock", "weight_min", "DECIMAL(8,2) NULL AFTER age_months"],
+  ["livestock", "weight_max", "DECIMAL(8,2) NULL AFTER weight_min"],
   ["transport_bookings", "vehicle_size", "ENUM('bike', 'small', 'medium', 'large', 'extra_large') NULL AFTER cargo_summary"],
   ["transport_providers", "preferred_coverage_km", "DECIMAL(7,1) NULL AFTER coverage_active"],
   ["transport_providers", "preferred_coverage_at", "DATETIME NULL AFTER preferred_coverage_km"],
@@ -532,6 +541,15 @@ async function ensureLateTables() {
       if (!found.length) await pool.query(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
     } catch (error) {
       console.error(`Could not add ${table}.${column}: ${error.message}. Run: npm run db:setup`);
+    }
+  }
+  // Weights take decimals (a chick is under half a kilo); first added as whole kg.
+  for (const column of ["weight_min", "weight_max"]) {
+    try {
+      const [[col]] = await pool.query("SELECT DATA_TYPE AS type FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'livestock' AND column_name = ?", [column]);
+      if (col && col.type !== "decimal") await pool.query(`ALTER TABLE livestock MODIFY ${column} DECIMAL(8,2) NULL`);
+    } catch (error) {
+      console.error(`Could not change livestock.${column}: ${error.message}. Run: npm run db:setup`);
     }
   }
   // The Bike vehicle size was added later.
