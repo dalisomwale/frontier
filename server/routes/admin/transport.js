@@ -202,6 +202,7 @@ router.get("/bookings/:id/eligibility", async (req, res, next) => {
     const b = await adminBooking(req);
     const { job } = await matching.jobOf(pool, b);
     const list = await matching.assess(pool, job, { excludeBooking: b.id });
+    const ctx = await core.fitContext();
     res.json({
       success: true,
       data: list.map((x) => ({
@@ -210,7 +211,7 @@ router.get("/bookings/:id/eligibility", async (req, res, next) => {
         reasons: x.reasons,
         pickup_km: x.pickup_km,
         dest_km: x.dest_km,
-        vehicles: x.provider.vehicles.filter((v) => v.status === "active").map((v) => ({ id: v.id, registration: v.registration, vehicle_type: v.vehicle_type, size_label: core.sizeLabel(v.size_class), busy: v.busy, fits: core.vehicleFits(v.cargo, job.load) && (!job.size || v.size_class === job.size) })),
+        vehicles: x.provider.vehicles.filter((v) => v.status === "active").map((v) => ({ id: v.id, registration: v.registration, vehicle_type: v.vehicle_type, size_label: core.sizeLabel(v.size_class), busy: v.busy, fits: core.vehicleSuits(v, job, ctx) })),
       })),
     });
   } catch (error) {
@@ -879,7 +880,7 @@ router.get("/bands/price", async (req, res, next) => {
 
 router.get("/settings", async (req, res, next) => {
   try {
-    res.json({ success: true, data: await core.getSettings(), sizes: core.SIZES, routing: views.routingStatus(), geocoder: routing.geocoderName() });
+    res.json({ success: true, data: await core.getSettings(), sizes: core.SIZES, load_classes: core.LOAD_CLASSES, routing: views.routingStatus(), geocoder: routing.geocoderName() });
   } catch (error) {
     next(error);
   }
@@ -906,6 +907,20 @@ router.put("/settings", async (req, res, next) => {
       if (!Number.isFinite(v) || v < 1 || v > 1000) errors[`size_pct_${k}`] = "From 1% to 1000%.";
       else sizePct[`size_pct_${k}`] = String(Math.round(v * 100) / 100);
     }
+    // What each size carries: cap_<size>_<load> fields (left out: unchanged).
+    const current = (await core.getSettings()).capacity;
+    let capChanged = false;
+    const capacity = {};
+    for (const size of core.SIZE_KEYS) {
+      capacity[size] = {};
+      for (const { key } of core.LOAD_CLASSES) {
+        const raw = b[`cap_${size}_${key}`];
+        if (raw === undefined || raw === "") { capacity[size][key] = current[size][key]; continue; }
+        const v = Number(raw);
+        if (!Number.isFinite(v) || v < 0 || v > 100000) errors[`cap_${size}_${key}`] = "0 or more.";
+        else { capacity[size][key] = Math.floor(v); capChanged = true; }
+      }
+    }
     const point = core.point(b.frontier_pickup_lat, b.frontier_pickup_lng);
     if ((b.frontier_pickup_lat || b.frontier_pickup_lng) && !point) errors.frontier_pickup_point = "Mark the pickup point on the map.";
     if (b.frontier_pickup_district && b.frontier_pickup_province && !zambia.match(b.frontier_pickup_province, b.frontier_pickup_district)) errors.frontier_pickup_district = `Choose one of ${b.frontier_pickup_province} Province's districts.`;
@@ -925,6 +940,7 @@ router.put("/settings", async (req, res, next) => {
       frontier_pickup_lat: point ? String(point.lat) : "",
       frontier_pickup_lng: point ? String(point.lng) : "",
       ...sizePct,
+      ...(capChanged ? { size_capacity: JSON.stringify(capacity) } : {}),
     });
     res.json({ success: true, message: "Transport settings saved.", data: saved });
   } catch (error) {

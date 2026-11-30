@@ -1053,8 +1053,9 @@ async function vehicleChoices(providerId, b) {
   const matching = require("../lib/transport/matching");
   const { job } = await matching.jobOf(pool, b);
   const [p] = await matching.providersWithVehicles(pool, { providerIds: [providerId], excludeBooking: b.id });
+  const ctx = await core.fitContext();
   return (p ? p.vehicles : []).filter((v) => v.status === "active").map((v) => ({
-    id: v.id, registration: v.registration, vehicle_type: v.vehicle_type, size_label: core.sizeLabel(v.size_class), busy: v.busy, fits: core.vehicleFits(v.cargo, job.load) && (!job.size || v.size_class === job.size), wrong_size: Boolean(job.size && v.size_class !== job.size),
+    id: v.id, registration: v.registration, vehicle_type: v.vehicle_type, size_label: core.sizeLabel(v.size_class), busy: v.busy, fits: core.vehicleSuits(v, job, ctx), wrong_size: Boolean(job.size && core.sizeRank(v.size_class) < core.sizeRank(job.size)),
   }));
 }
 

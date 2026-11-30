@@ -314,6 +314,19 @@ function client(base, header) {
     ok(d.available && byKey.small.available && byKey.medium.available && !byKey.large.available && !byKey.extra_large.available, "only sizes with a free vehicle can be chosen (Small, Medium)", d.size_options);
     ok(byKey.bike && !byKey.bike.available, "Bike is one of the sizes (none free here)", byKey.bike);
     ok(d.vehicle_size === "small", "the smallest free size is chosen first", d.vehicle_size);
+    // The quantity decides the smallest size (Admin > Transport pricing: a Small carries up to 2 cattle).
+    const q3 = (await buyer("POST", "/api/checkout/transport-quote", { items: [{ id: lv.insertId, qty: 3 }], ...dest })).body.data || {};
+    const k3 = Object.fromEntries((q3.size_options || []).map((o) => [o.key, o]));
+    ok(q3.available && !k3.small.available && k3.medium.available && q3.vehicle_size === "medium", "3 cattle are too many for a Small: Medium is chosen", q3.size_options);
+    const q12 = (await buyer("POST", "/api/checkout/transport-quote", { items: [{ id: lv.insertId, qty: 12 }], ...dest })).body.data || {};
+    ok(!q12.available && /big enough \(Large or bigger\)/.test(q12.reason || ""), "12 cattle need a Large: nobody here has one free", q12.reason);
+    const q20 = (await buyer("POST", "/api/checkout/transport-quote", { items: [{ id: lv.insertId, qty: 20 }], ...dest })).body.data || {};
+    ok(!q20.available && /big enough \(Extra Large\)/.test(q20.reason || ""), "20 cattle need an Extra Large", q20.reason);
+    const capSet = await admin("PUT", "/api/admin/transport/settings", { enabled: "1", accept_window_minutes: 60, gps_stale_minutes: 15, commission_pct: 10, auto_complete_hours: 24, cap_small_cattle: 4 });
+    ok(capSet.status === 200 && capSet.body.data.capacity.small.cattle === 4 && capSet.body.data.capacity.medium.cattle === 8, "admin changes what a size carries (others unchanged)", capSet.body.data && capSet.body.data.capacity);
+    const q3b = (await buyer("POST", "/api/checkout/transport-quote", { items: [{ id: lv.insertId, qty: 3 }], ...dest })).body.data || {};
+    ok(q3b.vehicle_size === "small", "then 3 cattle fit a Small", q3b.vehicle_size);
+    await admin("PUT", "/api/admin/transport/settings", { enabled: "1", accept_window_minutes: 60, gps_stale_minutes: 15, commission_pct: 10, auto_complete_hours: 24, cap_small_cattle: 2 });
     const baseFee = d.journeys[0].fee;
     ok(Math.abs(byKey.medium.fee_total - Math.round(baseFee * 1.3 * 100) / 100) < 0.02, "Medium costs 130% of the distance price", { baseFee, medium: byKey.medium.fee_total });
     const order = (size) => buyer("POST", "/api/checkout", { items, accept_terms: true, payment_method: "mobile_money", mobile_operator: "airtel", payment_phone: "0971234567", delivery_option: "transport", ...dest, ...(size ? { vehicle_size: size } : {}) });
@@ -464,6 +477,20 @@ function client(base, header) {
     ok(theirRatings.status === 200 && JSON.stringify(theirRatings.body).includes("Careful and on time"), "the provider sees the rating", theirRatings.body);
     const history = await provider("GET", "/api/transport/bookings?group=history");
     ok(history.status === 200, "the delivery is in the provider's history", history.body);
+
+    // The request goes to the nearest transporters first, in waves.
+    const matching = R("server/lib/transport/matching.js");
+    const cand = (id, pickup, dest) => ({ provider: { id }, pickup_km: pickup, dest_km: dest });
+    const ranked = matching.byNearest([cand(1, 40, 5), cand(2, 5, 60), cand(3, 10, 10), cand(4, 2, 2), cand(5, 30, 0)]);
+    ok(ranked.map((x) => x.provider.id).join() === "4,3,5,2,1", "nearest the pickup first, then the way back from the destination", ranked.map((x) => x.provider.id));
+    const w1 = matching.nextWave(ranked, new Map(), 0);
+    ok(w1.fresh.map((x) => x.provider.id).join() === "4,3,5", "the nearest 3 get it first", w1.fresh.map((x) => x.provider.id));
+    const sent1 = new Map([[4, "offered"], [3, "offered"], [5, "offered"]]);
+    ok(!matching.nextWave(ranked, sent1, 3).fresh.length, "the others wait while those requests are new");
+    ok(matching.nextWave(ranked, sent1, 0).fresh.map((x) => x.provider.id).join() === "2,1", "after the wait, the next ones get it");
+    const declined = new Map([[4, "declined"], [3, "declined"], [5, "declined"]]);
+    ok(matching.nextWave(ranked, declined, 0).fresh.map((x) => x.provider.id).join() === "2,1", "when the first ones decline, the next ones get it straight away (never those who declined)");
+    ok(matching.nextWave(ranked, new Map(), 0, true).fresh.length === 5, "Frontier's 'send now' sends to everyone");
 
     // Deleting a vehicle that was used on this delivery: gone from the lists,
     // kept for the delivery's records; adding it again brings it back.

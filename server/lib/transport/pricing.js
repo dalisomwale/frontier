@@ -96,6 +96,7 @@ async function plan(items, dest, { checkProviders = true, size = null } = {}) {
   const base = await unavailableReason();
   if (base.reason) return { available: false, reason: base.reason, admin_reason: base.admin || null, groups: [], transport_total: 0 };
   const { settings, bands } = base;
+  const fit = await core.fitContext();
   const destPoint = { lat: Number(dest.lat), lng: Number(dest.lng) };
   const bySeller = new Map();
   for (const it of items) {
@@ -116,6 +117,12 @@ async function plan(items, dest, { checkProviders = true, size = null } = {}) {
     }
     if (!Object.keys(out.load).length) {
       out.problem = "These items can't be carried by our transport providers.";
+      continue;
+    }
+    // The smallest vehicle that carries this load (Admin > Transport pricing).
+    out.min_size = core.smallestSize(out.load, fit);
+    if (!out.min_size) {
+      out.problem = `The order from ${g.seller_label} is more than one vehicle carries. Please order a smaller quantity at a time, or contact us.`;
       continue;
     }
     let r;
@@ -157,15 +164,17 @@ async function plan(items, dest, { checkProviders = true, size = null } = {}) {
       if (found.some((x) => x.reasons.some((rr) => rr.startsWith("Road distance unavailable")))) {
         g.problem = "We couldn't check which transport providers are free just now. Please try again in a moment.";
       } else if (!g.providers || !g.sizes.length) {
-        g.problem = `No transport provider covers the journey from ${where(g.pickup)} to your delivery point with a suitable vehicle right now. Please choose self-collection or contact us.`;
+        g.problem = `No transport provider covers the journey from ${where(g.pickup)} to your delivery point with a vehicle big enough (${core.sizeLabel(g.min_size)}${g.min_size === core.SIZE_KEYS[core.SIZE_KEYS.length - 1] ? "" : " or bigger"}) right now. Please choose self-collection or contact us.`;
       }
     }
   }
   // Sizes the whole order can have (one size for every journey), and the size used.
   const priced = groups.filter((g) => !g.problem);
+  // Only sizes that carry every journey's load (and, when checked, that a
+  // provider covering each journey has free).
   const possible = checkProviders
     ? core.SIZE_KEYS.filter((k) => priced.length && priced.every((g) => (g.sizes || []).includes(k)))
-    : [...core.SIZE_KEYS];
+    : core.SIZE_KEYS.filter((k) => priced.every((g) => core.sizeFits(k, g.load, fit)));
   if (checkProviders && priced.length === groups.length && groups.length && !possible.length) {
     groups[0].problem = "There isn't one vehicle size that can collect from every seller in your cart right now. Please order from one seller at a time, or choose self-collection.";
   }

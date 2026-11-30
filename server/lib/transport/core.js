@@ -10,6 +10,27 @@ const pool = require("../../db");
 const { HttpError } = require("../validate");
 
 // ---------------------------------------------------------------- settings
+// ------------------------------------------------- what each size carries
+// The most of each kind of load one vehicle of each size carries (Admin >
+// Transport pricing changes them). A mixed load adds up: 1 cattle in a Small
+// (up to 2) and 5 goats (up to 10) fill it. 0 = that size doesn't carry it.
+const LOAD_CLASSES = [
+  { key: "cattle", label: "Cattle", unit: "head" },
+  { key: "goat", label: "Goats", unit: "head" },
+  { key: "sheep", label: "Sheep", unit: "head" },
+  { key: "pig", label: "Pigs", unit: "head" },
+  { key: "poultry", label: "Poultry", unit: "birds" },
+  { key: "other", label: "Others", unit: "head" },
+  { key: "feed", label: "Feed", unit: "bags" },
+];
+const DEFAULT_CAPACITY = {
+  bike: { cattle: 0, goat: 1, sheep: 1, pig: 1, poultry: 30, other: 0, feed: 3 },
+  small: { cattle: 2, goat: 10, sheep: 10, pig: 5, poultry: 200, other: 2, feed: 20 },
+  medium: { cattle: 8, goat: 40, sheep: 40, pig: 20, poultry: 1000, other: 8, feed: 80 },
+  large: { cattle: 16, goat: 80, sheep: 80, pig: 40, poultry: 2500, other: 16, feed: 200 },
+  extra_large: { cattle: 40, goat: 200, sheep: 200, pig: 100, poultry: 6000, other: 40, feed: 600 },
+};
+
 const DEFAULT_SETTINGS = {
   enabled: "1",
   accept_window_minutes: "60",
@@ -29,6 +50,8 @@ const DEFAULT_SETTINGS = {
   size_pct_medium: "100",
   size_pct_large: "100",
   size_pct_extra_large: "100",
+  // What each size carries (JSON, see DEFAULT_CAPACITY).
+  size_capacity: "",
 };
 
 // Vehicle sizes: providers give each vehicle one; buyers choose one at
@@ -43,6 +66,15 @@ const SIZES = [
 const SIZE_KEYS = SIZES.map((x) => x.key);
 const sizeLabel = (k) => (SIZES.find((x) => x.key === k) || {}).label || null;
 
+function readCapacity(text) {
+  let saved = {};
+  try { saved = text ? JSON.parse(text) : {}; } catch { saved = {}; }
+  return Object.fromEntries(SIZE_KEYS.map((size) => [size, Object.fromEntries(LOAD_CLASSES.map(({ key }) => {
+    const v = saved && saved[size] ? Number(saved[size][key]) : NaN;
+    return [key, Number.isFinite(v) && v >= 0 ? v : DEFAULT_CAPACITY[size][key]];
+  }))]));
+}
+
 async function getSettings(conn = pool) {
   const [rows] = await conn.query("SELECT name, value FROM transport_settings");
   const out = { ...DEFAULT_SETTINGS };
@@ -55,6 +87,7 @@ async function getSettings(conn = pool) {
     commission_pct: Math.min(100, Math.max(0, num(out.commission_pct, 0))),
     auto_complete_hours: Math.min(168, Math.max(0, Math.round(num(out.auto_complete_hours, 24)))),
     size_pct: Object.fromEntries(SIZE_KEYS.map((k) => [k, Math.min(1000, Math.max(1, num(out[`size_pct_${k}`], 100)))])),
+    capacity: readCapacity(out.size_capacity),
     frontier_pickup: {
       label: out.frontier_pickup_label || "Frontier Farms & Consult",
       address: out.frontier_pickup_address || "",
@@ -280,6 +313,44 @@ function vehicleFits(cargo, load) {
   return Object.keys(load).length > 0;
 }
 
+// Which kind of load (LOAD_CLASSES) an animal is, from its name.
+function classOfName(name) {
+  const n = String(name || "").toLowerCase();
+  if (/cattle|cow|bull|heifer|\box(en)?\b|steer|calf|calves|beef|dairy/.test(n)) return "cattle";
+  if (/goat/.test(n)) return "goat";
+  if (/sheep|lamb|ram\b|ewe/.test(n)) return "sheep";
+  if (/pig|swine|hog|sow|boar|piglet/.test(n)) return "pig";
+  if (/poultry|chicken|broiler|layer|hen|cock|duck|turkey|guinea|bird|quail|pigeon/.test(n)) return "poultry";
+  return "other";
+}
+const classOfKey = (key, labels) => (key === "feed" ? "feed" : classOfName(((labels || []).find((l) => l.key === key) || {}).label));
+
+// What the size checks need: { capacity, labels }.
+async function fitContext(conn = pool) {
+  const [settings, labels] = await Promise.all([getSettings(conn), cargoLabels(conn)]);
+  return { capacity: settings.capacity, labels };
+}
+// How full one vehicle of this size is with the load (1 = full; Infinity =
+// it can't carry some of it).
+function loadShare(load, size, ctx) {
+  const cap = (ctx.capacity || {})[size] || {};
+  let share = 0;
+  for (const [key, qty] of Object.entries(load || {})) {
+    if (!Number(qty)) continue;
+    const max = Number(cap[classOfKey(key, ctx.labels)]) || 0;
+    if (max <= 0) return Infinity;
+    share += Number(qty) / max;
+  }
+  return share;
+}
+const sizeFits = (size, load, ctx) => Boolean(size) && Object.keys(load || {}).length > 0 && loadShare(load, size, ctx) <= 1 + 1e-9;
+// The smallest size that carries the load, or null (too much for one vehicle).
+const smallestSize = (load, ctx) => SIZE_KEYS.find((k) => sizeFits(k, load, ctx)) || null;
+const sizeRank = (k) => SIZE_KEYS.indexOf(k);
+// A vehicle can take a job when its size carries the load and it is at least
+// the size the buyer chose (a bigger vehicle can do a smaller size's job).
+const vehicleSuits = (v, job, ctx) => Boolean(v.size_class) && sizeFits(v.size_class, job.load, ctx) && (!job.size || sizeRank(v.size_class) >= sizeRank(job.size));
+
 async function cargoLabels(conn = pool) {
   const [animals] = await conn.query("SELECT id, name FROM animals WHERE kind = 'livestock' ORDER BY sort_order, name");
   return [...animals.map((a) => ({ key: `a${a.id}`, label: a.name, unit: a.name === "Poultry" ? "birds" : "head" })), { key: "feed", label: "Feed", unit: "bags" }];
@@ -337,6 +408,7 @@ module.exports = {
   STATUS_LABELS, TRANSITIONS, GROUPS, VEHICLE_BUSY, BEFORE_COLLECTION,
   logEvent, transition, withBooking, conflict,
   cargoKeyOf, loadOf, vehicleFits, cargoLabels, loadText, bookingOrders,
+  LOAD_CLASSES, DEFAULT_CAPACITY, fitContext, loadShare, sizeFits, smallestSize, sizeRank, vehicleSuits, classOfName,
   bookingRef, point, placeText, pickupPlace, destPlace,
   SIZES, SIZE_KEYS, sizeLabel,
 };

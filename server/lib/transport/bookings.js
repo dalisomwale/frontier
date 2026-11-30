@@ -400,17 +400,21 @@ async function accept(providerId, bookingId, vehicleId, { admin = null, force = 
   if (p.status !== "approved" || !p.is_active) throw conflict(`${p.name} isn't an approved, active provider.`);
   if (vehicle.status !== "active") throw invalid({ vehicle_id: "This vehicle is deactivated." });
   if (vehicle.busy) throw invalid({ vehicle_id: "This vehicle is on another delivery." });
-  const fits = core.vehicleFits(vehicle.cargo, job.load);
+  const ctx = await core.fitContext();
+  const fits = core.vehicleSuits(vehicle, { load: job.load }, ctx);
   if (!force || !admin) {
     if (!check.eligible) {
       const msg = check.reasons.join("; ");
       throw conflict(admin ? `${p.name} can't take this delivery: ${msg}.` : `You can't accept this delivery right now: ${msg}.`);
     }
-    if (!fits) throw invalid({ vehicle_id: "This vehicle can't carry this load. Choose another vehicle." });
-    // The buyer chose (and paid for) a vehicle size: only a vehicle of that size can take it.
-    if (b0.vehicle_size && vehicle.size_class !== b0.vehicle_size) {
+    if (!fits) {
+      const needs = core.smallestSize(job.load, ctx);
+      throw invalid({ vehicle_id: `This vehicle is too small for this load${needs ? `: it needs a ${core.sizeLabel(needs)} vehicle or bigger` : ""}. Choose another vehicle.` });
+    }
+    // The buyer chose (and paid for) a vehicle size: that size or bigger.
+    if (b0.vehicle_size && core.sizeRank(vehicle.size_class) < core.sizeRank(b0.vehicle_size)) {
       const want = core.sizeLabel(b0.vehicle_size);
-      throw invalid({ vehicle_id: `The buyer chose a ${want} vehicle. Choose one of ${admin ? "the provider's" : "your"} ${want} vehicles.` });
+      throw invalid({ vehicle_id: `The buyer chose a ${want} vehicle. Choose ${admin ? "a" : "one of your"} ${want} or bigger vehicle${admin ? "" : "s"}.` });
     }
   }
   const actor = admin ? "admin" : "provider";
@@ -544,7 +548,7 @@ async function release(admin, bookingId, reason) {
   notify.seller(b, { title: `Transport for ${bookingRef(b.id)} is being reassigned`, body: "The provider who accepted will no longer collect it. We'll tell you who will." });
   notify.customer(b, { title: `We're finding another transport provider (${bookingRef(b.id)})`, body: "The provider who accepted your delivery can no longer do it. We'll tell you who will." });
   notify.live(b, "released");
-  if (!b.on_hold) matching.offer(b.id, { actor: "admin", actorName: admin.name }).catch(() => {});
+  if (!b.on_hold) matching.offer(b.id, { actor: "admin", actorName: admin.name, all: true }).catch(() => {});
   return b;
 }
 
@@ -559,7 +563,7 @@ async function sendToProviders(admin, bookingId) {
       await core.logEvent(conn, b.id, { event: "unheld", actor: "admin", actorName: admin.name, detail: "Frontier released the hold: the delivery can go to providers." });
     });
   }
-  const result = await matching.offer(bookingId, { actor: "admin", actorName: admin.name });
+  const result = await matching.offer(bookingId, { actor: "admin", actorName: admin.name, all: true });
   return { ...result, booking: await loadBooking(bookingId) };
 }
 

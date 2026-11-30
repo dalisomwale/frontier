@@ -65,6 +65,9 @@
             <h3 class="field-label mt-5" id="sizes">Price By Vehicle Size</h3>
             <p class="text-xs text-gray-500 mb-2">Each vehicle size costs this percentage of the distance price above (100% = the band price; 150% = half as much again).</p>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-4" data-size-fields></div>
+            <h3 class="field-label mt-5" id="capacity">What Each Vehicle Size Carries</h3>
+            <p class="text-xs text-gray-500 mb-2">The most one vehicle of each size carries. Checkout picks the smallest size that carries the order, and only transporters with a vehicle that big get the request. A mixed load adds up (half the cattle a size carries plus half its goats fills it). 0 = that size doesn't carry it.</p>
+            <div class="overflow-x-auto"><table class="admin-table cap-table" data-capacity></table></div>
             <h3 class="field-label mt-5" id="pickup">Frontier's own pickup point (for Frontier's stock)</h3>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div><label class="field-label" for="st-label">Name</label><input id="st-label" name="frontier_pickup_label" class="field-input" maxlength="150"></div>
@@ -158,6 +161,10 @@
           <div><label class="field-label" for="sz-${x.key}">${escapeHtml(x.label)} (%)</label>
             <input id="sz-${x.key}" name="size_pct_${x.key}" type="number" min="1" max="1000" step="1" class="field-input" value="${Number(s.size_pct && s.size_pct[x.key]) || 100}">
             <p class="field-error hidden" data-error-for="size_pct_${x.key}"></p></div>`).join("");
+        const classes = res.load_classes || [];
+        f.querySelector("[data-capacity]").innerHTML = `<thead><tr><th></th>${(res.sizes || []).map((x) => `<th>${escapeHtml(x.label)}</th>`).join("")}</tr></thead>
+          <tbody>${classes.map((c) => `<tr><th scope="row">${escapeHtml(c.label)}<small class="text-gray-400 font-normal">${escapeHtml(c.unit)}</small></th>${(res.sizes || []).map((x) => `
+            <td><input name="cap_${x.key}_${c.key}" type="number" min="0" step="1" class="field-input cap-input" aria-label="${escapeHtml(`${x.label}: ${c.label}`)}" value="${Number(s.capacity && s.capacity[x.key] ? s.capacity[x.key][c.key] : 0)}"><p class="field-error hidden" data-error-for="cap_${x.key}_${c.key}"></p></td>`).join("")}</tr>`).join("")}</tbody>`;
         f.frontier_pickup_province.innerHTML = `<option value="">Choose…</option>${ZAMBIA_PROVINCES.map((p) => `<option ${p === s.frontier_pickup.province ? "selected" : ""}>${p}</option>`).join("")}`;
         f.frontier_pickup_label.value = s.frontier_pickup.label;
         f.frontier_pickup_phone.value = s.frontier_pickup.phone;
