@@ -622,7 +622,11 @@
           : `<div class="empty-state">${trCartoon("pending", mySize())}<p class="font-semibold text-gray-800">No vehicles yet</p><p class="text-sm mt-1">Add the vehicles you use.</p></div>`;
         list.querySelectorAll("[data-open-vehicle]").forEach((b) => b.addEventListener("click", () => openVehicleDetails(Number(b.dataset.openVehicle))));
         // Owner-drivers have one vehicle; companies can add more.
-        document.getElementById("add-vehicle").hidden = me.kind !== "company" && vehicles.length >= 1;
+        // (The button's flex style would override `hidden`, so its row is hidden directly.)
+        const oneOnly = me.kind !== "company" && vehicles.length >= 1;
+        const addRow = document.getElementById("add-vehicle").parentElement;
+        addRow.style.display = oneOnly ? "none" : "";
+        addRow.setAttribute("aria-hidden", String(oneOnly));
         renderBanner();
       }
       document.getElementById("add-vehicle").addEventListener("click", () => openVehicle(null));
