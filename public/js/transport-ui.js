@@ -388,9 +388,8 @@ async function trPointPicker(holder, opts = {}) {
       timer = setTimeout(async () => {
         let found = [];
         try { found = (await apiRequest(`/api/geocode?q=${encodeURIComponent(q)}`)).data; } catch { found = []; }
-        list.innerHTML = found.length
-          ? found.map((r, i) => `<li><button type="button" data-i="${i}">${escapeHtml(r.label)}</button></li>`).join("")
-          : `<li class="tr-search-none">No places found. Place the pin on the map.</li>`;
+        if (!found.length) { list.hidden = true; list.innerHTML = ""; return; }
+        list.innerHTML = found.map((r, i) => `<li><button type="button" data-i="${i}">${escapeHtml(r.label)}</button></li>`).join("");
         list.hidden = false;
         list.querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => {
           const r = found[Number(b.dataset.i)];
@@ -785,6 +784,8 @@ function trAddressSuggest(input, { onPick, near } = {}) {
   if (!input || input.dataset.addressSuggest) return;
   input.dataset.addressSuggest = "1";
   input.setAttribute("autocomplete", "off");
+  // Plots, places, plus codes ("H87R+HHF Lusaka") and GPS points are all found.
+  if (!input.placeholder) input.placeholder = "e.g. Plot 12, Kabulonga Road, or a place name";
   const wrap = document.createElement("div");
   wrap.className = "tr-combo";
   input.parentNode.insertBefore(wrap, input);
@@ -799,12 +800,15 @@ function trAddressSuggest(input, { onPick, near } = {}) {
   let active = -1;
   let session = trSearchSession();
   const close = () => { list.hidden = true; active = -1; seq++; };
+  // Only real matches are shown: with none, the list stays closed.
   const paint = () => {
-    list.innerHTML = found.length
-      ? found.map((r, i) => `<li data-i="${i}" class="${i === active ? "is-active" : ""}">${uiIcon("location")}<span>${escapeHtml(r.name)}<small>${escapeHtml(r.label)}</small></span></li>`).join("")
-        + `<li class="tr-combo-none">Not listed? Type the address and place the pin on the map.</li>`
-        + (found.some((r) => r.place_id) ? `<li class="tr-combo-by" aria-hidden="true"><img src="/images/google/google-colour.png" alt="Google" width="50" height="20"></li>` : "")
-      : `<li class="tr-combo-none">No matching places. Type the address and place the pin on the map.</li>`;
+    if (!found.length) {
+      list.hidden = true;
+      list.innerHTML = "";
+      return;
+    }
+    list.innerHTML = found.map((r, i) => `<li data-i="${i}" class="${i === active ? "is-active" : ""}">${uiIcon("location")}<span>${escapeHtml(r.name)}<small>${escapeHtml(r.label)}</small></span></li>`).join("")
+      + (found.some((r) => r.place_id) ? `<li class="tr-combo-by" aria-hidden="true"><img src="/images/google/google-colour.png" alt="Google" width="50" height="20"></li>` : "");
     list.hidden = false;
   };
   const pick = async (r) => {

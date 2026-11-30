@@ -384,7 +384,21 @@ async function mainGeocode(name, q) {
     if (body && body.status && !["OK", "ZERO_RESULTS"].includes(body.status)) {
       throw new RoutingError(`Google Geocoding: ${body.status}${body.error_message ? ` (${body.error_message})` : ""}`);
     }
-    return ((body && body.results) || []).slice(0, 6).map((r) => ({ label: noPlusCode(r.formatted_address), lat: r.geometry.location.lat, lng: r.geometry.location.lng }));
+    return ((body && body.results) || []).slice(0, 6).map((r) => {
+      const part = (type) => ((r.address_components || []).find((c) => (c.types || []).includes(type)) || {}).long_name || null;
+      const province = provinceOfName(part("administrative_area_level_1"));
+      return {
+        label: noPlusCode(r.formatted_address),
+        lat: r.geometry.location.lat,
+        lng: r.geometry.location.lng,
+        partial: Boolean(r.partial_match),
+        // The building itself (not just the street or area), and its number.
+        precise: (r.types || []).some((t) => ["street_address", "premise", "subpremise"].includes(t)),
+        number: part("street_number"),
+        province,
+        district: districtIn(province, part("administrative_area_level_2")) || districtIn(province, part("locality")),
+      };
+    });
   }
   const base = String(process.env.NOMINATIM_URL).replace(/\/+$/, "");
   const body = await request(`${base}/search?${new URLSearchParams({ q, format: "jsonv2", countrycodes: "zm", limit: "6" })}`, { headers: { "User-Agent": UA, Accept: "application/json" } });
@@ -430,13 +444,30 @@ async function geocode(query, { strict = false, loose = true } = {}) {
   const k = `geo:${name}:${q.toLowerCase()}`;
   const hit = !strict && cached(k);
   if (hit) return hit;
+  if (!strict) {
+    const exact = await precise(q, name);
+    if (exact.length) {
+      remember(k, exact);
+      return exact;
+    }
+  }
   let out = [];
   if (name !== "photon") {
     try {
-      out = (await mainGeocode(name, q)).filter((r) => r.label && validPoint(r)).map((r) => ({ ...r, name: String(r.label).replace(/,\s*Zambia$/i, ""), province: null, district: null }));
+      out = (await mainGeocode(name, q)).filter((r) => r.label && validPoint(r)).map((r) => ({ ...r, name: String(r.label).replace(/,\s*Zambia$/i, ""), province: r.province || null, district: r.district || null }));
     } catch (error) {
       if (strict || !fallbackOn()) throw error;
       warn(name, error);
+    }
+  }
+  // Google: the address search knows streets and areas; farms, schools,
+  // lodges, shops and misspelt names are found by its place search.
+  if (name === "google" && !strict && (!out.length || out.every((r) => r.partial))) {
+    try {
+      const found = await googleSearch(q);
+      if (found.length) out = found;
+    } catch (error) {
+      warn("google place search", error);
     }
   }
   if (!out.length && fallbackOn()) out = await backup(q);
@@ -450,8 +481,80 @@ async function geocode(query, { strict = false, loose = true } = {}) {
       if (out.length) break;
     }
   }
+  if (!strict) out = markPlot(out, plotOf(q));
   if (out.length) remember(k, out);
   return out;
+}
+
+// ------------------------------------------------- exact points and plots
+// GPS coordinates typed in ("-15.4357, 28.3416"; the minus is often left
+// out, and Zambia is south of the equator).
+function typedPoint(q) {
+  const m = String(q).match(/^\s*(?:gps\s*)?(-?\d{1,2}\.\d{2,})\s*[,;\s]\s*(-?\d{1,3}\.\d{2,})\s*$/i);
+  if (!m) return null;
+  let lat = Number(m[1]);
+  const lng = Number(m[2]);
+  if (lat > 0) lat = -lat;
+  if (!(lat >= -18.3 && lat <= -8.0 && lng >= 21.8 && lng <= 33.9)) return null;
+  const text = `GPS ${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+  return { label: `${text} (exact point)`, name: text, lat, lng, province: null, district: null, exact: true };
+}
+
+// A Google plus code ("H87R+HHF Lusaka", or the long "5GH87R+HHF"): the
+// Google Maps app shows one for any spot, so it pins farms and plots exactly.
+const PLUS_IN = /(?:^|\s)([23456789CFGHJMPQRVWX]{4,8}\+[23456789CFGHJMPQRVWX]{2,3})(?=[\s,]|$)/i;
+
+// "Plot 12, Kabulonga Road" -> { detail: "Plot 12", rest: "Kabulonga Road", number: "12" }
+function plotOf(q) {
+  const split = splitDetail(q);
+  if (!split) return null;
+  const m = split.detail.match(/\d+[a-z]?/i);
+  return m && split.rest.replace(/[^a-z]/gi, "").length >= 4 ? { ...split, number: m[0].toLowerCase() } : null;
+}
+
+// Results that aren't the plot itself keep the plot in their name (so the
+// address field keeps it) and are marked approx: the pin is on the street or
+// area, for the person to drag to the plot.
+function markPlot(rows, plot) {
+  if (!plot) return rows;
+  const has = (text) => new RegExp(`(^|[^\\d])${plot.number}([^\\d]|$)`, "i").test(String(text || ""));
+  return rows.map((r) => {
+    if (r.exact || r.approx || (r.precise && String(r.number || "").toLowerCase() === plot.number)) return r;
+    return { ...r, name: has(r.name) ? r.name : `${plot.detail}, ${r.name}`, approx: true, detail: plot.detail };
+  });
+}
+
+// Exact points: typed coordinates, a plus code, or a plot / house number that
+// Google knows (searched as "12 Kabulonga Road", the way Google writes it).
+// [] when there is none. Never throws.
+async function precise(q, name) {
+  const pt = typedPoint(q);
+  if (pt) return [pt];
+  if (name !== "google") return [];
+  try {
+    const code = q.match(PLUS_IN);
+    if (code) {
+      const rows = (await mainGeocode("google", q)).filter((r) => validPoint(r));
+      const place = rows[0] ? noCountry(rows[0].label) : "";
+      return rows.slice(0, 1).map((r) => ({
+        ...r,
+        label: [code[1].toUpperCase(), place, "Zambia"].filter(Boolean).join(", "),
+        name: noCountry(q),
+        exact: true,
+      }));
+    }
+    const plot = plotOf(q);
+    if (plot) {
+      const rows = await mainGeocode("google", `${plot.number} ${plot.rest}`);
+      return rows
+        .filter((r) => r.precise && String(r.number || "").toLowerCase() === plot.number && validPoint(r))
+        .slice(0, 3)
+        .map((r) => ({ ...r, label: `${plot.detail}, ${String(r.label).replace(new RegExp(`^${plot.number}\\s+`, "i"), "")}`, name: noCountry(q), exact: true }));
+    }
+  } catch (error) {
+    warn("google exact place", error);
+  }
+  return [];
 }
 
 // Google Places (New) suggestions while typing, in Zambia, favouring the area
@@ -502,6 +605,44 @@ async function googleSuggest(q, focus, session) {
     .filter((r) => r.label);
 }
 
+// Google's full place search (Places Text Search), as in the Google Maps
+// app: finds what the suggestions miss. Asked only when the suggestions (or
+// the address search) found nothing, as it costs more. Results carry the point.
+async function googleSearch(q) {
+  const body = {
+    textQuery: q,
+    regionCode: "zm",
+    languageCode: "en",
+    pageSize: 7,
+    locationRestriction: { rectangle: { low: { latitude: -18.3, longitude: 21.8 }, high: { latitude: -8.0, longitude: 33.9 } } },
+  };
+  const res = await request(`${PLACES}/places:searchText`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Goog-Api-Key": process.env.GOOGLE_MAPS_API_KEY,
+      "X-Goog-FieldMask": "places.id,places.displayName,places.formattedAddress,places.shortFormattedAddress,places.location,places.addressComponents",
+    },
+    body: JSON.stringify(body),
+  });
+  return ((res && res.places) || []).map((p) => {
+    const title = p.displayName && p.displayName.text ? p.displayName.text : "";
+    const address = noCountry(noPlusCode(p.formattedAddress || p.shortFormattedAddress));
+    const part = (type) => ((p.addressComponents || []).find((c) => (c.types || []).includes(type)) || {}).longText || null;
+    const province = provinceOfName(part("administrative_area_level_1"));
+    const label = title && !address.toLowerCase().startsWith(title.toLowerCase()) ? `${title}, ${address}` : address || title;
+    return {
+      label: label ? `${label}, Zambia` : "",
+      name: noCountry(title && address && !address.toLowerCase().startsWith(title.toLowerCase()) ? `${title}, ${address.split(",")[0].trim()}` : label),
+      place_id: p.id,
+      lat: p.location ? Number(p.location.latitude) : null,
+      lng: p.location ? Number(p.location.longitude) : null,
+      province,
+      district: districtIn(province, part("administrative_area_level_2")) || districtIn(province, part("locality")),
+    };
+  }).filter((r, i, all) => r.label && validPoint(r) && all.findIndex((x) => x.label === r.label) === i);
+}
+
 // Where a picked Google suggestion is: { label, name, lat, lng, province,
 // district } or null. Only basic fields are asked for (Google's cheapest
 // Place Details tier).
@@ -544,6 +685,11 @@ async function suggest(query, focus = null, session = null) {
   const k = `suggest:${name}:${q.toLowerCase()}:${focus && validPoint(focus) ? key(focus) : ""}`;
   const hit = cached(k);
   if (hit) return hit;
+  const exact = await precise(q, name);
+  if (exact.length) {
+    remember(k, exact);
+    return exact;
+  }
   let out = [];
   try {
     if (name === "ors") {
@@ -565,6 +711,13 @@ async function suggest(query, focus = null, session = null) {
     } else if (name === "google") {
       try {
         out = await googleSuggest(q, focus, session);
+        if (!out.length) {
+          try {
+            out = await googleSearch(q);
+          } catch (error) {
+            warn("google place search", error);
+          }
+        }
       } catch (error) {
         // Places not enabled for the key, quota reached...: a normal search.
         warn("google suggestions", error);
@@ -584,6 +737,7 @@ async function suggest(query, focus = null, session = null) {
     const split = splitDetail(q);
     if (split) out = (await suggest(split.rest, focus, session)).map((r) => ({ ...r, name: `${split.detail}, ${r.name}`, approx: true, detail: split.detail }));
   }
+  out = markPlot(out, plotOf(q));
   if (out.length) remember(k, out);
   return out;
 }
