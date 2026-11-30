@@ -625,7 +625,7 @@
               ${input("registration", "Registration Number", v ? v.registration : "", 'maxlength="30"')}
             </div>
             <div>
-              <p class="field-label">Vehicle Size <span class="text-gray-400 font-normal">(buyers choose a size when they order)</span></p>
+              <p class="field-label">Vehicle Size</p>
               ${trSizeCards(meta.sizes, { current: v ? v.size_class : "" })}
               ${errFor("size_class")}
             </div>

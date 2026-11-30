@@ -687,7 +687,7 @@
               <div><label class="field-label" for="v-type">Vehicle Name</label><input id="v-type" name="vehicle_type" class="field-input" maxlength="60" value="${escapeHtml(v ? v.vehicle_type : "")}"><p class="field-error hidden" data-error-for="vehicle_type"></p></div>
               <div><label class="field-label" for="v-reg">Registration Number</label><input id="v-reg" name="registration" class="field-input" maxlength="30" value="${escapeHtml(v ? v.registration : "")}"><p class="field-error hidden" data-error-for="registration"></p></div>
               <div class="sm:col-span-2">
-                <p class="field-label">Vehicle Size <span class="text-gray-400 font-normal">(buyers choose a size when they order)</span></p>
+                <p class="field-label">Vehicle Size</p>
                 ${trSizeCards(meta.sizes, { current: v ? v.size_class : "" })}
                 <p class="field-error hidden" data-error-for="size_class"></p>
               </div>
