@@ -8025,3 +8025,4 @@ main.has-view ~ * .tp-switch, body:has(main.has-view) .portal-hero .tp-switch { 
 .tp-navigate svg { width: 16px; height: 16px; }
 .tr-rerouted { display: flex; align-items: flex-start; gap: 8px; margin: 4px 0 2px; color: #991b1b; font-size: 13px; }
 .tr-rerouted i { flex: 0 0 22px; height: 0; margin-top: 9px; border-top: 3px dashed #dc2626; }
+.checkout-section h2.co-vt-head { margin-top: 18px; }

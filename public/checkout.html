@@ -303,7 +303,7 @@
           if (!tq) { box.innerHTML = ""; return; }
           box.innerHTML = `
             ${tq.available && (tq.size_options || []).length ? `
-              <p class="field-label">Choose Vehicle Type</p>
+              <h2 class="co-vt-head">Choose Vehicle Type</h2>
               <p class="co-size-note">Vehicles free near the pickup. Choose the one you'd like.</p>
               <div class="co-sizes" role="radiogroup" aria-label="Choose vehicle type">${tq.size_options.filter((o) => o.available).map((o) => `
                 <label class="co-size${o.available ? "" : " is-off"}">
