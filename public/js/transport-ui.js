@@ -53,6 +53,7 @@ async function trMapConfig() {
   return trMapCfg;
 }
 const ZAMBIA_CENTER = [-13.4, 27.8];
+const TR_START_CENTER = [-15.4167, 28.2833]; // Lusaka
 
 async function trBaseMap(el, { center = ZAMBIA_CENTER, zoom = 6, scroll = false } = {}) {
   const cfg = await trMapConfig();
@@ -315,7 +316,9 @@ async function trPointPicker(holder, opts = {}) {
       <div class="tr-map" data-map></div>
       <p class="tr-picker-hint" data-hint hidden></p>
     </div>`;
-  const map = await trBaseMap(holder.querySelector("[data-map]"), { center: opts.lat ? [opts.lat, opts.lng] : ZAMBIA_CENTER, zoom: opts.lat ? 15 : 6 });
+  // No point yet: open on Lusaka, at city level (the province and district
+  // fields move it to the right area as they're filled in).
+  const map = await trBaseMap(holder.querySelector("[data-map]"), { center: opts.lat ? [opts.lat, opts.lng] : TR_START_CENTER, zoom: opts.lat ? 15 : 12 });
   let marker = null;
   let point = opts.lat ? { lat: Number(opts.lat), lng: Number(opts.lng) } : null;
   // The line under the map: only for something to act on (address not
@@ -1104,20 +1107,52 @@ function trPlaceFields({ province, district, address, picker, provinceValue, aut
   // district) from what is at the pin, for the person to check and add the plot.
   const form = address.form || address.closest("form");
   if (form) {
+    // "Use my current location": the province and district are set from
+    // where the person is; the address too when it's still empty.
     form.addEventListener("tr-pin-near", (e) => {
       const { place, source } = e.detail || {};
-      if (source !== "locate" || !place || address.value.trim()) return;
-      address.value = place.road ? [place.road, place.area].filter(Boolean).join(", ") : place.label;
-      if (district && !district.value.trim() && place.district && (!getProvince() || getProvince() === place.province)) {
+      if (source !== "locate" || !place || typeof place !== "object" || Array.isArray(place)) return;
+      if (province && place.province && province.value !== place.province && [...province.options].some((o) => o.value === place.province || o.text === place.province)) {
+        province.value = place.province;
+        province.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      if (district && place.district && (!getProvince() || getProvince() === place.province)) {
         district.disabled = false;
         district.value = place.district;
+        district.dispatchEvent(new Event("input", { bubbles: true }));
         district.dispatchEvent(new Event("change", { bubbles: true }));
       }
+      if (d) d.refresh();
+      const text = place.road ? [place.road, place.area].filter(Boolean).join(", ") : place.label;
+      if (!address.value.trim() && text) {
+        address.value = text;
+        address.dispatchEvent(new Event("input", { bubbles: true }));
+      }
       lastKey = where().join("|").toLowerCase();
-      address.dispatchEvent(new Event("input", { bubbles: true }));
     });
   }
   if (province) province.addEventListener("change", () => { if (d) d.refresh(); });
+  // Province or district chosen and no pin yet: the map goes to that area.
+  const areaCache = new Map();
+  let areaSeq = 0;
+  const showArea = async () => {
+    const p = pin();
+    if (!p || !p.map || p.get()) return;
+    const prov = getProvince();
+    const dist = district ? district.value.trim() : "";
+    if (!prov && !dist) return;
+    const q = dist ? `${dist}, ${prov ? `${prov} Province, ` : ""}Zambia` : `${prov} Province, Zambia`;
+    const mine = ++areaSeq;
+    let at = areaCache.get(q);
+    if (at === undefined) {
+      try { at = ((await apiRequest(`/api/geocode?${new URLSearchParams({ q })}`)).data || [])[0] || null; } catch { at = null; }
+      areaCache.set(q, at);
+    }
+    if (mine !== areaSeq || !at || p.get()) return;
+    p.map.setView([at.lat, at.lng], dist ? 12 : 8);
+  };
+  if (province) province.addEventListener("change", showArea);
+  if (district) district.addEventListener("change", showArea);
   address.addEventListener("input", (e) => {
     if (!e.isTrusted) return;
     fromSuggestion = false;
