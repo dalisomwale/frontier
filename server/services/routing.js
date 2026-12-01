@@ -129,7 +129,9 @@ const providers = {
     const body = await request(`${ORS_BASE}/openrouteservice/v2/directions/driving-car/geojson`, {
       method: "POST",
       headers: { Authorization: process.env.ORS_API_KEY, "Content-Type": "application/json", Accept: "application/json, application/geo+json" },
-      body: JSON.stringify({ coordinates: [[Number(from.lng), Number(from.lat)], [Number(to.lng), Number(to.lat)]] }),
+      // radiuses -1: snap each point to the nearest road however far it is
+      // (a pin in a field or a yard still gets a route).
+      body: JSON.stringify({ coordinates: [[Number(from.lng), Number(from.lat)], [Number(to.lng), Number(to.lat)]], radiuses: [-1, -1] }),
     });
     const feature = body && body.features && body.features[0];
     if (!feature) throw new RoutingError("No road route was found between these points.", { noRoute: true });
@@ -186,6 +188,7 @@ const matrices = {
         sources: sources.map((_, i) => i),
         destinations: dests.map((_, i) => sources.length + i),
         metrics: ["distance"],
+        resolve_locations: false,
       }),
     });
     return (body.distances || []).map((row) => row.map((m) => (m === null || m === undefined ? null : Number(m))));
@@ -231,6 +234,34 @@ function remember(k, value) {
   cache.set(k, { at: Date.now(), value });
 }
 
+// When the main service can't give a road distance (no route found from a
+// point, refused, down), the others set up are tried, then an estimate.
+// ORS_API_KEY / OSRM_URL set alongside Google act as backups.
+// ROUTING_ESTIMATE=off turns the estimate off.
+const ROAD_FACTOR = 1.3; // roads are about 30% longer than a straight line
+function backupsFor(name) {
+  const out = [];
+  if (name !== "ors" && process.env.ORS_API_KEY) out.push("ors");
+  if (name !== "osrm" && process.env.OSRM_URL) out.push("osrm");
+  if (name !== "google" && process.env.GOOGLE_MAPS_API_KEY && String(process.env.ROUTING_PROVIDER || "").toLowerCase() === "google") out.push("google");
+  return out;
+}
+const estimateOn = () => !/^(off|0|false|no)$/i.test(String(process.env.ROUTING_ESTIMATE || "").trim());
+function straightKm(a, b) {
+  const r = (d) => (d * Math.PI) / 180;
+  const dLat = r(b.lat - a.lat);
+  const dLng = r(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+const estimateKm = (a, b) => Math.round(straightKm({ lat: Number(a.lat), lng: Number(a.lng) }, { lat: Number(b.lat), lng: Number(b.lng) }) * ROAD_FACTOR * 100) / 100;
+let lastFallbackWarn = 0;
+function noteFallback(what, error, used) {
+  if (Date.now() - lastFallbackWarn < 60 * 1000) return;
+  lastFallbackWarn = Date.now();
+  console.error(`Road distance (${what}) failed: ${error.message}. Used ${used} instead.`);
+}
+
 async function route(from, to) {
   const name = provider();
   if (!name) throw new RoutingError(problem() || "Road distances are not available.");
@@ -238,22 +269,41 @@ async function route(from, to) {
   const k = `route:${name}:${key(from)}>${key(to)}`;
   const hit = cached(k);
   if (hit) return hit;
-  const r = await providers[name](from, to);
-  if (!Number.isFinite(r.meters) || r.meters <= 0) {
-    if (key(from) === key(to)) throw new RoutingError("The pickup point and the delivery point are the same place.", { noRoute: true });
-    throw new RoutingError("No road route was found between these points.", { noRoute: true });
+  if (key(from) === key(to)) throw new RoutingError("The pickup point and the delivery point are the same place.", { noRoute: true });
+  let value = null;
+  let firstError = null;
+  for (const used of [name, ...backupsFor(name)]) {
+    try {
+      const r = await providers[used](from, to);
+      if (!Number.isFinite(r.meters) || r.meters <= 0) throw new RoutingError("No road route was found between these points.", { noRoute: true });
+      value = {
+        km: Math.round(r.meters / 10) / 100,
+        minutes: Number.isFinite(r.seconds) ? Math.max(1, Math.round(r.seconds / 60)) : null,
+        geometry: thin(r.geometry || []),
+        provider: used,
+      };
+      if (firstError) noteFallback(name, firstError, used);
+      break;
+    } catch (error) {
+      firstError = firstError || error;
+    }
   }
-  const value = {
-    km: Math.round(r.meters / 10) / 100,
-    minutes: Number.isFinite(r.seconds) ? Math.max(1, Math.round(r.seconds / 60)) : null,
-    geometry: thin(r.geometry || []),
-    provider: name,
-  };
+  // Last resort: the straight line x 1.3, marked as an estimate.
+  if (!value && estimateOn()) {
+    const km = estimateKm(from, to);
+    if (km > 0 && km < 2500) {
+      noteFallback(name, firstError, "an estimate");
+      value = { km, minutes: Math.max(1, Math.round((km / 50) * 60)), geometry: [[Number(from.lat), Number(from.lng)], [Number(to.lat), Number(to.lng)]], provider: "estimate", estimated: true };
+    }
+  }
+  if (!value) throw firstError || new RoutingError("No road route was found between these points.", { noRoute: true });
   remember(k, value);
   return value;
 }
 
-// Road km from each source to each destination.
+// Road km from each source to each destination. A pair the main service
+// can't do is filled from the backups, then estimated, so a provider in
+// reach is never left out for want of a route.
 async function matrix(sources, dests) {
   const name = provider();
   if (!name) throw new RoutingError(problem() || "Road distances are not available.");
@@ -262,11 +312,28 @@ async function matrix(sources, dests) {
   const k = `matrix:${name}:${sources.map(key).join("|")}>${dests.map(key).join("|")}`;
   const hit = cached(k);
   if (hit) return hit;
-  const meters = await matrices[name](sources, dests);
-  const value = sources.map((_, i) => dests.map((__, j) => {
-    const m = meters[i] && meters[i][j];
-    return m === null || m === undefined || !Number.isFinite(m) ? null : Math.round(m / 10) / 100;
-  }));
+  const toKm = (m) => (m === null || m === undefined || !Number.isFinite(m) ? null : Math.round(m / 10) / 100);
+  let value = sources.map(() => dests.map(() => null));
+  let firstError = null;
+  for (const used of [name, ...backupsFor(name)]) {
+    if (value.every((row) => row.every((v) => v !== null))) break;
+    try {
+      const meters = await matrices[used](sources, dests);
+      value = value.map((row, i) => row.map((v, j) => (v !== null ? v : toKm(meters[i] && meters[i][j]))));
+      if (firstError) noteFallback(name, firstError, used);
+    } catch (error) {
+      firstError = firstError || error;
+    }
+  }
+  if (estimateOn()) {
+    value = value.map((row, i) => row.map((v, j) => {
+      if (v !== null) return v;
+      const km = estimateKm(sources[i], dests[j]);
+      return km < 2500 ? km : null;
+    }));
+  } else if (firstError && value.every((row) => row.every((v) => v === null))) {
+    throw firstError;
+  }
   remember(k, value);
   return value;
 }
@@ -869,4 +936,4 @@ async function reverse(point) {
   return out;
 }
 
-module.exports = { provider, enabled, problem, route, matrix, RoutingError, decodePolyline, validPoint, geocode, geocoderName, fallbackOn, suggest, placeDetails, photon, osmSearch, reverse, splitDetail };
+module.exports = { provider, enabled, problem, route, matrix, estimateKm, RoutingError, decodePolyline, validPoint, geocode, geocoderName, fallbackOn, suggest, placeDetails, photon, osmSearch, reverse, splitDetail };

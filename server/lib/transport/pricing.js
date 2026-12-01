@@ -48,11 +48,19 @@ function cleanDestination(body = {}) {
   };
 }
 
+// A point saved with latitude and longitude the wrong way round lands
+// outside Zambia: put back the right way when that brings it into Zambia.
+function fixSwapped(p) {
+  if (!p || inZambia(p)) return p;
+  const swapped = { lat: p.lng, lng: p.lat };
+  return inZambia(swapped) ? swapped : p;
+}
+
 // Where a seller's goods are picked up. null when it hasn't been set.
 async function pickupFor(sellerId, settings, conn = pool) {
   if (!sellerId) {
     const fp = settings.frontier_pickup;
-    const p = core.point(fp.lat, fp.lng);
+    const p = fixSwapped(core.point(fp.lat, fp.lng));
     if (!p) return null;
     return { label: fp.label, address: fp.address || null, district: fp.district || null, province: fp.province || null, phone: fp.phone || null, ...p };
   }
@@ -61,7 +69,7 @@ async function pickupFor(sellerId, settings, conn = pool) {
     [sellerId],
   );
   if (!s) return null;
-  const p = core.point(s.pickup_lat, s.pickup_lng);
+  const p = fixSwapped(core.point(s.pickup_lat, s.pickup_lng));
   if (!p) return null;
   return {
     label: s.business_name ? `${s.business_name} (${s.name})` : s.name,

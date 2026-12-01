@@ -264,7 +264,7 @@ async function insertBookings(conn, { checkoutId, buyerId, dest, plan, created }
     }
     await core.logEvent(conn, bookingId, {
       to: "pending_payment", event: "created", actor: "customer",
-      detail: `Transport booked at checkout ${checkoutRef(checkoutId)}: ${core.placeText(g.pickup.address, g.pickup.district, g.pickup.province) || g.pickup.label} → ${core.placeText(dest.address, dest.district, dest.province)}. ${g.distance_km} km by road (${g.routing_provider}), ${g.band.label} band, fee ${kwacha(g.fee)}${plan.vehicle_size ? `, ${core.sizeLabel(plan.vehicle_size)} vehicle` : ""}.`,
+      detail: `Transport booked at checkout ${checkoutRef(checkoutId)}: ${core.placeText(g.pickup.address, g.pickup.district, g.pickup.province) || g.pickup.label} → ${core.placeText(dest.address, dest.district, dest.province)}. ${g.routing_provider === "estimate" ? `about ${g.distance_km} km (estimated: no road route could be found, so the straight line x 1.3)` : `${g.distance_km} km by road (${g.routing_provider})`}, ${g.band.label} band, fee ${kwacha(g.fee)}${plan.vehicle_size ? `, ${core.sizeLabel(plan.vehicle_size)} vehicle` : ""}.`,
     });
   }
   return ids;
