@@ -8046,14 +8046,14 @@ main.has-view ~ * .tp-switch, body:has(main.has-view) .portal-hero .tp-switch { 
    "Checkout" title and the Place order button), dark green text on it. */
 #checkout-form .cart-summary .co-sum-head {
   margin: -18px -18px 14px; padding: 14px 18px;
-  background: linear-gradient(90deg, #fde047 0%, #bef264 100%);
+  background: linear-gradient(90deg, #fef9c3 0%, #ecfccb 100%);
 }
 #checkout-form .cart-summary .co-sum-head h2 { color: #14532d; }
 #checkout-form .cart-summary .co-sum-head .co-pencil { color: #14532d; }
 #checkout-form .cart-summary .co-sum-head .co-pencil:hover { background: rgba(20, 83, 45, 0.1); }
 /* The card's stroke in the same yellow-to-lime gradient. */
 #checkout-form .cart-summary {
-  border: 2px solid transparent; overflow: hidden;
-  background: linear-gradient(#fff, #fff) padding-box, linear-gradient(90deg, #fde047 0%, #bef264 100%) border-box;
+  border: 1.5px solid transparent; overflow: hidden;
+  background: linear-gradient(#fff, #fff) padding-box, linear-gradient(90deg, #fde68a 0%, #d9f99d 100%) border-box;
 }
 #checkout-form .cart-summary .co-sum-head { border-radius: 0; }
