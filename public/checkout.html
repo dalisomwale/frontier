@@ -302,9 +302,21 @@
         // A card sliding in from the top: how many transport providers are
         // free near each pickup. Again only when the count or pickup changes.
         let announced = "";
+        // Only once the address has been found (a suggestion picked, the pin
+        // placed from the address or the location, moved by hand, or the
+        // address typed and left): not while it's still being typed.
+        let addressSettled = false;
+        let settleTimer = null;
+        const settleAddress = () => {
+          addressSettled = true;
+          clearTimeout(settleTimer);
+          settleTimer = setTimeout(announceProviders, 500);
+        };
+        form.elements.dest_address.addEventListener("input", (e) => { if (e.isTrusted) addressSettled = false; });
+        form.elements.dest_address.addEventListener("blur", () => { if (form.elements.dest_address.value.trim().length >= 3) settleAddress(); });
         const announceProviders = () => {
           const tq = tstate.quote;
-          if (!tq || !tq.available || typeof slideCard !== "function") return;
+          if (!addressSettled || !tq || !tq.available || tstate.sig !== destSig(form) || typeof slideCard !== "function") return;
           const list = tq.journeys.filter((j) => Number.isFinite(Number(j.providers)) && j.providers > 0);
           if (!list.length) return;
           const key = list.map((j) => `${j.from}:${j.providers}`).join("|");
@@ -321,7 +333,7 @@
             body: one
               ? `${one.from || one.seller} · ready to collect your order.`
               : list.map((j) => `${j.seller}: ${n(j)} near ${j.from || "the pickup"}`).join(" · "),
-            autoHideMs: 7000,
+            autoHideMs: 30000,
             chime: false,
             vibrate: false,
           });
@@ -394,7 +406,7 @@
             tstate.picker = await trPointPicker(form.querySelector("[data-dest-map]"), {
               kind: "dest", label: "Delivery point",
               hint: "Drag the pin to the exact spot.",
-              onChange: (pt) => { form.querySelector('[data-error-for="dest_point"]').classList.add("hidden"); requote(); if (tstate.fleet) tstate.fleet.refresh(pt); },
+              onChange: (pt) => { form.querySelector('[data-error-for="dest_point"]').classList.add("hidden"); requote(); if (tstate.fleet) tstate.fleet.refresh(pt); settleAddress(); },
             });
             // Transporters available near the delivery point, on the map (no wording).
             if (tstate.picker.map) {
