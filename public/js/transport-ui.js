@@ -62,6 +62,9 @@ async function trBaseMap(el, { center = ZAMBIA_CENTER, zoom = 6, scroll = false 
     return null;
   }
   const map = L.map(el, { scrollWheelZoom: scroll, attributionControl: true });
+  // Only the map data's credit (required: Google / OpenStreetMap); no
+  // "Leaflet" credit for the map library (its licence doesn't ask for one).
+  map.attributionControl.setPrefix(false);
   map.setView(center, zoom);
   const osm = () => L.tileLayer(cfg.tiles, { attribution: cfg.attribution, maxZoom: 19 }).addTo(map);
   if (cfg.google && cfg.google.key) trGoogleBase(map, cfg.google.key, osm);
