@@ -280,10 +280,11 @@
             L.polyline(j.route, { color: "#15803d", weight: 5, opacity: 0.95, dashArray: dash })
               .bindTooltip(`${j.estimated ? "About " : ""}${trKm(j.distance_km)}${j.duration_min ? `, about ${trDuration(j.duration_min)}` : ""}`, { sticky: true })
               .addTo(routes.group);
+            L.marker(j.route[0], { icon: trPin("pickup", "Pickup area") }).bindTooltip(`Pickup area: ${escapeHtml(j.from || j.seller)}`).addTo(routes.group);
             pts.push(...j.route);
           });
           note.innerHTML = list.map((j) => `<span class="co-route-row">${uiIcon("truck")}<span>${list.length > 1 ? `<b>${escapeHtml(j.seller)}:</b> ` : ""}${j.estimated ? "about " : ""}${trKm(j.distance_km)}${j.estimated ? "" : " by road"}${j.duration_min ? `, about ${trDuration(j.duration_min)}` : ""}</span></span>`).join("")
-            + `<span class="co-route-key"><span>${trFlag("finish")}Delivery point</span></span>`;
+            + `<span class="co-route-key"><span>${trLocationPin()}Pickup area</span><span>${trFlag("finish")}Delivery point</span></span>`;
           const pin = tstate.picker.get();
           if (pin) pts.push([pin.lat, pin.lng]);
           // Show the whole route once, and again only when it's out of view

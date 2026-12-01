@@ -224,7 +224,8 @@ function trGoogleBase(map, key, fallback) {
 }
 
 // Map markers. "finish" is a chequered flag on a pole planted at the
-// delivery point (the pole's foot); the others are round dots.
+// delivery point (the pole's foot); "pickup" a location pin with its tip on
+// the pickup point; the others are round dots.
 let trFlagSeq = 0;
 function trFlag(kind) {
   const id = `trchk${++trFlagSeq}`;
@@ -234,7 +235,14 @@ function trFlag(kind) {
     : `<path d="${cloth}" fill="#16a34a" stroke="#fff" stroke-width="1.2"/>`;
   return `<svg class="tr-mapflag" viewBox="0 0 30 36" width="30" height="36" aria-hidden="true"><ellipse cx="5" cy="34" rx="4.5" ry="1.8" fill="rgba(0,0,0,.28)"/><line x1="5" y1="34" x2="5" y2="3.5" stroke="#1f2937" stroke-width="2.4" stroke-linecap="round"/>${fill}<circle cx="5" cy="3" r="2.1" fill="#1f2937"/></svg>`;
 }
+// The pickup point: a location pin, its tip on the point.
+function trLocationPin() {
+  return `<svg class="tr-mapflag" viewBox="0 0 28 38" width="28" height="38" aria-hidden="true"><ellipse cx="14" cy="36" rx="5" ry="1.8" fill="rgba(0,0,0,.28)"/><path d="M14 35.5C14 35.5 3 22.5 3 13.5a11 11 0 0 1 22 0c0 9-11 22-11 22Z" fill="#16a34a" stroke="#fff" stroke-width="1.6"/><circle cx="14" cy="13.5" r="4.6" fill="#fff"/></svg>`;
+}
 function trPin(kind, title = "") {
+  if (kind === "pickup") {
+    return L.divIcon({ className: "tr-flag-icon", html: `<span title="${escapeHtml(title)}">${trLocationPin()}</span>`, iconSize: [28, 38], iconAnchor: [14, 36], tooltipAnchor: [0, -30] });
+  }
   if (kind === "start" || kind === "finish") {
     return L.divIcon({ className: "tr-flag-icon", html: `<span title="${escapeHtml(title)}">${trFlag(kind)}</span>`, iconSize: [30, 36], iconAnchor: [5, 34], tooltipAnchor: [12, -26] });
   }
