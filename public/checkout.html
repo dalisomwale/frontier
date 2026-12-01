@@ -299,6 +299,33 @@
             map.fitBounds(bounds, { padding: [36, 36], maxZoom: 15 });
           }
         };
+        // A card sliding in from the top: how many transport providers are
+        // free near each pickup. Again only when the count or pickup changes.
+        let announced = "";
+        const announceProviders = () => {
+          const tq = tstate.quote;
+          if (!tq || !tq.available || typeof slideCard !== "function") return;
+          const list = tq.journeys.filter((j) => Number.isFinite(Number(j.providers)) && j.providers > 0);
+          if (!list.length) return;
+          const key = list.map((j) => `${j.from}:${j.providers}`).join("|");
+          if (key === announced) return;
+          announced = key;
+          const n = (j) => `${j.providers} transport provider${j.providers === 1 ? "" : "s"}`;
+          const one = list.length === 1 ? list[0] : null;
+          slideCard({
+            key: `providers-${key}`,
+            tag: "Transport",
+            icon: "truck",
+            tone: "go",
+            title: one ? `${n(one)} available near the pickup` : "Transport providers near the pickups",
+            body: one
+              ? `${one.from || one.seller} · ready to collect your order.`
+              : list.map((j) => `${j.seller}: ${n(j)} near ${j.from || "the pickup"}`).join(" · "),
+            autoHideMs: 7000,
+            chime: false,
+            vibrate: false,
+          });
+        };
         const paintJourneys = (msg) => {
           const box = form.querySelector("[data-journeys]");
           const tq = tstate.quote;
@@ -340,6 +367,7 @@
               tstate.sig = destSig(form);
               paintJourneys();
               drawRoutes();
+              announceProviders();
               form.querySelectorAll('input[name="vehicle_size"]').forEach((r) => r.addEventListener("change", () => {
                 tstate.size = r.value;
                 tstate.wanted = r.value;

@@ -315,6 +315,7 @@ function client(base, header) {
     ok(byKey.bike && !byKey.bike.available, "Bike is one of the sizes (none free here)", byKey.bike);
     ok(byKey.large.why_not === "No vehicle free nearby" && byKey.small.why_not === null, "buyers see every size, with why one can't be chosen", d.size_options);
     ok(d.vehicle_size === "small", "the smallest free size is chosen first", d.vehicle_size);
+    ok(d.journeys[0].providers >= 1, "the buyer is told how many transport providers are free near the pickup", d.journeys[0]);
     // The quantity and weight decide the smallest size (Admin > Transport pricing).
     // Listings without a weight count a cow as about 400 kg.
     const base0 = { enabled: "1", accept_window_minutes: 60, gps_stale_minutes: 15, commission_pct: 10, auto_complete_hours: 24 };

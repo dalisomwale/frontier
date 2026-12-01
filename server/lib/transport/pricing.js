@@ -273,6 +273,8 @@ function publicPlan(p) {
       fee: g.fee,
       problem: g.problem,
       route: g.problem ? null : buyerRoute(g),
+      // How many transport providers covering this journey are free now.
+      providers: g.problem ? null : g.providers,
       estimated: g.routing_provider === "estimate",
     })),
   };
