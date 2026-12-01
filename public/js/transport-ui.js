@@ -509,6 +509,8 @@ async function trTrackingMap(holder, d, { trail = [] } = {}) {
     L.polyline(d.tracking.route, { color: "#64748b", weight: 4, opacity: 0.45, dashArray: "6 8", interactive: false }).addTo(map);
     d.tracking.route.forEach((pt) => bounds.push(pt));
   }
+  // The route given up at the last recalculation: red, dashed, under the new one.
+  const oldLine = L.polyline([], { color: "#dc2626", weight: 5, opacity: 0.75, dashArray: "8 8" }).addTo(map);
   const liveCasing = L.polyline([], { color: "#ffffff", weight: 9, opacity: 0.85, interactive: false }).addTo(map);
   const liveLine = L.polyline([], { color: "#16a34a", weight: 6, opacity: 0.95 }).addTo(map);
   let liveRoute = null;
@@ -517,8 +519,11 @@ async function trTrackingMap(holder, d, { trail = [] } = {}) {
     const pts = liveRoute ? liveRoute.geometry : [];
     liveCasing.setLatLngs(pts);
     liveLine.setLatLngs(pts);
-    // Green on the way to the pickup, blue on the way to the delivery point.
-    liveLine.setStyle({ color: liveRoute && liveRoute.target === "destination" ? "#2563eb" : "#16a34a" });
+    const old = liveRoute && liveRoute.replaced && liveRoute.replaced.geometry && liveRoute.replaced.geometry.length > 1 ? liveRoute.replaced : null;
+    oldLine.setLatLngs(old ? old.geometry : []);
+    if (old) oldLine.bindTooltip("Route given up when it was recalculated", { sticky: true });
+    // The current (new) route is green; the one given up shows red.
+    liveLine.setStyle({ color: "#16a34a" });
     if (liveRoute) liveLine.bindTooltip(`${trKm(liveRoute.km)}, about ${trDuration(liveRoute.minutes)}${liveRoute.traffic ? " with traffic" : ""}`, { sticky: true });
     paintNote();
   };
@@ -533,7 +538,21 @@ async function trTrackingMap(holder, d, { trail = [] } = {}) {
     const at = new Date(liveRoute.eta).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
     const where = liveRoute.target === "destination" ? "the delivery point" : "the pickup";
     const ago = Math.round((Date.now() - new Date(liveRoute.updated_at).getTime()) / 60000);
-    return `<span class="tr-eta"><b>Arriving at ${where} in about ${escapeHtml(trDuration(liveRoute.minutes))}</b> (around ${escapeHtml(at)}), ${escapeHtml(trKm(liveRoute.km))}${liveRoute.traffic ? ", with live traffic" : ""}. <small>Fastest route, updated ${ago < 1 ? "just now" : `${ago} min ago`}.</small></span>`;
+    // Why the route changed (the old one shows red for a few minutes).
+    const r = liveRoute.replaced;
+    let changed = "";
+    if (r) {
+      const mins = Math.round((Date.now() - new Date(r.at).getTime()) / 60000);
+      const when = mins < 1 ? "just now" : `${mins} min ago`;
+      const saved = r.minutes_saved >= 1 ? ` (about ${trDuration(r.minutes_saved)} quicker)` : "";
+      const why = r.reason === "off_route"
+        ? `the provider took another road, so the fastest way from there was worked out again${saved}`
+        : r.reason === "traffic"
+          ? `a faster way was found with current traffic${saved}`
+          : `a faster way was found${saved}`;
+      changed = `<span class="tr-rerouted"><i aria-hidden="true"></i>Route changed ${when}: ${escapeHtml(why)}. The red dashed line is the route given up.</span>`;
+    }
+    return `<span class="tr-eta"><b>Arriving at ${where} in about ${escapeHtml(trDuration(liveRoute.minutes))}</b> (around ${escapeHtml(at)}), ${escapeHtml(trKm(liveRoute.km))}${liveRoute.traffic ? ", with live traffic" : ""}. <small>Fastest route, updated ${ago < 1 ? "just now" : `${ago} min ago`}.</small></span>${changed}`;
   };
   const paintNote = () => {
     if (!lastAt) {

@@ -23,6 +23,10 @@ const MAX_AGE_MS = 5 * 60 * 1000;
 const LIVE_FOR_MS = 30 * 60 * 1000;
 // Buyers don't see the seller's exact pickup point: the way there stops short of it.
 const PICKUP_PRIVACY_M = 1000;
+// The route given up when it was recalculated is shown (red) for a while,
+// when the new one really takes other roads.
+const SHOW_OLD_MS = 10 * 60 * 1000;
+const DIFFERENT_M = 150; // a point this far from the new route is "other roads"
 
 const cache = new Map(); // bookingId -> { target, from, at, value }
 
@@ -75,6 +79,13 @@ async function startOf(b, target) {
   return pickup ? { from: pickup, live: false } : null;
 }
 
+// The part of a route still ahead from a point (from the closest spot on it).
+function remainingFrom(line, p) {
+  if (!line || line.length < 2) return [];
+  const near = nearestOnLine(p, line);
+  return near.m <= OFF_ROUTE_M * 3 ? [[p.lat, p.lng], ...line.slice(near.i + 1)] : line;
+}
+
 // Brings the live route up to date if needed. -> the cached entry or null.
 async function refresh(b) {
   const target = targetOf(b);
@@ -96,7 +107,18 @@ async function refresh(b) {
   if (reason) {
     try {
       const value = await routing.fastest(start.from, to);
-      cache.set(b.id, { target, from: start.from, live: start.live, at: now, reason, value });
+      // What was given up: the old route from where they are now, if it
+      // really differs from the new one (same target only).
+      let replaced = hit && hit.target === target ? hit.replaced : null;
+      if (hit && hit.target === target && reason !== "new") {
+        const old = remainingFrom(hit.value.geometry, start.from);
+        const apart = old.filter((pt) => nearestOnLine({ lat: pt[0], lng: pt[1] }, value.geometry).m > DIFFERENT_M).length;
+        if (old.length > 1 && apart / old.length > 0.2) {
+          const left = Math.min(1, lineMetres(old) / (lineMetres(hit.value.geometry) || 1));
+          replaced = { geometry: old, minutes: Math.max(1, Math.round(hit.value.minutes * left)), new_minutes: value.minutes, reason, at: now };
+        }
+      }
+      cache.set(b.id, { target, from: start.from, live: start.live, at: now, reason, value, replaced });
     } catch {
       // Keep the last one if there is one.
     }
@@ -140,7 +162,17 @@ async function view(b, role) {
     }
     line = kept.length >= 2 ? kept : null;
   }
+  // The route given up at the last recalculation, for SHOW_OLD_MS: why, and
+  // how much quicker the new one is.
+  const r = e.replaced && Date.now() - e.replaced.at < SHOW_OLD_MS && !(role === "customer" && e.target === "pickup") ? e.replaced : null;
+  const replaced = r ? {
+    geometry: r.geometry,
+    reason: r.reason,
+    minutes_saved: Math.max(0, r.minutes - r.new_minutes),
+    at: new Date(r.at).toISOString(),
+  } : null;
   return {
+    replaced,
     target: e.target,
     geometry: line,
     km: Math.round(e.value.km * left * 10) / 10,
