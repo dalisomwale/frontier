@@ -8054,3 +8054,6 @@ main.has-view ~ * .tp-switch, body:has(main.has-view) .portal-hero .tp-switch { 
 #checkout-form .cart-summary .co-sum-head h2 { color: #fff; }
 #checkout-form .cart-summary .co-sum-head .co-pencil { color: #d9f99d; }
 #checkout-form .cart-summary .co-sum-head .co-pencil:hover { background: rgba(255, 255, 255, 0.12); }
+/* A brand-green stroke around the Your Order card, matching its header. */
+#checkout-form .cart-summary { border: 1.5px solid #1a6b3a; overflow: hidden; }
+#checkout-form .cart-summary .co-sum-head { border-radius: 0; }
