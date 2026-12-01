@@ -8097,3 +8097,15 @@ body:has(#checkout-form) { background: #f7f6f0; }
   .co-pay-opts.co-seg-pay .co-opt { font-size: 12.5px; padding: 10px 6px; }
   .co-seg-pay .co-opt-body { flex-direction: column; gap: 4px; text-align: center; }
 }
+/* Under the checkout map, one line: the pin/flag key on the left, the delivery estimate on the right. */
+.co-map-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; margin-top: 8px; }
+.co-map-foot .co-route { margin: 0; }
+.co-map-foot .co-route-key { margin-top: 0; }
+.co-map-foot .co-estimate { margin: 0 0 0 auto; }
+@media (max-width: 520px) {
+  .co-map-foot { flex-wrap: nowrap; gap: 8px; }
+  .co-map-foot .co-route-key { flex-wrap: nowrap; gap: 8px; font-size: 12px; white-space: nowrap; }
+  .co-map-foot .co-route-key > span { gap: 3px; }
+  .co-map-foot .co-route-key .tr-mapflag { width: 12px; height: 15px; flex-basis: 12px; }
+  .co-map-foot .co-estimate { font-size: 12.5px; white-space: nowrap; }
+}
