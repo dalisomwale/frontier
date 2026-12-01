@@ -933,6 +933,15 @@ router.get("/transport/:id/track", requireSeller, async (req, res, next) => {
   }
 });
 
+router.get("/transport/:id/route", requireSeller, async (req, res, next) => {
+  try {
+    const b = await sellerBooking(req);
+    res.json({ success: true, data: await transportViews.liveRoute(b.id, "seller") });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.post("/transport/:id/ready", requireSeller, async (req, res, next) => {
   try {
     const b = await sellerBooking(req);

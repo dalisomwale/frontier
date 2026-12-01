@@ -456,6 +456,14 @@ function client(base, header) {
     ok(coll.status === 200, "the driver records the collection with a photo", coll.body);
     const [collected] = await q("SELECT status FROM transport_bookings WHERE id = ?", [bk.id]);
     ok(collected.status === "in_transit", "Collected confirms the collection and starts the delivery", collected);
+    // The live route: from where the provider is to the delivery point.
+    await q("UPDATE transport_bookings SET last_lat = pickup_lat + 0.01, last_lng = pickup_lng, last_location_at = NOW() WHERE id = ?", [bk.id]);
+    const liveFor = async (who, url) => (await who("GET", url)).body.data;
+    const lp = await liveFor(drv, `/api/transport/bookings/${bk.id}/route`);
+    ok(lp && lp.target === "destination" && lp.geometry.length >= 2 && lp.minutes >= 1 && lp.eta, "the provider sees the live route to the delivery point, with the time left", lp);
+    const lb = await liveFor(buyer, `/api/buyer/deliveries/${bk.id}/route`);
+    ok(lb && lb.target === "destination" && lb.eta, "the buyer sees it with the arrival time", lb);
+    ok((await liveFor(sell, `/api/seller/transport/${bk.id}/route`)) && (await liveFor(admin, `/api/admin/transport/bookings/${bk.id}/route`)), "and so do the seller and Frontier");
     const onWay = (await buyer("GET", `/api/buyer/deliveries/${bk.id}`)).body.data;
     ok(/^\d{4}$/.test(onWay.handover_code || ""), "the code appears once the delivery is on the way", onWay.handover_code);
     const again = await drv("POST", `/api/transport/bookings/${bk.id}/collection`, pf({ comment: "ok" }, [["images", photo, "goods.png", "image/png"]]), { form: true });

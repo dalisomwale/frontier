@@ -455,6 +455,15 @@ router.get("/deliveries/:id/track", requireBuyer, async (req, res, next) => {
   }
 });
 
+router.get("/deliveries/:id/route", requireBuyer, async (req, res, next) => {
+  try {
+    const b = await buyerBooking(req);
+    res.json({ success: true, data: await transportViews.liveRoute(b.id, "customer") });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.post("/deliveries/:id/confirm", requireBuyer, uploadTransportPhotos, async (req, res, next) => {
   try {
     const b = await buyerBooking(req);

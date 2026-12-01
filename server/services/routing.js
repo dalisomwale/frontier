@@ -338,6 +338,60 @@ async function matrix(sources, dests) {
   return value;
 }
 
+// The fastest way right now, with live traffic (Google: its alternative
+// routes compared by travel time). For showing the way and the arrival
+// time, not for prices (those use route(), which doesn't change with
+// traffic). Kept for 2 minutes. Without Google (or when it can't answer):
+// route(), and traffic: false.
+const fastCache = new Map();
+const FAST_MS = 2 * 60 * 1000;
+async function fastest(from, to) {
+  if (!validPoint(from) || !validPoint(to)) throw new RoutingError("A location is missing or not valid.");
+  const k = `${key(from)}>${key(to)}`;
+  const hit = fastCache.get(k);
+  if (hit && Date.now() - hit.at < FAST_MS) return hit.value;
+  let value = null;
+  if (provider() === "google") {
+    try {
+      const body = await request("https://routes.googleapis.com/directions/v2:computeRoutes", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Goog-Api-Key": process.env.GOOGLE_MAPS_API_KEY,
+          "X-Goog-FieldMask": "routes.distanceMeters,routes.duration,routes.staticDuration,routes.polyline.encodedPolyline",
+        },
+        body: JSON.stringify({
+          origin: { location: { latLng: { latitude: Number(from.lat), longitude: Number(from.lng) } } },
+          destination: { location: { latLng: { latitude: Number(to.lat), longitude: Number(to.lng) } } },
+          travelMode: "DRIVE",
+          routingPreference: "TRAFFIC_AWARE",
+          computeAlternativeRoutes: true,
+        }),
+      });
+      const secs = (d) => Number(String(d || "0").replace(/s$/, ""));
+      const best = ((body && body.routes) || [])
+        .filter((r) => r.distanceMeters > 0)
+        .sort((a, b) => secs(a.duration) - secs(b.duration))[0];
+      if (best) {
+        value = {
+          km: Math.round(best.distanceMeters / 10) / 100,
+          minutes: Math.max(1, Math.round(secs(best.duration) / 60)),
+          minutes_without_traffic: best.staticDuration ? Math.max(1, Math.round(secs(best.staticDuration) / 60)) : null,
+          geometry: thin(best.polyline && best.polyline.encodedPolyline ? decodePolyline(best.polyline.encodedPolyline) : []),
+          provider: "google",
+          traffic: true,
+        };
+      }
+    } catch (error) {
+      noteFallback("google traffic", error, "the usual route");
+    }
+  }
+  if (!value) value = { ...(await route(from, to)), traffic: false };
+  if (fastCache.size > 1000) fastCache.delete(fastCache.keys().next().value);
+  fastCache.set(k, { at: Date.now(), value });
+  return value;
+}
+
 // Place search for the maps (delivery, pickup and operating points), limited
 // to Zambia. The main geocoder is the routing service's own (ORS or Google),
 // or a Nominatim server when NOMINATIM_URL is set. OpenStreetMap's Photon
@@ -936,4 +990,4 @@ async function reverse(point) {
   return out;
 }
 
-module.exports = { provider, enabled, problem, route, matrix, estimateKm, RoutingError, decodePolyline, validPoint, geocode, geocoderName, fallbackOn, suggest, placeDetails, photon, osmSearch, reverse, splitDetail };
+module.exports = { provider, enabled, problem, route, matrix, fastest, estimateKm, RoutingError, decodePolyline, validPoint, geocode, geocoderName, fallbackOn, suggest, placeDetails, photon, osmSearch, reverse, splitDetail };

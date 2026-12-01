@@ -196,6 +196,15 @@ router.get("/bookings/:id/track", async (req, res, next) => {
   }
 });
 
+router.get("/bookings/:id/route", async (req, res, next) => {
+  try {
+    const b = await adminBooking(req);
+    res.json({ success: true, data: await views.liveRoute(b.id, "admin") });
+  } catch (error) {
+    next(error);
+  }
+});
+
 // Every provider and why they can or can't take this delivery right now.
 router.get("/bookings/:id/eligibility", async (req, res, next) => {
   try {

@@ -914,6 +914,8 @@ async function recordLocation(who, bookingId, body = {}) {
   if (b.seller_id) notifications.pingSeller(b.seller_id, "transport", data);
   notifications.pingAdmins("transport-location", data);
   progressFromLocation(who, b, fix).catch((error) => console.error(`Transport ${bookingRef(b.id)}: location notices failed (${error.message})`));
+  // Left the route, or moved on: the fastest way is worked out again.
+  require("./liveroute").onLocation(b.id).catch(() => {});
   return { saved: true };
 }
 

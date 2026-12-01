@@ -150,6 +150,13 @@ async function plan(items, dest, { checkProviders = true, size = null } = {}) {
     out.duration_min = r.minutes;
     out.geometry = r.geometry;
     out.routing_provider = r.provider;
+    // The buyer's map shows the fastest way right now (live traffic); the
+    // price stays on the road distance above.
+    try {
+      out.fast = await routing.fastest(out.pickup, destPoint);
+    } catch {
+      out.fast = null;
+    }
     const price = core.priceFor(r.km, bands, settings.commission_pct);
     if (!price) {
       out.problem = `Transport isn't priced for a ${r.km} km journey. Please choose self-collection or contact us.`;
@@ -228,7 +235,7 @@ function kmBetween(a, b) {
   return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 function buyerRoute(g) {
-  const line = (g.geometry || []).map(([a, b]) => [Number(a), Number(b)]).filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b));
+  const line = ((g.fast && g.fast.geometry && g.fast.geometry.length > 1 ? g.fast.geometry : g.geometry) || []).map(([a, b]) => [Number(a), Number(b)]).filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b));
   if (line.length < 2 || !g.pickup) return null;
   const start = [Number(g.pickup.lat), Number(g.pickup.lng)];
   const end = line[line.length - 1];
@@ -260,7 +267,8 @@ function publicPlan(p) {
       from: g.pickup ? where(g.pickup) : null,
       items: g.items.map((i) => i.title),
       distance_km: g.distance_km,
-      duration_min: g.duration_min,
+      duration_min: g.fast && g.fast.minutes ? g.fast.minutes : g.duration_min,
+      traffic: Boolean(g.fast && g.fast.traffic),
       band: g.band ? g.band.label : null,
       fee: g.fee,
       problem: g.problem,

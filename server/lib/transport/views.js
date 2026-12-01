@@ -70,35 +70,6 @@ const SHARED_EVENTS = new Set(["created", "payment_confirmed", "accepted", "assi
   "heading_to_pickup", "near_pickup", "near_destination", "auto_completed",
   "collection_confirmed", "in_transit", "arrived", "delivery_submitted", "completed", "disputed", "dispute_resolved", "released", "cancelled", "refund_pending", "refunded"]);
 
-// Directions from where the provider is now (or their address) to the pickup,
-// while they're on their way to collect. Worked out again only when they've
-// moved more than about half a kilometre.
-const APPROACH = ["provider_accepted", "vehicle_selected", "awaiting_collection", "collection_submitted"];
-const approachCache = new Map(); // bookingId -> { from, value }
-async function approachRoute(b) {
-  if (!APPROACH.includes(b.status) || !b.provider_id) return null;
-  let from = null;
-  let live = false;
-  if (b.last_lat !== null && b.last_location_at && Date.now() - new Date(b.last_location_at).getTime() < 30 * 60000) {
-    from = { lat: Number(b.last_lat), lng: Number(b.last_lng) };
-    live = true;
-  } else {
-    const [[p]] = await pool.query("SELECT base_lat, base_lng FROM transport_providers WHERE id = ?", [b.provider_id]);
-    if (p && p.base_lat !== null) from = { lat: Number(p.base_lat), lng: Number(p.base_lng) };
-  }
-  if (!from) return null;
-  const hit = approachCache.get(b.id);
-  const moved = hit ? Math.hypot((hit.from.lat - from.lat) * 111000, (hit.from.lng - from.lng) * 107000) : Infinity;
-  if (hit && moved < 500) return { ...hit.value, live };
-  try {
-    const r = await routing.route(from, { lat: Number(b.pickup_lat), lng: Number(b.pickup_lng) });
-    const value = { geometry: r.geometry, km: r.km, minutes: r.minutes };
-    approachCache.set(b.id, { from, value });
-    return { ...value, live };
-  } catch {
-    return null;
-  }
-}
 
 // The planned road route when none is stored (Google's isn't kept): asked
 // for again, and kept in memory for half an hour by the routing service.
@@ -246,7 +217,9 @@ async function detail(b, role, { offer = null, conn = pool } = {}) {
     tracking: {
       last: b.last_lat !== null ? { lat: num(b.last_lat), lng: num(b.last_lng), at: b.last_location_at } : null,
       route: parseRoute(b.route_geometry) || (await plannedRoute(b)),
-      approach: await approachRoute(b),
+      // The live route from the provider to where they're going next.
+      approach: null,
+      live: await require("./liveroute").view(b, role),
       routing_provider: b.routing_provider,
     },
     // Delivered: when it completes by itself unless the buyer reports a problem.
@@ -290,6 +263,12 @@ async function driverOf(id, conn = pool) {
 }
 
 // GPS positions after `afterId` (oldest first), for the tracking map.
+// The live route for a page (GET .../route), per role.
+async function liveRoute(bookingId, role) {
+  const [[b]] = await pool.query("SELECT * FROM transport_bookings WHERE id = ?", [bookingId]);
+  return b ? require("./liveroute").view(b, role) : null;
+}
+
 async function track(bookingId, afterId = 0, limit = 1000) {
   const [rows] = await pool.query(
     "SELECT id, lat, lng, accuracy_m, speed_mps, heading, recorded_at FROM transport_locations WHERE booking_id = ? AND id > ? ORDER BY id LIMIT ?",
@@ -336,4 +315,4 @@ function routingStatus() {
   return { enabled: routing.enabled(), provider: routing.provider(), problem: routing.problem() };
 }
 
-module.exports = { detail, track, row, groupOf, providerSummary, EVENT_LABELS, routingStatus, checkoutRef };
+module.exports = { detail, track, liveRoute, row, groupOf, providerSummary, EVENT_LABELS, routingStatus, checkoutRef };

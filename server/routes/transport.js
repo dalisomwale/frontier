@@ -1196,6 +1196,16 @@ router.get("/bookings/:id/track", requireProvider, async (req, res, next) => {
   }
 });
 
+router.get("/bookings/:id/route", requireProvider, async (req, res, next) => {
+  try {
+    const { b, offer } = await forProvider(req);
+    if (offer) throw notFound("Delivery not found.");
+    res.json({ success: true, data: await views.liveRoute(b.id, "provider") });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.get("/ratings", requireProvider, async (req, res, next) => {
   try {
     const [rows] = await pool.query(

@@ -8017,3 +8017,9 @@ main.has-view ~ * .tp-switch, body:has(main.has-view) .portal-hero .tp-switch { 
 .co-route-key .tr-mapflag { width: 15px; height: 18px; filter: none; flex: 0 0 15px; }
 .co-size-note { margin: -2px 0 8px; font-size: 0.8rem; color: #6b7280; }
 .co-size.is-off em { color: #9ca3af; font-weight: 600; font-size: 0.78rem; }
+.tr-eta { display: block; color: #14532d; }
+.tr-eta b { font-weight: 700; }
+.tr-eta small { color: #6b7280; font-size: 12px; }
+.tp-navigate { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; background: #2563eb; color: #fff; font-weight: 700; font-size: 14px; text-decoration: none; }
+.tp-navigate:hover { background: #1d4ed8; }
+.tp-navigate svg { width: 16px; height: 16px; }

@@ -496,35 +496,52 @@ async function trTrackingMap(holder, d, { trail = [] } = {}) {
   holder.innerHTML = `<div class="tr-map tr-map-track" data-map></div><p class="tr-map-note" data-note></p>`;
   const map = await trBaseMap(holder.querySelector("[data-map]"));
   const note = holder.querySelector("[data-note]");
-  if (!map) return { addPoint() {}, setTrail() {}, fit() {} };
+  if (!map) return { addPoint() {}, setTrail() {}, setLive() {}, fit() {} };
   const bounds = [];
   const p = d.pickup && d.pickup.lat ? [d.pickup.lat, d.pickup.lng] : null;
   const q = d.destination && d.destination.lat ? [d.destination.lat, d.destination.lng] : null;
   if (p) { L.marker(p, { icon: trPin("pickup", "Pickup") }).addTo(map).bindTooltip("Pickup"); bounds.push(p); }
   if (q) { L.marker(q, { icon: trPin("finish", "Delivery point") }).addTo(map).bindTooltip("Delivery point (finish)"); bounds.push(q); }
-  // On the way to collect: directions from the provider to the pickup (green),
-  // and the onward route to the destination (grey). After collection: the
-  // route from the pickup to the destination is the directions.
-  const collecting = Boolean(d.tracking && d.tracking.approach && d.tracking.approach.geometry && d.tracking.approach.geometry.length > 1);
-  if (collecting) {
-    L.polyline(d.tracking.approach.geometry, { color: "#16a34a", weight: 5, opacity: 0.85 }).addTo(map);
-    d.tracking.approach.geometry.forEach((pt) => bounds.push(pt));
-  }
+  // The planned route (pickup to delivery point) stays faint underneath; the
+  // live route on top is the fastest way from where the provider is now to
+  // where they're going next, recalculated as they go (setLive).
   if (d.tracking && d.tracking.route && d.tracking.route.length > 1) {
-    L.polyline(d.tracking.route, collecting ? { color: "#64748b", weight: 4, opacity: 0.5, dashArray: "6 8" } : { color: "#475569", weight: 5, opacity: 0.6 }).addTo(map);
+    L.polyline(d.tracking.route, { color: "#64748b", weight: 4, opacity: 0.45, dashArray: "6 8", interactive: false }).addTo(map);
     d.tracking.route.forEach((pt) => bounds.push(pt));
   }
+  const liveCasing = L.polyline([], { color: "#ffffff", weight: 9, opacity: 0.85, interactive: false }).addTo(map);
+  const liveLine = L.polyline([], { color: "#16a34a", weight: 6, opacity: 0.95 }).addTo(map);
+  let liveRoute = null;
+  const setLive = (r) => {
+    liveRoute = r && r.geometry && r.geometry.length > 1 ? r : null;
+    const pts = liveRoute ? liveRoute.geometry : [];
+    liveCasing.setLatLngs(pts);
+    liveLine.setLatLngs(pts);
+    // Green on the way to the pickup, blue on the way to the delivery point.
+    liveLine.setStyle({ color: liveRoute && liveRoute.target === "destination" ? "#2563eb" : "#16a34a" });
+    if (liveRoute) liveLine.bindTooltip(`${trKm(liveRoute.km)}, about ${trDuration(liveRoute.minutes)}${liveRoute.traffic ? " with traffic" : ""}`, { sticky: true });
+    paintNote();
+  };
+  if (d.tracking && d.tracking.live && d.tracking.live.geometry) d.tracking.live.geometry.forEach((pt) => bounds.push(pt));
   const line = L.polyline([], { color: "#1d4ed8", weight: 4, opacity: 0.9 }).addTo(map);
   let live = null;
   let lastAt = d.tracking && d.tracking.last ? d.tracking.last.at : null;
+  // Arrival: "Arriving at the delivery point in about 18 min (around 14:32),
+  // 12.4 km, with live traffic. Route updated 1 min ago."
+  const etaText = () => {
+    if (!liveRoute) return "";
+    const at = new Date(liveRoute.eta).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    const where = liveRoute.target === "destination" ? "the delivery point" : "the pickup";
+    const ago = Math.round((Date.now() - new Date(liveRoute.updated_at).getTime()) / 60000);
+    return `<span class="tr-eta"><b>Arriving at ${where} in about ${escapeHtml(trDuration(liveRoute.minutes))}</b> (around ${escapeHtml(at)}), ${escapeHtml(trKm(liveRoute.km))}${liveRoute.traffic ? ", with live traffic" : ""}. <small>Fastest route, updated ${ago < 1 ? "just now" : `${ago} min ago`}.</small></span>`;
+  };
   const paintNote = () => {
     if (!lastAt) {
-      note.textContent = TR_MOVING.includes(d.status) ? "Waiting for the first position from the provider's phone." : "";
+      note.innerHTML = `${etaText()}${TR_MOVING.includes(d.status) ? `Waiting for the first position from the provider's phone.` : ""}`;
       return;
     }
     const mins = Math.round((Date.now() - new Date(lastAt).getTime()) / 60000);
-    const leg = collecting ? ` On the way to the pickup${d.tracking.approach.km ? `: ${trKm(d.tracking.approach.km)}${d.tracking.approach.minutes ? `, about ${trDuration(d.tracking.approach.minutes)}` : ""} away` : ""}.` : "";
-    note.innerHTML = `Last position from the provider's phone: <b>${escapeHtml(trWhen(lastAt))}</b>${mins >= 2 ? ` (${mins < 120 ? `${mins} min` : `${Math.round(mins / 60)} h`} ago)` : ""}.${leg}${mins >= 15 && TR_MOVING.includes(d.status) ? " No newer position has been received." : ""}`;
+    note.innerHTML = `${etaText()}Last position from the provider's phone: <b>${escapeHtml(trWhen(lastAt))}</b>${mins >= 2 ? ` (${mins < 120 ? `${mins} min` : `${Math.round(mins / 60)} h`} ago)` : ""}.${mins >= 15 && TR_MOVING.includes(d.status) ? " No newer position has been received." : ""}`;
   };
   const moveLive = (pt) => {
     if (!live) live = L.marker([pt.lat, pt.lng], { icon: trPin("live", "Provider"), zIndexOffset: 1000 }).addTo(map).bindTooltip("Provider (last position)");
@@ -537,6 +554,7 @@ async function trTrackingMap(holder, d, { trail = [] } = {}) {
     paintNote();
   };
   setTrail(trail);
+  setLive(d.tracking && d.tracking.live);
   const fit = () => {
     const all = [...bounds, ...line.getLatLngs().map((ll) => [ll.lat, ll.lng])];
     if (all.length > 1) map.fitBounds(all, { padding: [28, 28], maxZoom: 15, animate: false });
@@ -559,17 +577,28 @@ async function trTrackingMap(holder, d, { trail = [] } = {}) {
     map,
     addPoint(pt) { line.addLatLng([pt.lat, pt.lng]); moveLive(pt); lastAt = pt.at; paintNote(); },
     setTrail,
+    setLive,
     fit,
   };
 }
 
 // Loads the trail and keeps it current: live updates from the page's event
 // stream call .push(), and it re-checks every 30 s in case one was missed.
+// The live route (.../route) is asked for with them, at most every 20 s:
+// the server works it out again only when needed (left the route, moved on,
+// traffic).
 async function trFollow(holder, d, trackUrl, api) {
   let trail = [];
   try { trail = (await api(trackUrl)).data; } catch { trail = []; }
   const view = await trTrackingMap(holder, d, { trail });
   let lastId = trail.length ? trail[trail.length - 1].id : 0;
+  const routeUrl = trackUrl.replace(/\/track$/, "/route");
+  let routeAt = Date.now();
+  const pollRoute = async () => {
+    if (Date.now() - routeAt < 20000) return;
+    routeAt = Date.now();
+    try { view.setLive((await api(routeUrl)).data); } catch { /* keep the last one */ }
+  };
   const poll = async () => {
     try {
       const more = (await api(`${trackUrl}?after=${lastId}`)).data;
@@ -577,9 +606,10 @@ async function trFollow(holder, d, trackUrl, api) {
       if (more.length) lastId = more[more.length - 1].id;
     } catch {
     }
+    pollRoute();
   };
   const timer = TR_MOVING.includes(d.status) ? setInterval(() => { if (!holder.isConnected) clearInterval(timer); else poll(); }, 30000) : null;
-  return { push: () => poll(), view };
+  return { push: () => poll(), route: () => pollRoute(), view };
 }
 
 // ------------------------------------------------- photos and quantities

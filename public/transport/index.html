@@ -500,7 +500,7 @@
               ${action}
               ${can.share_location ? `<div data-gps></div>` : ""}
               ${showMap ? `<div class="acc-card"><div class="flex items-center justify-between gap-3 mb-3"><h2 class="txd-card-title !mb-0">${onWay ? "To The Pickup" : TR_MOVING.includes(d.status) ? "To The Buyer" : "Route"}</h2>
-                ${TR_MOVING.includes(d.status) && goTo.lat ? `<a class="acc-link text-sm" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${goTo.lat},${goTo.lng}">Open In Maps</a>` : ""}</div><div data-track></div></div>` : ""}
+                ${TR_MOVING.includes(d.status) && goTo.lat ? `<a class="tp-navigate" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${goTo.lat},${goTo.lng}&travelmode=driving&dir_action=navigate">${uiIcon("location")}<span>Navigate</span></a>` : ""}</div><div data-track></div></div>` : ""}
             </div>
             <div class="space-y-4 min-w-0">
               <div class="acc-card">
@@ -602,7 +602,10 @@
         if (track) trFollow(track, d, `/api/transport/bookings/${d.id}/track`, transportApi).then((f) => { follow = f; });
         // The map moves with this phone's own position straight away.
         gps.onFix = (pos) => {
-          if (follow && bookingView && bookingView.bookingId === d.id) follow.view.addPoint({ lat: pos.coords.latitude, lng: pos.coords.longitude, at: new Date(pos.timestamp).toISOString() });
+          if (follow && bookingView && bookingView.bookingId === d.id) {
+            follow.view.addPoint({ lat: pos.coords.latitude, lng: pos.coords.longitude, at: new Date(pos.timestamp).toISOString() });
+            follow.route();
+          }
         };
       }
 
