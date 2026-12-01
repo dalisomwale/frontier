@@ -8088,10 +8088,6 @@ body:has(#checkout-form) { background: #f7f6f0; }
 #checkout-form .co-terms-box { border: 0; background: none; padding: 4px 0; font-size: 15px; }
 #checkout-form .co-terms-box:has(input:checked) { background: none; }
 #checkout-form .co-terms-box a { color: #111827; font-weight: 500; }
-/* The pay button: solid green. */
-#checkout-form .btn-checkout, .checkout-bar .btn-checkout { background: #16a34a !important; color: #fff !important; border-radius: 999px !important; box-shadow: 0 6px 16px -8px rgba(22, 163, 74, 0.6); }
-#checkout-form .btn-checkout:hover:not(:disabled), .checkout-bar .btn-checkout:hover:not(:disabled) { background: #15803d !important; filter: none; }
-#checkout-form .btn-checkout .btn-spinner { border-color: rgba(255, 255, 255, .35) !important; border-top-color: #fff !important; }
 /* Province (a list) and District the same height. */
 #checkout-form .co-delivery-panel .field-input { height: 46px; }
 @media (max-width: 480px) {
