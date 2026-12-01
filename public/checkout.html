@@ -169,6 +169,7 @@
                   </div>
                   <div>
                     <div data-dest-map></div>
+                    <p class="co-route" data-route-note hidden></p>
                     <p class="co-fleet" data-fleet hidden></p>
                     <p class="field-error hidden" data-error-for="dest_point"></p>
                   </div>
@@ -259,6 +260,41 @@
           }
           paintSubmit();
         };
+        // The route on the map once the price is known: from the pickup's area
+        // (not the seller's gate) to the delivery point. Dashed = estimated.
+        const routes = { group: null, fitted: "" };
+        const drawRoutes = () => {
+          const map = tstate.picker && tstate.picker.map;
+          const note = form.querySelector("[data-route-note]");
+          if (!map) return;
+          if (!routes.group) routes.group = L.layerGroup().addTo(map);
+          routes.group.clearLayers();
+          const tq = tstate.quote;
+          const list = tq && tq.available ? tq.journeys.filter((j) => j.route && j.route.length > 1) : [];
+          note.hidden = !list.length;
+          if (!list.length) { note.innerHTML = ""; return; }
+          const pts = [];
+          list.forEach((j) => {
+            const dash = j.estimated ? "8 8" : null;
+            L.polyline(j.route, { color: "#ffffff", weight: 8, opacity: 0.85, interactive: false }).addTo(routes.group);
+            L.polyline(j.route, { color: "#15803d", weight: 5, opacity: 0.95, dashArray: dash })
+              .bindTooltip(`${j.estimated ? "About " : ""}${trKm(j.distance_km)}${j.duration_min ? `, about ${trDuration(j.duration_min)}` : ""}`, { sticky: true })
+              .addTo(routes.group);
+            L.marker(j.route[0], { icon: trPin("pickup", "Pickup area") }).bindTooltip(`Pickup area: ${escapeHtml(j.from || j.seller)}`).addTo(routes.group);
+            pts.push(...j.route);
+          });
+          note.innerHTML = list.map((j) => `<span class="co-route-row">${uiIcon("truck")}<span>${list.length > 1 ? `<b>${escapeHtml(j.seller)}:</b> ` : ""}${j.estimated ? "about " : ""}${trKm(j.distance_km)}${j.estimated ? "" : " by road"}${j.duration_min ? `, about ${trDuration(j.duration_min)}` : ""}</span></span>`).join("");
+          const pin = tstate.picker.get();
+          if (pin) pts.push([pin.lat, pin.lng]);
+          // Show the whole route once, and again only when it's out of view
+          // (so moving the pin a little doesn't keep zooming the map out).
+          const bounds = L.latLngBounds(pts);
+          const key = list.map((j) => j.route[0].join(",")).join("|");
+          if (routes.fitted !== key || !map.getBounds().contains(bounds)) {
+            routes.fitted = key;
+            map.fitBounds(bounds, { padding: [36, 36], maxZoom: 15 });
+          }
+        };
         const paintJourneys = (msg) => {
           const box = form.querySelector("[data-journeys]");
           const tq = tstate.quote;
@@ -284,7 +320,7 @@
           if (delivery() !== "transport") return paintTotals();
           const v = destValues(form, tstate);
           const ready = v.dest_province && v.dest_district.length >= 2 && v.dest_address.length >= 3 && v.dest_lat;
-          if (!ready) { tstate.quote = null; tstate.sig = ""; paintJourneys(); return paintTotals(); }
+          if (!ready) { tstate.quote = null; tstate.sig = ""; paintJourneys(); drawRoutes(); return paintTotals(); }
           const sig = destSig(form);
           if (sig === tstate.sig && tstate.quote) return paintTotals();
           paintJourneys(`<span class="btn-spinner"></span> Getting the price…`);
@@ -298,6 +334,7 @@
               tstate.size = res.data.vehicle_size || null;
               tstate.sig = destSig(form);
               paintJourneys();
+              drawRoutes();
               form.querySelectorAll('input[name="vehicle_size"]').forEach((r) => r.addEventListener("change", () => {
                 tstate.size = r.value;
                 requote();
@@ -305,6 +342,7 @@
             } catch (error) {
               tstate.quote = null;
               tstate.sig = "";
+              drawRoutes();
               if (error.errors) showErrors(form, error.errors);
               paintJourneys(escapeHtml(error.message));
             }

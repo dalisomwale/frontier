@@ -212,7 +212,35 @@ async function plan(items, dest, { checkProviders = true, size = null } = {}) {
   };
 }
 
-// What the buyer's browser is shown: no pickup addresses or coordinates.
+// The route for the buyer's map, without its first kilometre: the line
+// starts in the pickup's area, not at the seller's gate. [[lat, lng], ...] or null.
+const PICKUP_PRIVACY_KM = 1;
+function kmBetween(a, b) {
+  const r = (d) => (d * Math.PI) / 180;
+  const h = Math.sin(r(b[0] - a[0]) / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(r(b[1] - a[1]) / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+function buyerRoute(g) {
+  const line = (g.geometry || []).map(([a, b]) => [Number(a), Number(b)]).filter(([a, b]) => Number.isFinite(a) && Number.isFinite(b));
+  if (line.length < 2 || !g.pickup) return null;
+  const start = [Number(g.pickup.lat), Number(g.pickup.lng)];
+  const end = line[line.length - 1];
+  const total = kmBetween(start, end);
+  if (total <= PICKUP_PRIVACY_KM * 1.5) return null;
+  let out;
+  if (line.length === 2) {
+    // A straight (estimated) line: start it a kilometre along.
+    const f = PICKUP_PRIVACY_KM / total;
+    out = [[start[0] + (end[0] - start[0]) * f, start[1] + (end[1] - start[1]) * f], end];
+  } else {
+    const i = line.findIndex((pt) => kmBetween(start, pt) >= PICKUP_PRIVACY_KM);
+    out = i < 0 ? null : line.slice(i);
+  }
+  return out && out.length >= 2 ? out.map(([a, b]) => [Math.round(a * 1e5) / 1e5, Math.round(b * 1e5) / 1e5]) : null;
+}
+
+// What the buyer's browser is shown: no pickup addresses or coordinates
+// (the route on the map starts in the pickup's area, not at the gate).
 function publicPlan(p) {
   return {
     available: p.available,
@@ -229,6 +257,8 @@ function publicPlan(p) {
       band: g.band ? g.band.label : null,
       fee: g.fee,
       problem: g.problem,
+      route: g.problem ? null : buyerRoute(g),
+      estimated: g.routing_provider === "estimate",
     })),
   };
 }

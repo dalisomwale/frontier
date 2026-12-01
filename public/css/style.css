@@ -8005,3 +8005,6 @@ main.has-view ~ * .tp-switch, body:has(main.has-view) .portal-hero .tp-switch { 
 .vt-del { color: #b91c1c; }
 .vt-arts { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
 @media (max-width: 480px) { .vt-list li { grid-template-columns: 52px minmax(0,1fr); } .vt-actions { grid-column: 1 / -1; justify-content: flex-start; } }
+.co-route { display: grid; gap: 2px; margin: 6px 0 0; font-size: 0.85rem; color: #14532d; font-weight: 600; }
+.co-route svg { width: 16px; height: 16px; flex: 0 0 16px; margin-top: 2px; }
+.co-route-row { display: flex; align-items: flex-start; gap: 6px; }
