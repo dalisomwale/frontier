@@ -8042,31 +8042,15 @@ main.has-view ~ * .tp-switch, body:has(main.has-view) .portal-hero .tp-switch { 
 .co-pencil:hover { background: #f0fdf4; }
 .co-pencil:focus-visible { outline: 2px solid #65a30d; outline-offset: 2px; }
 .co-pencil svg { width: 18px; height: 18px; }
-/* Checkout: Your Order on the brand gradient (deep green with lime and
-   yellow glows, as the newsletter band), in light text; the Place order
-   button's yellow-lime stands out on it. */
-#checkout-form .cart-summary {
-  overflow: hidden; border: 0; color: #fff;
+/* Checkout: the Your Order header on the brand gradient (deep green with
+   lime and yellow glows); the rest of the card stays white. */
+#checkout-form .cart-summary .co-sum-head {
+  margin: -18px -18px 14px; padding: 14px 18px; border-radius: 14px 14px 0 0;
   background:
-    radial-gradient(360px 200px at 8% 0%, rgba(190, 242, 100, 0.26), transparent 70%),
-    radial-gradient(320px 200px at 100% 100%, rgba(253, 224, 71, 0.20), transparent 70%),
-    linear-gradient(140deg, #1a6b3a 0%, #14532d 50%, #10231a 100%);
-  box-shadow: 0 20px 44px -26px rgba(16, 35, 26, 0.6);
+    radial-gradient(240px 120px at 8% 0%, rgba(190, 242, 100, 0.3), transparent 70%),
+    radial-gradient(220px 120px at 100% 100%, rgba(253, 224, 71, 0.24), transparent 70%),
+    linear-gradient(120deg, #1a6b3a 0%, #14532d 55%, #10231a 100%);
 }
-#checkout-form .cart-summary h2 { color: #fff; }
-#checkout-form .cart-summary .co-pencil { color: #d9f99d; }
-#checkout-form .cart-summary .co-pencil:hover { background: rgba(255, 255, 255, 0.12); }
-#checkout-form .cart-summary .co-thumb { background: rgba(255, 255, 255, 0.12); color: #d9f99d; }
-#checkout-form .cart-summary .co-info b, #checkout-form .cart-summary .co-price { color: #fff; }
-#checkout-form .cart-summary .co-info small { color: rgba(255, 255, 255, 0.7); }
-#checkout-form .cart-summary .co-breakdown div { color: rgba(255, 255, 255, 0.85); }
-#checkout-form .cart-summary .co-breakdown .co-grand { color: #fff; border-top-color: rgba(255, 255, 255, 0.2); }
-#checkout-form .cart-summary .buy-total { color: rgba(255, 255, 255, 0.8); border-top-color: rgba(255, 255, 255, 0.22); }
-#checkout-form .cart-summary .buy-total strong { color: #fde047; }
-#checkout-form .cart-summary .co-terms-box { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.22); color: rgba(255, 255, 255, 0.9); }
-#checkout-form .cart-summary .co-terms-box:has(input:checked) { background: rgba(190, 242, 100, 0.14); border-color: #bef264; }
-#checkout-form .cart-summary .co-terms-box a { color: #d9f99d; }
-#checkout-form .cart-summary .co-terms-box input { accent-color: #84cc16; }
-#checkout-form .cart-summary .field-error { color: #fecaca; }
-#checkout-form .cart-summary .co-thumb > * { background: transparent !important; }
-#checkout-form .cart-summary .co-thumb svg { color: #d9f99d; }
+#checkout-form .cart-summary .co-sum-head h2 { color: #fff; }
+#checkout-form .cart-summary .co-sum-head .co-pencil { color: #d9f99d; }
+#checkout-form .cart-summary .co-sum-head .co-pencil:hover { background: rgba(255, 255, 255, 0.12); }
