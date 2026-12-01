@@ -8008,3 +8008,10 @@ main.has-view ~ * .tp-switch, body:has(main.has-view) .portal-hero .tp-switch { 
 .co-route { display: grid; gap: 2px; margin: 6px 0 0; font-size: 0.85rem; color: #14532d; font-weight: 600; }
 .co-route svg { width: 16px; height: 16px; flex: 0 0 16px; margin-top: 2px; }
 .co-route-row { display: flex; align-items: flex-start; gap: 6px; }
+.tr-flag-icon { background: none; border: 0; }
+.tr-flag-icon span { display: block; line-height: 0; }
+.tr-mapflag { display: block; filter: drop-shadow(0 1px 1.5px rgba(0,0,0,.35)); overflow: visible; }
+.leaflet-marker-draggable .tr-mapflag { cursor: grab; }
+.co-route-key { display: flex; flex-wrap: wrap; gap: 4px 14px; font-weight: 500; color: #4b5563; font-size: 0.8rem; margin-top: 2px; }
+.co-route-key > span { display: inline-flex; align-items: center; gap: 4px; }
+.co-route-key .tr-mapflag { width: 15px; height: 18px; filter: none; flex: 0 0 15px; }

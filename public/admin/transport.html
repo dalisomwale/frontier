@@ -169,7 +169,7 @@
             L.marker(at, { icon: trPin(b.stale || b.delayed ? "dest" : "live", b.reference) }).addTo(liveLayer)
               .bindPopup(`<b>${escapeHtml(b.reference)}</b><br>${escapeHtml(b.provider_name || "")} · ${escapeHtml(b.vehicle_registration || "")}<br>${escapeHtml(b.status_label)}<br>Last position ${escapeHtml(when(b.last.at))}<br><a href="#" data-pop="${b.id}">Open</a>`);
           }
-          L.marker([b.dest.lat, b.dest.lng], { icon: trPin("pickup", "Destination"), opacity: 0.5 }).addTo(liveLayer).bindTooltip(`${b.reference} destination`);
+          L.marker([b.dest.lat, b.dest.lng], { icon: trPin("finish", "Destination"), opacity: 0.6 }).addTo(liveLayer).bindTooltip(`${b.reference} destination`);
         });
         if (pts.length) liveMap.fitBounds(pts, { padding: [40, 40], maxZoom: 12 });
         liveMap.off("popupopen").on("popupopen", (e) => {

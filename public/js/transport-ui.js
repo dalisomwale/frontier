@@ -223,9 +223,27 @@ function trGoogleBase(map, key, fallback) {
   show(type);
 }
 
+// Map markers. "start" and "finish" are flags on a pole, planted at the
+// point (the pole's foot): green where a route starts (pickup), chequered
+// where it ends (the delivery point). The others are round dots.
+let trFlagSeq = 0;
+function trFlag(kind) {
+  const id = `trchk${++trFlagSeq}`;
+  const cloth = "M6 4C12 1.5 17 7 27 4V17C17 20 12 14.5 6 17Z";
+  const fill = kind === "finish"
+    ? `<defs><pattern id="${id}" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#fff"/><rect width="3" height="3" fill="#111827"/><rect x="3" y="3" width="3" height="3" fill="#111827"/></pattern></defs><path d="${cloth}" fill="url(#${id})" stroke="#111827" stroke-width="1"/>`
+    : `<path d="${cloth}" fill="#16a34a" stroke="#fff" stroke-width="1.2"/>`;
+  return `<svg class="tr-mapflag" viewBox="0 0 30 36" width="30" height="36" aria-hidden="true"><ellipse cx="5" cy="34" rx="4.5" ry="1.8" fill="rgba(0,0,0,.28)"/><line x1="5" y1="34" x2="5" y2="3.5" stroke="#1f2937" stroke-width="2.4" stroke-linecap="round"/>${fill}<circle cx="5" cy="3" r="2.1" fill="#1f2937"/></svg>`;
+}
 function trPin(kind, title = "") {
+  if (kind === "start" || kind === "finish") {
+    return L.divIcon({ className: "tr-flag-icon", html: `<span title="${escapeHtml(title)}">${trFlag(kind)}</span>`, iconSize: [30, 36], iconAnchor: [5, 34], tooltipAnchor: [12, -26] });
+  }
   return L.divIcon({ className: "", html: `<span class="tr-pin tr-pin-${kind}" title="${escapeHtml(title)}"></span>`, iconSize: [22, 22], iconAnchor: [11, 11] });
 }
+// A point being chosen on a map: the delivery point is the finish flag, a
+// pickup point the start flag; others (an operating location) a dot.
+const trPickerPin = (kind) => ({ dest: "finish", pickup: "start" })[kind] || kind;
 
 // Transport providers on a map: a round vehicle badge, coloured by state
 // (available, busy, off, or "live" for the position on a delivery).
@@ -323,7 +341,7 @@ async function trPointPicker(holder, opts = {}) {
     placedBy = source;
     if (!map) return;
     if (!marker) {
-      marker = L.marker([point.lat, point.lng], { draggable: true, autoPan: true, icon: trPin(opts.kind || "dest", opts.label) }).addTo(map);
+      marker = L.marker([point.lat, point.lng], { draggable: true, autoPan: true, icon: trPin(trPickerPin(opts.kind || "dest"), opts.label) }).addTo(map);
       marker.on("dragstart", () => { if (stopLocating) stopLocating(); });
       marker.on("dragend", () => { const p = marker.getLatLng(); clearAccuracy(); set(p.lat, p.lng, { pan: false, source: "drag" }); });
     } else marker.setLatLng([point.lat, point.lng]);
@@ -475,8 +493,8 @@ async function trTrackingMap(holder, d, { trail = [] } = {}) {
   const bounds = [];
   const p = d.pickup && d.pickup.lat ? [d.pickup.lat, d.pickup.lng] : null;
   const q = d.destination && d.destination.lat ? [d.destination.lat, d.destination.lng] : null;
-  if (p) { L.marker(p, { icon: trPin("pickup", "Pickup") }).addTo(map).bindTooltip("Pickup"); bounds.push(p); }
-  if (q) { L.marker(q, { icon: trPin("dest", "Delivery point") }).addTo(map).bindTooltip("Delivery point"); bounds.push(q); }
+  if (p) { L.marker(p, { icon: trPin("start", "Pickup") }).addTo(map).bindTooltip("Pickup (start)"); bounds.push(p); }
+  if (q) { L.marker(q, { icon: trPin("finish", "Delivery point") }).addTo(map).bindTooltip("Delivery point (finish)"); bounds.push(q); }
   // On the way to collect: directions from the provider to the pickup (green),
   // and the onward route to the destination (grey). After collection: the
   // route from the pickup to the destination is the directions.
