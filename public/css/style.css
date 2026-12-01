@@ -8028,7 +8028,6 @@ main.has-view ~ * .tp-switch, body:has(main.has-view) .portal-hero .tp-switch { 
 .checkout-section h2.co-vt-head { margin-top: 18px; }
 /* Checkout choices: no radio circles; tap the option itself. The chosen one
    shows in green (and in colour); for payment, the others fade once one is picked. */
-.co-pay-opts:has(input:checked) .co-opt:not(:has(input:checked)) .op-mark { filter: grayscale(1); opacity: .5; }
 .co-opt:not(.is-off):hover .co-opt-name { color: #166534; }
 /* Payment options: logos only (the names stay for screen readers, and show
    if the logos can't load). */
@@ -8036,3 +8035,6 @@ main.has-view ~ * .tp-switch, body:has(main.has-view) .portal-hero .tp-switch { 
 .co-pay-opts.has-logos .co-opt { padding-top: 8px; padding-bottom: 8px; }
 .co-pay-opts.has-logos .op-mark { height: 30px; }
 .co-pay-opts.has-logos .op-logo { height: 24px; max-width: 40px; }
+/* Payment logos stay in colour; the chosen one is underlined in green. */
+.co-pay-opts .co-opt-body { position: relative; padding-bottom: 8px; }
+.co-pay-opts .co-opt:has(input:checked) .co-opt-body::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 36px; height: 3px; margin-left: -18px; border-radius: 3px; background: #16a34a; }
