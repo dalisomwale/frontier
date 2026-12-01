@@ -49,7 +49,7 @@
       let ops = [];
       let methods = [];
       const lockSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg>`;
-      const OP_NAMES = { airtel: "Airtel Money", mtn: "MTN MoMo" };
+      const OP_NAMES = { airtel: "Airtel Money", mtn: "MTN Mobile Money" };
       // The ways to pay, side by side: each mobile money network, then card.
       // One radio group (mobile_operator); "card" means Visa / Mastercard.
       const payTiles = () => [
@@ -130,7 +130,7 @@
 
               <section class="checkout-section co-delivery">
                 <h2>Mode Of Collection</h2>
-                <div class="co-opts" role="radiogroup" aria-label="Mode of collection">
+                <div class="co-opts co-seg co-seg-collect" role="radiogroup" aria-label="Mode of collection">
                   <label class="co-opt"><input type="radio" name="delivery_option" value="collect" checked>
                     <span class="co-opt-body"><span class="co-opt-art">${trCollectArt()}</span><span class="co-opt-name">Self-Collection</span></span></label>
                   <label class="co-opt${transportOn ? "" : " is-off"}"${transportOn ? "" : ` title="${escapeHtml(quote.transport.reason || "Not available right now")}"`}><input type="radio" name="delivery_option" value="transport" ${transportOn ? "" : "disabled"}>
@@ -165,6 +165,7 @@
                   <div>
                     <div data-dest-map></div>
                     <p class="co-route" data-route-note hidden></p>
+                    <p class="co-estimate" data-estimate hidden></p>
                     <p class="field-error hidden" data-error-for="dest_point"></p>
                   </div>
                   <div data-journeys></div>
@@ -174,7 +175,7 @@
               <section class="checkout-section">
                 <h2>Choose Payment Method</h2>
                 ${methods.length ? `
-                <div class="co-opts co-pay-opts" data-logo-group role="radiogroup" aria-label="Payment method">
+                <div class="co-opts co-pay-opts co-seg co-seg-pay" data-logo-group role="radiogroup" aria-label="Payment method">
                   ${payTiles().map(([key, name]) => `<label class="co-opt op-${key}" title="${escapeHtml(name)}"><input type="radio" name="mobile_operator" value="${key}">
                     <span class="co-opt-body"><span class="op-mark">${(key === "card" ? ["visa", "mastercard"] : [key]).map((l) => payLogo(l, "", "op-logo")).join("")}</span><span class="co-opt-name">${escapeHtml(key === "card" ? "Visa / Mastercard" : name)}</span></span></label>`).join("")}
                 </div>
@@ -197,7 +198,7 @@
               <div class="co-terms">
                 <label class="co-terms-box">
                   <input type="checkbox" name="accept_terms" value="1">
-                  <span>I accept the <a href="/terms" target="_blank" rel="noopener">Terms</a></span>
+                  <span>I accept the <a href="/terms" target="_blank" rel="noopener">Terms and Conditions</a></span>
                 </label>
                 <p class="field-error hidden" data-error-for="accept_terms"></p>
               </div>
@@ -212,7 +213,7 @@
               </div>
               <ul class="co-lines">${quote.items.map(summaryLine).join("")}</ul>
               <div class="co-breakdown" data-breakdown hidden></div>
-              <div class="buy-total" data-total-line><span>Total</span><strong>${kwacha(quote.total)}</strong></div>
+              <div class="buy-total" data-total-line><span>Total:</span><strong>${kwacha(quote.total)}</strong></div>
               <button type="submit" class="btn-checkout btn-lg w-full checkout-submit-desktop" data-submit></button>
             </aside>
           </form>`;
@@ -243,14 +244,21 @@
           const totalLine = form.querySelector("[data-total-line]");
           const tq = tstate.quote;
           if (delivery() === "transport" && tq && tq.available) {
-            box.innerHTML = `<div><span>Products</span><span>${kwacha(tq.product_total)}</span></div>
-              <div><span>Transport</span><span>${kwacha(tq.transport_total)}</span></div>
-              <div class="co-grand"><span>Total to pay</span><span>${kwacha(tq.grand_total)}</span></div>`;
+            box.innerHTML = `<div><span>Items:</span><span>${kwacha(tq.product_total)}</span></div>
+              <div><span>Delivery:</span><span>${kwacha(tq.transport_total)}</span></div>
+              <div class="co-grand"><span>Total:</span><span>${kwacha(tq.grand_total)}</span></div>`;
             box.hidden = false;
             totalLine.hidden = true;
           } else {
             box.hidden = true;
             totalLine.hidden = false;
+          }
+          // "Delivery Estimate: K 50" under the map.
+          const est = form.querySelector("[data-estimate]");
+          if (est) {
+            const on = delivery() === "transport" && tq && tq.available;
+            est.hidden = !on;
+            est.innerHTML = on ? `Delivery Estimate: <b>${kwacha(tq.transport_total)}</b>` : "";
           }
           paintSubmit();
         };

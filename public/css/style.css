@@ -8036,9 +8036,68 @@ main.has-view ~ * .tp-switch, body:has(main.has-view) .portal-hero .tp-switch { 
 .co-pay-opts.has-logos .op-mark { height: 30px; }
 .co-pay-opts.has-logos .op-logo { height: 24px; max-width: 40px; }
 /* Payment logos stay in colour; the chosen one is underlined in green. */
-.co-pay-opts .co-opt-body { position: relative; padding-bottom: 8px; }
-.co-pay-opts .co-opt:has(input:checked) .co-opt-body::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 36px; height: 3px; margin-left: -18px; border-radius: 3px; background: #16a34a; }
 .co-pencil { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 999px; border: 0; background: none; color: #166534; cursor: pointer; }
 .co-pencil:hover { background: #f0fdf4; }
 .co-pencil:focus-visible { outline: 2px solid #65a30d; outline-offset: 2px; }
 .co-pencil svg { width: 18px; height: 18px; }
+
+/* ---- Checkout, restyled (segmented choices, summary with Items/Delivery/Total) ---- */
+body:has(#checkout-form) { background: #f7f6f0; }
+#checkout-form .co-card, #checkout-form .cart-summary { border-radius: 16px; border-color: #e7e5dc; box-shadow: 0 1px 3px rgba(20, 30, 10, 0.05); }
+#checkout-form .cart-summary { padding: 22px; }
+/* Segmented choices: one rounded box, options side by side, icon beside the name. */
+.co-seg { display: flex; align-items: stretch; gap: 0; border: 1px solid #e5e7eb; border-radius: 12px; background: #fff; }
+.co-seg .co-opt, .co-seg .co-opt:first-child { flex: 1 1 0; min-width: 0; justify-content: flex-start; padding: 12px 14px; border: 0; border-radius: 0; font-size: 15px; font-weight: 600; color: #1f2937; }
+.co-seg .co-opt-body { flex-direction: row; align-items: center; gap: 10px; text-align: left; }
+.co-seg .co-opt-name { flex-direction: column; }
+.co-seg .co-opt-art { width: 40px; height: 26px; }
+.co-seg .co-opt-art .tp-van { max-width: 40px; }
+.co-seg .co-opt:not(:has(input:checked)) .co-opt-art { filter: none; opacity: 1; }
+.co-seg .co-opt:not(.is-off):hover .co-opt-name { color: #166534; }
+/* Mode Of Collection: the chosen one filled light green with a green outline. */
+.co-seg-collect { padding: 3px; gap: 3px; }
+.co-seg-collect .co-opt + .co-opt { border-left: 0; }
+.co-seg-collect .co-opt { border-radius: 10px; }
+.co-seg-collect .co-opt:has(input:checked) { background: #f0fdf4; box-shadow: inset 0 0 0 1.5px #16a34a; color: #14532d; }
+/* Choose Payment Method: logo and name, dividers between, the chosen one with
+   a cream fill and a green bar along its bottom. */
+.co-seg-pay { overflow: hidden; }
+.co-seg-pay .co-opt { position: relative; justify-content: center; }
+.co-seg-pay .co-opt + .co-opt { border-left: 1px solid #e5e7eb; }
+.co-seg-pay .co-opt:has(input:checked) { background: #fbfaf3; color: #111827; }
+.co-seg-pay .co-opt:has(input:checked)::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #15803d; }
+.co-pay-opts.co-seg-pay.has-logos .co-opt-name { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; }
+.co-seg-pay .op-mark, .co-pay-opts.co-seg-pay.has-logos .op-mark { width: auto; min-width: 0; height: 24px; }
+.co-seg-pay .op-logo, .co-pay-opts.co-seg-pay.has-logos .op-logo { height: 22px; max-width: 34px; }
+.co-seg-pay .co-opt-body { gap: 8px; }
+.co-pay-opts.co-seg-pay .co-opt { font-size: 14.5px; padding: 12px 10px; }
+/* Under the map: the delivery estimate, on the right. */
+.co-estimate { margin: 8px 0 0; text-align: right; font-size: 14.5px; color: #374151; }
+.co-estimate b { color: #111827; }
+/* Your Order: rows with values in bold; dashed lines between the parts. */
+#checkout-form .cart-summary .co-thumb { width: 48px; height: 48px; border-radius: 8px; }
+#checkout-form .cart-summary .co-line { grid-template-columns: 48px minmax(0, 1fr) auto; gap: 12px; }
+#checkout-form .cart-summary .co-info b { font-size: 15px; font-weight: 600; }
+#checkout-form .cart-summary .co-info small { font-size: 13.5px; }
+#checkout-form .cart-summary .co-price { font-size: 15px; font-weight: 600; }
+#checkout-form .cart-summary .co-breakdown { margin-top: 16px; padding-top: 14px; border-top: 1px dashed #d6d3c7; gap: 8px; font-size: 15px; }
+#checkout-form .cart-summary .co-breakdown div span:last-child { font-weight: 700; color: #111827; }
+#checkout-form .cart-summary .co-breakdown .co-grand { margin-top: 6px; padding-top: 14px; border-top: 1px dashed #d6d3c7; font-size: 17px; }
+#checkout-form .cart-summary .buy-total { border-top-style: dashed; border-top-color: #d6d3c7; font-size: 17px; font-weight: 700; color: #111827; }
+#checkout-form .cart-summary .buy-total strong { font-size: 18px; }
+#checkout-form .co-terms-box { border: 0; background: none; padding: 4px 0; font-size: 15px; }
+#checkout-form .co-terms-box:has(input:checked) { background: none; }
+#checkout-form .co-terms-box a { color: #111827; font-weight: 500; }
+/* The pay button: solid green. */
+#checkout-form .btn-checkout, .checkout-bar .btn-checkout { background: #16a34a !important; color: #fff !important; border-radius: 999px !important; box-shadow: 0 6px 16px -8px rgba(22, 163, 74, 0.6); }
+#checkout-form .btn-checkout:hover:not(:disabled), .checkout-bar .btn-checkout:hover:not(:disabled) { background: #15803d !important; filter: none; }
+#checkout-form .btn-checkout .btn-spinner { border-color: rgba(255, 255, 255, .35) !important; border-top-color: #fff !important; }
+/* Province (a list) and District the same height. */
+#checkout-form .co-delivery-panel .field-input { height: 46px; }
+@media (max-width: 480px) {
+  .co-seg .co-opt, .co-seg .co-opt:first-child { padding: 10px 8px; font-size: 13.5px; }
+  .co-seg .co-opt-body { gap: 6px; }
+  .co-seg .co-opt-art { width: 32px; }
+  .co-pay-opts.co-seg-pay .co-opt { font-size: 12.5px; padding: 10px 6px; }
+  .co-seg-pay .co-opt-body { flex-direction: column; gap: 4px; text-align: center; }
+}
