@@ -8109,3 +8109,7 @@ body:has(#checkout-form) { background: #f7f6f0; }
   .co-map-foot .co-route-key .tr-mapflag { width: 12px; height: 15px; flex-basis: 12px; }
   .co-map-foot .co-estimate { font-size: 12.5px; white-space: nowrap; }
 }
+/* The key: pin and flag centred on their words (no ground shadow at this size). */
+.co-route-key > span { display: inline-flex; align-items: center; gap: 4px; line-height: 1.2; }
+.co-route-key .tr-mapflag { display: block; width: 14px; height: 17px; flex: 0 0 14px; filter: none; }
+.co-route-key .tr-mapflag ellipse { display: none; }

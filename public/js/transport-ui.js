@@ -385,20 +385,39 @@ async function trPointPicker(holder, opts = {}) {
   const clearAccuracy = () => { if (accuracyCircle) { accuracyCircle.remove(); accuracyCircle = null; } say(hint.textContent); };
   if (map) map.on("click", clearAccuracy);
   const describe = (m) => (m < 1000 ? `about ${Math.max(5, Math.round(m / 5) * 5)} m` : `about ${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`);
-  const showFix = (pos, final) => {
-    const c = pos.coords;
-    const acc = Number(c.accuracy) || 0;
-    set(c.latitude, c.longitude, { zoom: acc <= 150 ? 18 : acc <= 1500 ? 15 : acc <= 8000 ? 13 : 11, source: "locate", quiet: true });
+  const phone = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "");
+  let lastZoomTier = null;
+  // fix: { lat, lng, acc }. The map zooms only when the accuracy moves to
+  // another level (rough -> street -> exact), so it doesn't jump with every reading.
+  const showFix = (fix, final) => {
+    const acc = fix.acc;
+    const tier = acc <= 150 ? 18 : acc <= 1500 ? 15 : acc <= 8000 ? 13 : 11;
+    set(fix.lat, fix.lng, { pan: tier !== lastZoomTier || final, zoom: tier, source: "locate", quiet: true });
+    lastZoomTier = tier;
     if (map) {
-      if (accuracyCircle) accuracyCircle.setLatLng([c.latitude, c.longitude]).setRadius(acc);
-      else accuracyCircle = L.circle([c.latitude, c.longitude], { radius: acc, color: "#2563eb", weight: 1, fillOpacity: 0.08, interactive: false }).addTo(map);
+      if (accuracyCircle) accuracyCircle.setLatLng([fix.lat, fix.lng]).setRadius(acc);
+      else accuracyCircle = L.circle([fix.lat, fix.lng], { radius: acc, color: "#2563eb", weight: 1, fillOpacity: 0.08, interactive: false }).addTo(map);
     }
     const rough = acc > 100;
+    const help = phone
+      ? "Turn on location and Precise Location for your browser in your phone's settings, step outside or near a window, then try again, or drag the pin to the exact spot."
+      : "Computers estimate it from the internet connection. Use your phone for an exact location, or drag the pin to the exact spot.";
     say(acc > 1000
-      ? `Your device only knows roughly where you are (within ${describe(acc)})${final ? "" : ", still trying…"}. Computers and phones with location (GPS) off estimate it from the internet connection. Turn on location or drag the pin to the exact spot.`
+      ? `Your device only knows roughly where you are (within ${describe(acc)})${final ? "" : ", still trying…"}. ${help}`
       : rough
-        ? `Your location is approximate (within ${describe(acc)})${final ? "" : ", improving…"}. Check the pin and drag it to the exact spot.`
-        : `Pin placed at your location (accurate to ${describe(acc)})${final ? "" : ", improving…"}. Drag it if needed.`, rough);
+        ? `Your location is approximate (within ${describe(acc)})${final ? `. ${help}` : ", improving…"}`
+        : `Pin placed at your location (accurate to ±${Math.round(acc)} m)${final ? "" : ", improving…"}. Drag it if needed.`, rough);
+  };
+  // Several good readings averaged, the more precise ones counting more
+  // (GPS wanders a few metres from reading to reading).
+  const blend = (fixes) => {
+    const best = Math.min(...fixes.map((f) => f.acc));
+    const good = fixes.filter((f) => f.acc <= Math.max(best * 1.5, best + 5)).slice(-6);
+    let w = 0;
+    let lat = 0;
+    let lng = 0;
+    good.forEach((f) => { const k = 1 / (f.acc * f.acc); w += k; lat += f.lat * k; lng += f.lng * k; });
+    return { lat: lat / w, lng: lng / w, acc: best, n: good.length };
   };
   const locate = (btn) => {
     if (!window.isSecureContext) return showNotification("Your location can only be used on the secure (https) address of the site. Place the pin on the map instead.", "error");
@@ -408,10 +427,13 @@ async function trPointPicker(holder, opts = {}) {
     const wide = "locateBtn" in btn.dataset;
     btn.innerHTML = wide ? `<span class="btn-spinner"></span><span>Finding Your Location…</span>` : `<span class="btn-spinner"></span>`;
     if (!wide) btn.setAttribute("aria-label", "Finding your location…");
-    let best = null;
+    const fixes = [];
+    let unavailable = false;
     let done = false;
     let watch = null;
+    lastZoomTier = null;
     const started = Date.now();
+    const current = () => (fixes.length ? blend(fixes) : null);
     // keep: false when the person moved the pin themselves meanwhile.
     const finish = (keep = true) => {
       if (done) return;
@@ -421,36 +443,63 @@ async function trPointPicker(holder, opts = {}) {
       btn.disabled = false;
       btn.innerHTML = label;
       if (!wide) btn.setAttribute("aria-label", "Go to my current location");
-      if (best && keep) showFix(best, true);
+      const fix = current();
+      if (fix && keep) showFix(fix, true);
     };
     stopLocating = () => finish(false);
+    // Good enough yet? Checked with each reading and every second (a still
+    // phone may not send new readings).
+    const check = () => {
+      const fix = current();
+      if (!fix || done) return;
+      const t = Date.now() - started;
+      if ((fix.acc <= 10 && fix.n >= 3) || (fix.acc <= 20 && t > 10000) || (fix.acc <= 35 && t > 20000)) finish();
+    };
+    const ticker = setInterval(() => { if (done) clearInterval(ticker); else check(); }, 1000);
     // Phones first give a rough position from the mobile network, then GPS
-    // once it locks on (it can take 20 seconds or more). Keep the best one,
-    // and stop once it is precise or after 30 seconds.
+    // once it locks on (it can take 20 seconds or more); fresh readings only
+    // (maximumAge 0). It stops once the position is exact
+    // (10 m, from a few readings), or good enough after a while (20 m after
+    // 10 s, 35 m after 20 s), and at the latest after 45 s.
     watch = navigator.geolocation.watchPosition(
       (pos) => {
         if (done) return;
-        if (!best || pos.coords.accuracy < best.coords.accuracy) { best = pos; showFix(pos, false); }
-        const acc = best.coords.accuracy;
-        if (acc <= 20 || (acc <= 50 && Date.now() - started > 8000)) finish();
+        const acc = Number(pos.coords.accuracy) || 9999;
+        fixes.push({ lat: pos.coords.latitude, lng: pos.coords.longitude, acc, at: pos.timestamp || Date.now() });
+        showFix(current(), false);
+        check();
       },
       (err) => {
         if (done) return;
-        if (best) return finish();
+        // "Position unavailable" / "timeout" can come between readings while
+        // GPS locks on: keep listening (the 45 s limit still ends it). Only a
+        // refusal (or nothing at all yet on a timeout) stops it here.
+        if (err.code === 2 && !fixes.length) unavailable = true;
+        if (err.code !== 1 && (fixes.length || err.code === 2)) return;
+        if (fixes.length) return finish();
         finish();
         const why = {
           1: "Location is blocked for this site. Allow it in your browser (tap the lock or settings icon next to the address), then try again.",
           2: "Your device couldn't work out where it is. Turn on location (GPS) in your phone's settings, or place the pin on the map.",
-          3: "Finding your location took too long. Try again, or place the pin on the map.",
+          3: "Finding your location took too long. Step outside or near a window and try again, or place the pin on the map.",
         }[err.code] || "We couldn't get your location. Place the pin on the map instead.";
         showNotification(why, "error");
       },
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 45000 },
     );
+    const noFix = () => {
+      finish();
+      showNotification(phone
+        ? "Your phone couldn't work out where it is. Turn on location (GPS) and Precise Location for your browser, then try again, or place the pin on the map."
+        : "This device couldn't work out where it is. Use your phone, or place the pin on the map.", "error");
+    };
+    // Nothing at all after 15 s with the device saying it can't tell: stop.
+    setTimeout(() => { if (!done && !fixes.length && unavailable) noFix(); }, 15000);
     setTimeout(() => {
       if (done) return;
-      if (best) finish();
-    }, 30000);
+      if (fixes.length) finish();
+      else noFix();
+    }, 45000);
   };
   holder.querySelector("[data-locate]")?.addEventListener("click", (e) => locate(e.currentTarget));
   const search = holder.querySelector("[data-search]");
