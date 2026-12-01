@@ -115,7 +115,7 @@
                     <p class="font-bold text-gray-900 truncate">${escapeHtml(buyer.full_name)}</p>
                     <p class="text-sm text-gray-600 truncate" data-who-phone>${escapeHtml(buyer.phone || buyer.email)}</p>
                   </div>
-                  <button type="button" class="acc-link text-sm" data-change-phone>Change</button>
+                  <button type="button" class="co-pencil" data-change-phone title="Change the phone number" aria-label="Change the phone number">${uiIcon("edit")}</button>
                 </div>
                 <input type="hidden" name="full_name" value="${escapeHtml(buyer.full_name)}">
                 <input type="hidden" name="email" value="${escapeHtml(buyer.email)}">
@@ -208,7 +208,7 @@
             <aside class="cart-summary">
               <div class="flex items-center justify-between mb-3">
                 <h2 class="!mb-0">Your Order</h2>
-                <a href="/cart" class="text-sm font-semibold text-green-800 hover:underline">Edit Cart</a>
+                <a href="/cart" class="co-pencil" title="Edit cart" aria-label="Edit cart">${uiIcon("edit")}</a>
               </div>
               <ul class="co-lines">${quote.items.map(summaryLine).join("")}</ul>
               <div class="co-breakdown" data-breakdown hidden></div>
