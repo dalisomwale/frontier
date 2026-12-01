@@ -193,7 +193,9 @@ async function plan(items, dest, { checkProviders = true, size = null } = {}) {
     groups,
     vehicle_size: ok ? chosen : null,
     size_options: core.SIZES.map((x) => ({
-      ...x,
+      key: x.key,
+      label: x.label,
+      art: x.art,
       range: core.sizeRanges(settings.max_kg)[x.key],
       available: ok && possible.includes(x.key),
       fee_total: ok && possible.includes(x.key) ? totalFor(x.key) : null,

@@ -898,41 +898,44 @@ router.put("/settings", async (req, res, next) => {
     if (!Number.isFinite(stale) || stale < 2 || stale > 720) errors.gps_stale_minutes = "From 2 to 720 minutes.";
     if (!Number.isFinite(pct) || pct < 0 || pct > 100) errors.commission_pct = "From 0 to 100.";
     if (!Number.isFinite(autoHours) || autoHours < 0 || autoHours > 168) errors.auto_complete_hours = "From 0 (straight away) to 168 hours.";
-    // Each vehicle size's price, as a percentage of the distance price (left out: unchanged).
-    const sizePct = {};
-    for (const k of core.SIZE_KEYS) {
-      const raw = b[`size_pct_${k}`];
-      if (raw === undefined || raw === "") continue;
-      const v = Number(raw);
-      if (!Number.isFinite(v) || v < 1 || v > 1000) errors[`size_pct_${k}`] = "From 1% to 1000%.";
-      else sizePct[`size_pct_${k}`] = String(Math.round(v * 100) / 100);
-    }
-    // What each size carries: cap_<size>_<load> fields (left out: unchanged).
-    const current = (await core.getSettings()).capacity;
-    let capChanged = false;
-    const capacity = {};
-    for (const size of core.SIZE_KEYS) {
-      capacity[size] = {};
-      for (const { key } of core.LOAD_CLASSES) {
-        const raw = b[`cap_${size}_${key}`];
-        if (raw === undefined || raw === "") { capacity[size][key] = current[size][key]; continue; }
-        const v = Number(raw);
-        if (!Number.isFinite(v) || v < 0 || v > 100000) errors[`cap_${size}_${key}`] = "0 or more.";
-        else { capacity[size][key] = Math.floor(v); capChanged = true; }
+    // Each vehicle type's price (% of the distance price), weight limit and
+    // room: size_pct_<type>, kg_<type>, cap_<type>_<load> (left out: unchanged).
+    const settingsNow = await core.getSettings();
+    const typeChanges = {};
+    const change = (k) => (typeChanges[k] = typeChanges[k] || {});
+    const kgOf = {};
+    for (const t of core.ALL_TYPES.values()) {
+      const k = t.key;
+      const rawPct = b[`size_pct_${k}`];
+      if (rawPct !== undefined && rawPct !== "") {
+        const v = Number(rawPct);
+        if (!Number.isFinite(v) || v < 1 || v > 1000) errors[`size_pct_${k}`] = "From 1% to 1000%.";
+        else change(k).price_pct = Math.round(v * 100) / 100;
       }
+      const rawKg = b[`kg_${k}`];
+      kgOf[k] = settingsNow.max_kg[k];
+      if (rawKg !== undefined && rawKg !== "") {
+        const v = Number(rawKg);
+        if (!Number.isFinite(v) || v <= 0 || v > 200000) errors[`kg_${k}`] = "More than 0 kg.";
+        else { change(k).max_kg = Math.round(v * 100) / 100; kgOf[k] = change(k).max_kg; }
+      }
+      const cap = { ...settingsNow.capacity[k] };
+      let capChanged = false;
+      for (const { key } of core.LOAD_CLASSES) {
+        const raw = b[`cap_${k}_${key}`];
+        if (raw === undefined || raw === "") continue;
+        const v = Number(raw);
+        if (!Number.isFinite(v) || v < 0 || v > 100000) errors[`cap_${k}_${key}`] = "0 or more.";
+        else { cap[key] = Math.floor(v); capChanged = true; }
+      }
+      if (capChanged) change(k).capacity = cap;
     }
-    // Each size's weight limit (kg_<size>), growing with the size.
-    const maxKg = {};
-    let kgChanged = false;
-    const before = (await core.getSettings()).max_kg;
-    let last = 0;
-    for (const k of core.SIZE_KEYS) {
-      const raw = b[`kg_${k}`];
-      const v = raw === undefined || raw === "" ? before[k] : Number(raw);
-      if (raw !== undefined && raw !== "") kgChanged = true;
-      if (!Number.isFinite(v) || v <= 0 || v > 200000) errors[`kg_${k}`] = "More than 0 kg.";
-      else if (v <= last) errors[`kg_${k}`] = "More than the smaller size.";
-      else { maxKg[k] = Math.round(v); last = v; }
+    // Types are ordered by weight limit, so no two can have the same one.
+    const seen = new Map();
+    for (const t of core.ALL_TYPES.values()) {
+      const kg = Number(kgOf[t.key]);
+      if (seen.has(kg) && !errors[`kg_${t.key}`]) errors[`kg_${t.key}`] = `Same as ${seen.get(kg)}: each type needs its own weight limit.`;
+      seen.set(kg, t.label);
     }
     // The weight ranges sellers choose from, for each kind of animal: where
     // each range ends, e.g. "100, 200, 350" (feed: the bag sizes).
@@ -964,12 +967,120 @@ router.put("/settings", async (req, res, next) => {
       frontier_pickup_phone: clip(b.frontier_pickup_phone, 30),
       frontier_pickup_lat: point ? String(point.lat) : "",
       frontier_pickup_lng: point ? String(point.lng) : "",
-      ...sizePct,
-      ...(capChanged ? { size_capacity: JSON.stringify(capacity) } : {}),
-      ...(kgChanged ? { size_max_kg: JSON.stringify(maxKg) } : {}),
       ...(boundsChanged ? { weight_bounds: JSON.stringify(allBounds) } : {}),
     });
-    res.json({ success: true, message: "Transport settings saved.", data: saved });
+    if (Object.keys(typeChanges).length) await core.saveTypeLimits(typeChanges);
+    res.json({ success: true, message: "Transport settings saved.", data: Object.keys(typeChanges).length ? await core.getSettings() : saved });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ---------------------------------------------------------- vehicle types
+// Frontier's vehicle types: every type (hidden ones too) with how many
+// vehicles and deliveries use it.
+async function typeList() {
+  await core.loadTypes(pool, { force: true });
+  const [used] = await pool.query(
+    `SELECT size_class AS k, SUM(removed_at IS NULL) AS vehicles, 0 AS deliveries FROM transport_vehicles GROUP BY size_class
+     UNION ALL SELECT vehicle_size AS k, 0, COUNT(*) FROM transport_bookings GROUP BY vehicle_size`,
+  );
+  const count = (k, f) => used.filter((u) => u.k === k).reduce((n, u) => n + Number(u[f] || 0), 0);
+  const ranges = core.sizeRanges((await core.getSettings()).max_kg);
+  return [...core.ALL_TYPES.values()].map((t) => ({
+    key: t.key, label: t.label, art: t.art, max_kg: t.max_kg, price_pct: t.price_pct, active: t.active,
+    range: t.active ? ranges[t.key] : null, vehicles: count(t.key, "vehicles"), deliveries: count(t.key, "deliveries"),
+  }));
+}
+function typeFields(b, { partial = false } = {}) {
+  const errors = {};
+  const out = {};
+  if (!partial || b.label !== undefined) {
+    const label = text(b.label, 40);
+    if (!label || label.length < 2) errors.label = "Enter the type's name, e.g. Tractor and Trailer.";
+    else if ([...core.ALL_TYPES.values()].some((t) => t.label.toLowerCase() === label.toLowerCase() && t.key !== b.key)) errors.label = "There's already a type with this name.";
+    else out.label = label;
+  }
+  if (!partial || b.art !== undefined) {
+    if (!core.ARTS.includes(b.art)) errors.art = "Choose a picture.";
+    else out.art = b.art;
+  }
+  if (!partial || b.max_kg !== undefined) {
+    const kg = Number(b.max_kg);
+    if (!Number.isFinite(kg) || kg <= 0 || kg > 200000) errors.max_kg = "The most it carries, in kg (more than 0).";
+    else if ([...core.ALL_TYPES.values()].some((t) => t.max_kg === kg && t.key !== b.key)) errors.max_kg = "Another type has this weight limit: each type needs its own.";
+    else out.max_kg = Math.round(kg * 100) / 100;
+  }
+  if (!partial || b.price_pct !== undefined) {
+    const pct = b.price_pct === undefined || b.price_pct === "" ? 100 : Number(b.price_pct);
+    if (!Number.isFinite(pct) || pct < 1 || pct > 1000) errors.price_pct = "From 1% to 1000%.";
+    else out.price_pct = pct;
+  }
+  if (Object.keys(errors).length) throw validationError(errors);
+  return out;
+}
+
+router.get("/vehicle-types", async (req, res, next) => {
+  try {
+    res.json({ success: true, data: await typeList(), arts: core.ARTS, load_classes: core.LOAD_CLASSES });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// A new type. Its room for each kind of animal starts as the next smaller
+// type's (or 0), to adjust in the table.
+router.post("/vehicle-types", async (req, res, next) => {
+  try {
+    await core.loadTypes(pool, { force: true });
+    const f = typeFields(req.body || {});
+    let key = f.label.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "").slice(0, 24) || "type";
+    for (let n = 2; core.ALL_TYPES.has(key); n++) key = `${key.replace(/_\d+$/, "")}_${n}`;
+    const smaller = [...core.ALL_TYPES.values()].filter((t) => t.max_kg < f.max_kg).pop();
+    const capacity = smaller ? smaller.capacity : core.capacityOf({}, key);
+    await pool.query(
+      "INSERT INTO transport_vehicle_types (type_key, label, art, max_kg, price_pct, capacity) VALUES (?, ?, ?, ?, ?, ?)",
+      [key, f.label, f.art, f.max_kg, f.price_pct, JSON.stringify(capacity)],
+    );
+    res.status(201).json({ success: true, message: `${f.label} added.`, data: await typeList() });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Rename, change the picture, or hide / show a type.
+router.put("/vehicle-types/:key", async (req, res, next) => {
+  try {
+    await core.loadTypes(pool, { force: true });
+    const t = core.ALL_TYPES.get(String(req.params.key));
+    if (!t) throw notFound("Vehicle type not found.");
+    const b = req.body || {};
+    const f = typeFields({ ...b, key: t.key }, { partial: true });
+    if (b.active !== undefined) {
+      f.is_active = b.active === true || b.active === "1" || b.active === 1 ? 1 : 0;
+      if (!f.is_active && core.SIZES.filter((x) => x.key !== t.key).length < 1) throw validationError({ active: "At least one type must stay offered." });
+    }
+    const sets = Object.keys(f);
+    if (sets.length) await pool.query(`UPDATE transport_vehicle_types SET ${sets.map((c) => `${c} = ?`).join(", ")} WHERE type_key = ?`, [...sets.map((c) => f[c]), t.key]);
+    const list = await typeList();
+    const now = list.find((x) => x.key === t.key);
+    res.json({ success: true, message: f.is_active === 0 ? `${now.label} is hidden.${now.vehicles ? ` Its ${now.vehicles} vehicle${now.vehicles === 1 ? "" : "s"} get no requests until moved to another type.` : ""}` : f.is_active === 1 ? `${now.label} is offered again.` : "Saved.", data: list });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Only a type no vehicle or delivery has used can be deleted (hide the others).
+router.delete("/vehicle-types/:key", async (req, res, next) => {
+  try {
+    const list = await typeList();
+    const t = list.find((x) => x.key === String(req.params.key));
+    if (!t) throw notFound("Vehicle type not found.");
+    const [[v]] = await pool.query("SELECT COUNT(*) AS n FROM transport_vehicles WHERE size_class = ?", [t.key]);
+    if (Number(v.n) || t.deliveries) throw new HttpError(409, `${t.label} has been used by vehicles or deliveries, so it's kept for their records. Hide it instead.`);
+    if (list.filter((x) => x.active && x.key !== t.key).length < 1) throw new HttpError(409, "At least one type must stay.");
+    await pool.query("DELETE FROM transport_vehicle_types WHERE type_key = ?", [t.key]);
+    res.json({ success: true, message: `${t.label} deleted.`, data: await typeList() });
   } catch (error) {
     next(error);
   }

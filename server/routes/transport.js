@@ -593,6 +593,7 @@ async function vehiclesOf(providerId, id = null) {
     vehicle_type: v.vehicle_type,
     size_class: v.size_class,
     size_label: core.sizeLabel(v.size_class),
+    size_art: (core.ALL_TYPES.get(v.size_class) || {}).art || null,
     capacity_note: v.capacity_note,
     status: v.status,
     busy_booking: v.busy_booking ? { id: v.busy_booking, reference: core.bookingRef(v.busy_booking) } : null,

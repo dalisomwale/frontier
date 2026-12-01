@@ -52,6 +52,11 @@
           </section>
         </div>
         <div class="space-y-4 min-w-0">
+          <section class="acc-card" id="types">
+            <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="txd-card-title !mb-0">Vehicle Types</h2><button type="button" class="acc-mini-btn" data-add-type>Add Type</button></div>
+            <p class="text-xs text-gray-500 mt-1 mb-3">The types transporters register their vehicles as, and orders are matched to. They're ordered by weight limit, lightest first. Set each one's price, weight and room in Settings below.</p>
+            <div data-type-list></div>
+          </section>
           <form class="acc-card" id="settings" novalidate>
             <h2 class="txd-card-title">Settings</h2>
             <label class="tp-switch"><input type="checkbox" name="enabled"><span>Offer transport at checkout</span></label>
@@ -216,6 +221,76 @@
         } catch (error) { showFieldErrors(f, error); showNotification(error.message, "error"); }
       });
 
+      // ------------------------------------------------ vehicle types
+      let types = [];
+      let arts = [];
+      async function loadTypes() {
+        const res = await adminApi("/api/admin/transport/vehicle-types");
+        types = res.data;
+        arts = res.arts;
+        paintTypes();
+      }
+      function paintTypes() {
+        const box = document.querySelector("[data-type-list]");
+        box.innerHTML = `<ul class="vt-list">${types.map((t) => `<li class="${t.active ? "" : "is-off"}">
+          <span class="vt-art">${trVehicleArt(t.art)}</span>
+          <span class="vt-name"><b>${escapeHtml(t.label)}</b><small>${t.active ? escapeHtml(t.range || "") : "Hidden"} · ${t.vehicles} vehicle${t.vehicles === 1 ? "" : "s"}</small></span>
+          <span class="vt-actions">
+            <button type="button" class="acc-mini-btn" data-type-edit="${escapeHtml(t.key)}">Edit</button>
+            <button type="button" class="acc-mini-btn" data-type-toggle="${escapeHtml(t.key)}">${t.active ? "Hide" : "Show"}</button>
+            ${t.vehicles || t.deliveries ? "" : `<button type="button" class="acc-mini-btn vt-del" data-type-delete="${escapeHtml(t.key)}">Delete</button>`}
+          </span></li>`).join("")}</ul>`;
+        const find = (k) => types.find((t) => t.key === k);
+        box.querySelectorAll("[data-type-edit]").forEach((b) => b.addEventListener("click", () => openType(find(b.dataset.typeEdit))));
+        box.querySelectorAll("[data-type-toggle]").forEach((b) => b.addEventListener("click", async () => {
+          const t = find(b.dataset.typeToggle);
+          if (t.active && !(await confirmAction({ title: `Hide ${t.label}?`, message: `It won't be offered for new vehicles or orders.${t.vehicles ? ` Its ${t.vehicles} vehicle${t.vehicles === 1 ? "" : "s"} get no delivery requests until moved to another type.` : ""}`, confirmText: "Hide" }))) return;
+          try {
+            const res = await withBusy(b, "Saving…", () => adminApi(`/api/admin/transport/vehicle-types/${encodeURIComponent(t.key)}`, { method: "PUT", body: { active: t.active ? 0 : 1 } }));
+            showNotification(res.message, "success");
+            types = res.data;
+            paintTypes();
+            loadSettings();
+          } catch (error) { showNotification(error.message, "error"); }
+        }));
+        box.querySelectorAll("[data-type-delete]").forEach((b) => b.addEventListener("click", async () => {
+          const t = find(b.dataset.typeDelete);
+          if (!(await confirmAction({ title: `Delete ${t.label}?`, message: "No vehicle or delivery has used it. This can't be undone.", confirmText: "Delete", variant: "danger" }))) return;
+          try {
+            const res = await withBusy(b, "Deleting…", () => adminApi(`/api/admin/transport/vehicle-types/${encodeURIComponent(t.key)}`, { method: "DELETE" }));
+            showNotification(res.message, "success");
+            types = res.data;
+            paintTypes();
+            loadSettings();
+          } catch (error) { showNotification(error.message, "error"); }
+        }));
+      }
+      // Add a type, or rename one / change its picture.
+      function openType(t) {
+        const artPick = arts.map((a) => `<label class="tp-size-opt"><input type="radio" name="art" value="${a}" ${(t ? t.art : "small") === a ? "checked" : ""}><span>${trVehicleArt(a)}</span></label>`).join("");
+        openFormModal({
+          title: t ? `Edit ${t.label}` : "Add Vehicle Type",
+          submitText: t ? "Save" : "Add Type",
+          body: `
+            ${field({ name: "label", label: "Name", value: t ? t.label : "", required: true, placeholder: "e.g. Tractor and Trailer", attrs: 'maxlength="40"' })}
+            <div><p class="field-label">Picture</p><div class="tp-sizes vt-arts">${artPick}</div><p class="field-error hidden" data-error-for="art"></p></div>
+            ${t ? "" : `<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              ${field({ name: "max_kg", label: "Weight it carries (kg)", type: "number", required: true, attrs: 'min="1" step="any"', help: "Its place in the order of types." })}
+              ${field({ name: "price_pct", label: "Price (% of the distance price)", type: "number", value: 100, attrs: 'min="1" max="1000" step="1"' })}
+            </div><p class="text-xs text-gray-500">Its room for each kind of animal starts as the next smaller type's. Adjust it in Settings.</p>`}`,
+          async onSubmit(form) {
+            const v = formValues(form);
+            const body = t ? { label: v.label, art: v.art } : { label: v.label, art: v.art, max_kg: v.max_kg, price_pct: v.price_pct };
+            const res = await adminApi(t ? `/api/admin/transport/vehicle-types/${encodeURIComponent(t.key)}` : "/api/admin/transport/vehicle-types", { method: t ? "PUT" : "POST", body });
+            showNotification(res.message, "success");
+            types = res.data;
+            paintTypes();
+            loadSettings();
+          },
+        });
+      }
+      document.querySelector("[data-add-type]").addEventListener("click", () => openType(null));
+
       async function loadSellers() {
         const rows = (await adminApi("/api/admin/transport/sellers")).data;
         const box = document.getElementById("seller-list");
@@ -251,7 +326,7 @@
 
       (async () => {
         await initAdminPage("transport-pricing");
-        await Promise.all([loadBands(), loadSettings(), loadSellers()]);
+        await Promise.all([loadBands(), loadSettings(), loadSellers(), loadTypes()]);
         if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
       })();
     </script>

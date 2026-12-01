@@ -238,7 +238,6 @@ function trFleetIcon(state = "available", title = "") {
     tooltipAnchor: [0, -14],
   });
 }
-const trSizeNames = (keys) => (keys || []).map((k) => ({ bike: "Bike", small: "Small", medium: "Medium", large: "Large", extra_large: "Extra Large" })[k] || k).join(", ");
 
 // The checkout map: transport providers available near the delivery point
 // (approximate spots, no names). Returns { refresh(point) }; onCount(n) is
@@ -263,7 +262,7 @@ function trNearbyFleet(map, { onCount } = {}) {
         layer.clearLayers();
         list.forEach((t) => {
           L.marker([t.lat, t.lng], { icon: trFleetIcon("available"), interactive: true, keyboard: false, zIndexOffset: -100 })
-            .bindTooltip(`Transporter available: ${escapeHtml(trSizeNames(t.sizes))}`, { direction: "top" })
+            .bindTooltip(`Transporter available: ${escapeHtml((t.size_labels || []).join(", "))}`, { direction: "top" })
             .addTo(layer);
         });
         if (onCount) onCount(list.length);
@@ -1056,7 +1055,7 @@ function trVehicleArt(key) {
     const cy = 44 - r, h = (r * 0.45).toFixed(1);
     return `<g class="tp-van-wheel"><circle cx="${cx}" cy="${cy}" r="${r}" fill="${T}"/><circle cx="${cx}" cy="${cy}" r="${h}" fill="#d1d5db"/><path d="M${cx - h} ${cy}h${h * 2}M${cx} ${cy - h}v${h * 2}" stroke="#6b7280" stroke-width="1"/></g>`;
   };
-  const art = {
+  const arts = {
     bike: {
       body: `<rect x="35" y="17" width="14" height="11" rx="1.5" fill="${GL}" stroke="${G}" stroke-width="1.5"/>
         <path d="M44 38L52 30H66L74 38" fill="none" stroke="${G}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
@@ -1092,7 +1091,8 @@ function trVehicleArt(key) {
         <rect x="82" y="29" width="34" height="5" rx="1.5" fill="${T}"/><rect x="111" y="25" width="3" height="2" fill="${LAMP}"/>`,
       wheels: [[13, 5.5], [25, 5.5], [37, 5.5], [93, 5.5], [106, 5.5]],
     },
-  }[key];
+  };
+  const art = arts[key] || (key ? arts.small : null);
   if (!art) return "";
   return `<svg class="tp-van" viewBox="0 0 120 48" aria-hidden="true" focusable="false">
     <line class="tp-van-road" x1="0" y1="46" x2="120" y2="46"/>
@@ -1103,7 +1103,7 @@ function trVehicleArt(key) {
 // group; the picked key is also copied into a [data-size-value] field inside
 // the nearest [data-size-pick] (for forms that read fields by data-f).
 function trSizeCards(sizes, { name = "size_class", current = "" } = {}) {
-  return `<div class="tp-sizes" role="radiogroup" aria-label="Vehicle size">${(sizes || []).map((x) => `<label class="tp-size-opt"><input type="radio" name="${name}" value="${x.key}" ${x.key === current ? "checked" : ""}><span>${trVehicleArt(x.key)}<b>${escapeHtml(x.label)}</b>${x.range ? `<small>${escapeHtml(x.range)}</small>` : ""}</span></label>`).join("")}</div>`;
+  return `<div class="tp-sizes" role="radiogroup" aria-label="Vehicle size">${(sizes || []).map((x) => `<label class="tp-size-opt"><input type="radio" name="${name}" value="${x.key}" ${x.key === current ? "checked" : ""}><span>${trVehicleArt(x.art || x.key)}<b>${escapeHtml(x.label)}</b>${x.range ? `<small>${escapeHtml(x.range)}</small>` : ""}</span></label>`).join("")}</div>`;
 }
 let trSizeSeq = 0;
 const trSizeName = () => `size_pick_${++trSizeSeq}`;

@@ -667,7 +667,7 @@
         rows.forEach((p) => {
           count[p.state] += 1;
           const vehicles = p.vehicles.length
-            ? `<ul>${p.vehicles.map((v) => `<li>${escapeHtml(v.type)} · ${escapeHtml(v.registration)}${v.size ? ` · ${escapeHtml(trSizeNames([v.size]))}` : ""}${!v.active ? " (inactive)" : v.busy ? " (on a delivery)" : ""}</li>`).join("")}</ul>`
+            ? `<ul>${p.vehicles.map((v) => `<li>${escapeHtml(v.type)} · ${escapeHtml(v.registration)}${v.size_label ? ` · ${escapeHtml(v.size_label)}` : ""}${!v.active ? " (inactive)" : v.busy ? " (on a delivery)" : ""}</li>`).join("")}</ul>`
             : "<small>No vehicles</small>";
           const pop = `<div class="fleet-pop"><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.phone)} · ${escapeHtml(p.place)}</small>
             <small>${FLEET_STATE[p.state][0]}${p.coverage_km ? ` · covers ${p.coverage_km} km` : ""}${p.status !== "approved" ? ` · ${escapeHtml(p.status)}` : ""}</small>

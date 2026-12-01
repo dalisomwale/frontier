@@ -447,7 +447,7 @@ app.use((err, req, res, next) => {
 // need db:setup.
 const LATE_TABLES = ["seller_password_resets", "seller_sessions", "seller_notifications", "inquiry_messages", "orders", "app_state", "checkouts", "transaction_events", "buyers", "buyer_tokens", "buyer_notifications", "order_receipt_photos",
   "transport_providers", "transport_provider_documents", "transport_provider_sessions", "transport_provider_resets", "transport_provider_notifications",
-  "transport_vehicles", "transport_vehicle_cargo", "transport_vehicle_files", "transport_drivers", "transport_price_bands", "transport_settings", "transport_bookings",
+  "transport_vehicles", "transport_vehicle_types", "transport_vehicle_cargo", "transport_vehicle_files", "transport_drivers", "transport_price_bands", "transport_settings", "transport_bookings",
   "transport_booking_orders", "transport_offers", "transport_quantities", "transport_submissions", "transport_photos", "transport_disputes",
   "transport_events", "transport_locations", "transport_ratings", "platform_ratings",
   "newsletter_subscribers", "newsletter_campaigns", "newsletter_sends"];
@@ -510,11 +510,11 @@ const LATE_COLUMNS = [
   ["transport_bookings", "handover_code", "CHAR(4) NULL AFTER on_hold"],
   ["transport_bookings", "handover_failures", "TINYINT UNSIGNED NOT NULL DEFAULT 0 AFTER handover_code"],
   ["transport_bookings", "handover_locked_until", "DATETIME NULL AFTER handover_failures"],
-  ["transport_vehicles", "size_class", "ENUM('bike', 'small', 'medium', 'large', 'extra_large') NULL AFTER vehicle_type"],
+  ["transport_vehicles", "size_class", "VARCHAR(30) NULL AFTER vehicle_type"],
   ["transport_vehicles", "removed_at", "DATETIME NULL AFTER status"],
   ["livestock", "weight_min", "DECIMAL(8,2) NULL AFTER age_months"],
   ["livestock", "weight_max", "DECIMAL(8,2) NULL AFTER weight_min"],
-  ["transport_bookings", "vehicle_size", "ENUM('bike', 'small', 'medium', 'large', 'extra_large') NULL AFTER cargo_summary"],
+  ["transport_bookings", "vehicle_size", "VARCHAR(30) NULL AFTER cargo_summary"],
   ["transport_providers", "preferred_coverage_km", "DECIMAL(7,1) NULL AFTER coverage_active"],
   ["transport_providers", "preferred_coverage_at", "DATETIME NULL AFTER preferred_coverage_km"],
   ["transport_bookings", "driver_id", "INT UNSIGNED NULL AFTER vehicle_id, ADD INDEX idx_tb_driver (driver_id, status)"],
@@ -552,14 +552,20 @@ async function ensureLateTables() {
       console.error(`Could not change livestock.${column}: ${error.message}. Run: npm run db:setup`);
     }
   }
-  // The Bike vehicle size was added later.
+  // Vehicle types are managed by Frontier (transport_vehicle_types): the type
+  // columns hold any type's key rather than a fixed list.
   for (const [table, column] of [["transport_vehicles", "size_class"], ["transport_bookings", "vehicle_size"]]) {
     try {
       const [[col]] = await pool.query("SELECT COLUMN_TYPE AS type FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?", [table, column]);
-      if (col && !col.type.includes("'bike'")) await pool.query(`ALTER TABLE ${table} MODIFY ${column} ENUM('bike', 'small', 'medium', 'large', 'extra_large') NULL`);
+      if (col && /^enum/i.test(col.type)) await pool.query(`ALTER TABLE ${table} MODIFY ${column} VARCHAR(30) NULL`);
     } catch (error) {
-      console.error(`Could not add the Bike size to ${table}.${column}: ${error.message}. Run: npm run db:setup`);
+      console.error(`Could not change ${table}.${column}: ${error.message}. Run: npm run db:setup`);
     }
+  }
+  try {
+    await require("./lib/transport/core").loadTypes(pool, { force: true });
+  } catch (error) {
+    console.error(`Could not load the vehicle types: ${error.message}`);
   }
   // Listings published before went_live_at existed count as having gone live.
   try {

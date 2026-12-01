@@ -580,7 +580,7 @@ CREATE TABLE IF NOT EXISTS transport_vehicles (
   registration   VARCHAR(30) NOT NULL,
   vehicle_type   VARCHAR(60) NOT NULL,
   -- Small, Medium, Large or Extra Large: what buyers choose at checkout.
-  size_class     ENUM('bike', 'small', 'medium', 'large', 'extra_large') NULL,
+  size_class     VARCHAR(30) NULL,
   capacity_note  VARCHAR(255) NULL,
   status         ENUM('active', 'inactive') NOT NULL DEFAULT 'active',
   -- Deleted by the provider but used on past deliveries (kept for their records).
@@ -591,6 +591,21 @@ CREATE TABLE IF NOT EXISTS transport_vehicles (
     REFERENCES transport_providers(id) ON DELETE CASCADE,
   UNIQUE KEY uq_tv_registration (registration),
   INDEX idx_tv_provider (provider_id, status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Vehicle types (sizes), managed by Frontier (Admin > Transport pricing).
+-- Ordered by max_kg, lightest first. capacity: JSON, the most of each kind
+-- of animal (and bags of feed) one vehicle has room for. art: which picture.
+CREATE TABLE IF NOT EXISTS transport_vehicle_types (
+  type_key    VARCHAR(30) NOT NULL PRIMARY KEY,
+  label       VARCHAR(40) NOT NULL,
+  art         VARCHAR(20) NOT NULL DEFAULT 'small',
+  max_kg      DECIMAL(10,2) NOT NULL,
+  price_pct   DECIMAL(6,2) NOT NULL DEFAULT 100,
+  capacity    TEXT NULL,
+  is_active   TINYINT(1) NOT NULL DEFAULT 1,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS transport_vehicle_cargo (
@@ -705,7 +720,7 @@ CREATE TABLE IF NOT EXISTS transport_bookings (
   platform_commission      DECIMAL(12,2) NOT NULL DEFAULT 0,
   provider_earning         DECIMAL(12,2) NOT NULL DEFAULT 0,
   cargo_summary            VARCHAR(500) NULL,
-  vehicle_size             ENUM('bike', 'small', 'medium', 'large', 'extra_large') NULL,
+  vehicle_size             VARCHAR(30) NULL,
   status                   VARCHAR(30) NOT NULL DEFAULT 'pending_payment',
   provider_id              INT UNSIGNED NULL,
   vehicle_id               INT UNSIGNED NULL,

@@ -86,17 +86,86 @@ const DEFAULT_SETTINGS = {
   size_max_kg: "",
 };
 
-// Vehicle sizes: providers give each vehicle one; buyers choose one at
-// checkout. hint: example vehicles of that size.
-const SIZES = [
-  { key: "bike", label: "Bike", hint: "Motorbike, Cargo Tricycle, Bicycle with Carrier" },
-  { key: "small", label: "Small", hint: "Pickup, Panel Van, Minibus" },
-  { key: "medium", label: "Medium", hint: "Mitsubishi Canter, Toyota Dyna, Isuzu NPR" },
-  { key: "large", label: "Large", hint: "Isuzu FTR, UD Truck, Hino 500" },
-  { key: "extra_large", label: "Extra Large", hint: "Horse and Trailer, Interlink, Flatbed Trailer" },
+// ------------------------------------------------------- vehicle types
+// Providers give each vehicle a type (size); buyers' orders are matched to
+// one. Frontier manages them (Admin > Transport pricing): name, picture,
+// weight limit, price and room. Ordered by weight limit, lightest first:
+// that order is what "bigger" means. Hidden types aren't offered for new
+// vehicles or orders; their vehicles get no requests until moved.
+// SIZES / SIZE_KEYS: the types offered now, kept up to date in place (the
+// same arrays everywhere); ALL_TYPES: every type, hidden ones too.
+const ARTS = ["bike", "small", "medium", "large", "extra_large"];
+const DEFAULT_TYPES = [
+  { key: "bike", label: "Bike", art: "bike" },
+  { key: "small", label: "Small", art: "small" },
+  { key: "medium", label: "Medium", art: "medium" },
+  { key: "large", label: "Large", art: "large" },
+  { key: "extra_large", label: "Extra Large", art: "extra_large" },
 ];
-const SIZE_KEYS = SIZES.map((x) => x.key);
-const sizeLabel = (k) => (SIZES.find((x) => x.key === k) || {}).label || null;
+const SIZES = [];
+const SIZE_KEYS = [];
+const ALL_TYPES = new Map();
+let typesAt = 0;
+const sizeLabel = (k) => (ALL_TYPES.get(k) || {}).label || null;
+
+// Room per kind of load: what was saved, else the defaults (a new type's
+// missing kinds count as 0 = doesn't carry them).
+function capacityOf(saved, key) {
+  return Object.fromEntries(LOAD_CLASSES.map(({ key: c }) => {
+    const v = saved && saved[c] !== undefined ? Number(saved[c]) : NaN;
+    return [c, Number.isFinite(v) && v >= 0 ? v : (DEFAULT_CAPACITY[key] || {})[c] || 0];
+  }));
+}
+function useTypes(list) {
+  const sorted = [...list].sort((a, b) => a.max_kg - b.max_kg || a.label.localeCompare(b.label));
+  ALL_TYPES.clear();
+  SIZES.length = 0;
+  SIZE_KEYS.length = 0;
+  sorted.forEach((t) => {
+    ALL_TYPES.set(t.key, t);
+    if (t.active) { SIZES.push(t); SIZE_KEYS.push(t.key); }
+  });
+}
+const typeOfRow = (r) => {
+  let cap = {};
+  try { cap = r.capacity ? JSON.parse(r.capacity) : {}; } catch { cap = {}; }
+  return { key: r.type_key, label: r.label, art: ARTS.includes(r.art) ? r.art : "small", max_kg: Number(r.max_kg), price_pct: Number(r.price_pct), capacity: capacityOf(cap, r.type_key), active: Boolean(r.is_active), hint: "" };
+};
+// The first time: the five built-in types, with what was set for them before.
+async function seedTypes(conn) {
+  const [rows] = await conn.query("SELECT name, value FROM transport_settings WHERE name LIKE 'size\\_%'");
+  const old = Object.fromEntries(rows.map((r) => [r.name, r.value]));
+  let cap = {};
+  let kg = {};
+  try { cap = old.size_capacity ? JSON.parse(old.size_capacity) : {}; } catch { cap = {}; }
+  try { kg = old.size_max_kg ? JSON.parse(old.size_max_kg) : {}; } catch { kg = {}; }
+  for (const t of DEFAULT_TYPES) {
+    const pct = Number(old[`size_pct_${t.key}`]);
+    const max = Number(kg[t.key]);
+    await conn.query(
+      "INSERT IGNORE INTO transport_vehicle_types (type_key, label, art, max_kg, price_pct, capacity) VALUES (?, ?, ?, ?, ?, ?)",
+      [t.key, t.label, t.art, Number.isFinite(max) && max > 0 ? max : DEFAULT_MAX_KG[t.key], Number.isFinite(pct) && pct > 0 ? pct : 100, JSON.stringify(capacityOf(cap[t.key], t.key))],
+    );
+  }
+}
+// Reads the types (at most every 10 seconds unless forced). Without the
+// table (not created yet), the built-in five are used.
+async function loadTypes(conn = pool, { force = false } = {}) {
+  if (!force && typesAt && Date.now() - typesAt < 10000) return SIZES;
+  try {
+    let [rows] = await conn.query("SELECT * FROM transport_vehicle_types");
+    if (!rows.length) {
+      await seedTypes(conn);
+      [rows] = await conn.query("SELECT * FROM transport_vehicle_types");
+    }
+    useTypes(rows.map(typeOfRow));
+    typesAt = Date.now();
+  } catch (error) {
+    if (error.code !== "ER_NO_SUCH_TABLE") throw error;
+  }
+  return SIZES;
+}
+useTypes(DEFAULT_TYPES.map((t) => ({ ...t, max_kg: DEFAULT_MAX_KG[t.key], price_pct: 100, capacity: capacityOf({}, t.key), active: true, hint: "" })));
 
 // ------------------------------------------------------------- weights
 // A list of kg values: positive, to 0.1 kg, smallest first.
@@ -112,14 +181,6 @@ function readBounds(text) {
   return Object.fromEntries(LOAD_CLASSES.map(({ key }) => {
     const list = saved && !Array.isArray(saved) ? cleanBounds(saved[key]) : [];
     return [key, list.length ? list : [...DEFAULT_WEIGHT_BOUNDS[key]]];
-  }));
-}
-function readMaxKg(text) {
-  let saved = {};
-  try { saved = text ? JSON.parse(text) : {}; } catch { saved = {}; }
-  return Object.fromEntries(SIZE_KEYS.map((k) => {
-    const v = Number(saved && saved[k]);
-    return [k, Number.isFinite(v) && v > 0 ? v : DEFAULT_MAX_KG[k]];
   }));
 }
 const kgNum = (n) => Number(n).toLocaleString("en-GB", { maximumFractionDigits: 1 });
@@ -180,19 +241,25 @@ function sizeRanges(maxKg) {
 // The sizes with what each carries by weight, for the pages.
 async function sizesWithRanges(conn = pool) {
   const ranges = sizeRanges((await getSettings(conn)).max_kg);
-  return SIZES.map((x) => ({ ...x, range: ranges[x.key] }));
+  return SIZES.map((x) => ({ key: x.key, label: x.label, art: x.art, range: ranges[x.key] }));
 }
 
-function readCapacity(text) {
-  let saved = {};
-  try { saved = text ? JSON.parse(text) : {}; } catch { saved = {}; }
-  return Object.fromEntries(SIZE_KEYS.map((size) => [size, Object.fromEntries(LOAD_CLASSES.map(({ key }) => {
-    const v = saved && saved[size] ? Number(saved[size][key]) : NaN;
-    return [key, Number.isFinite(v) && v >= 0 ? v : DEFAULT_CAPACITY[size][key]];
-  }))]));
+// Frontier's changes to the types' limits and prices: { key: { price_pct, max_kg, capacity } }.
+async function saveTypeLimits(changes, conn = pool) {
+  for (const [key, c] of Object.entries(changes)) {
+    const sets = [];
+    const vals = [];
+    if (c.price_pct !== undefined) { sets.push("price_pct = ?"); vals.push(c.price_pct); }
+    if (c.max_kg !== undefined) { sets.push("max_kg = ?"); vals.push(c.max_kg); }
+    if (c.capacity !== undefined) { sets.push("capacity = ?"); vals.push(JSON.stringify(c.capacity)); }
+    if (sets.length) await conn.query(`UPDATE transport_vehicle_types SET ${sets.join(", ")} WHERE type_key = ?`, [...vals, key]);
+  }
+  await loadTypes(conn, { force: true });
 }
 
 async function getSettings(conn = pool) {
+  await loadTypes(conn);
+  const all = [...ALL_TYPES.values()];
   const [rows] = await conn.query("SELECT name, value FROM transport_settings");
   const out = { ...DEFAULT_SETTINGS };
   rows.forEach((r) => { if (r.name in out) out[r.name] = r.value ?? ""; });
@@ -203,11 +270,12 @@ async function getSettings(conn = pool) {
     gps_stale_minutes: Math.max(2, num(out.gps_stale_minutes, 15)),
     commission_pct: Math.min(100, Math.max(0, num(out.commission_pct, 0))),
     auto_complete_hours: Math.min(168, Math.max(0, Math.round(num(out.auto_complete_hours, 24)))),
-    size_pct: Object.fromEntries(SIZE_KEYS.map((k) => [k, Math.min(1000, Math.max(1, num(out[`size_pct_${k}`], 100)))])),
-    capacity: readCapacity(out.size_capacity),
+    // Per vehicle type (hidden ones too, for vehicles and orders that have them).
+    size_pct: Object.fromEntries(all.map((t) => [t.key, t.price_pct])),
+    capacity: Object.fromEntries(all.map((t) => [t.key, t.capacity])),
     weight_bounds: readBounds(out.weight_bounds),
     weight_ranges: rangesByKind(readBounds(out.weight_bounds)),
-    max_kg: readMaxKg(out.size_max_kg),
+    max_kg: Object.fromEntries(all.map((t) => [t.key, t.max_kg])),
     frontier_pickup: {
       label: out.frontier_pickup_label || "Frontier Farms & Consult",
       address: out.frontier_pickup_address || "",
@@ -531,6 +599,7 @@ module.exports = {
   logEvent, transition, withBooking, conflict,
   cargoKeyOf, loadOf, vehicleFits, cargoLabels, loadText, bookingOrders,
   LOAD_CLASSES, DEFAULT_CAPACITY, fitContext, loadShare, sizeFits, smallestSize, sizeRank, vehicleSuits, classOfName,
+  ARTS, ALL_TYPES, loadTypes, saveTypeLimits, capacityOf,
   DEFAULT_MAX_KG, DEFAULT_WEIGHT_BOUNDS, rangesFrom, parseRange, rangeLabel, loadKg, kgText, sizeRanges, sizesWithRanges, cleanBounds,
   bookingRef, point, placeText, pickupPlace, destPlace,
   SIZES, SIZE_KEYS, sizeLabel,

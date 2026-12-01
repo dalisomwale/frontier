@@ -79,7 +79,7 @@ async function near(point) {
     .filter((p) => p.sizes.length)
     .sort((a, b) => a.km - b.km)
     .slice(0, 60)
-    .map(({ lat, lng, sizes }) => ({ lat, lng, sizes }));
+    .map(({ lat, lng, sizes }) => ({ lat, lng, sizes, size_labels: sizes.map((k) => core.sizeLabel(k) || k) }));
 }
 
 async function all() {
@@ -118,7 +118,7 @@ async function all() {
       // available: can be offered deliveries now (free vehicle); busy: all on deliveries.
       state: !available ? "off" : free.length ? "available" : list.some((v) => v.status === "active") ? "busy" : "off",
       sizes_free: sortSizes(free.map((v) => v.size_class)),
-      vehicles: list.map((v) => ({ type: v.vehicle_type, registration: v.registration, size: v.size_class, active: v.status === "active", busy: v.busy })),
+      vehicles: list.map((v) => ({ type: v.vehicle_type, registration: v.registration, size: v.size_class, size_label: core.sizeLabel(v.size_class), active: v.status === "active", busy: v.busy })),
       on_delivery: job
         ? {
           reference: `TR-${1000 + Number(job.id)}`,

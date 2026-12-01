@@ -616,7 +616,7 @@
         const label = (k) => (meta.cargo_types.find((c) => c.key === k) || { label: k }).label;
         list.innerHTML = vehicles.length ? vehicles.map((v) => `
           <button type="button" class="tp-vehicle tp-vehicle-card${v.status === "active" ? "" : " is-off"}" data-open-vehicle="${v.id}" aria-label="${escapeHtml(`${v.vehicle_type}, ${v.registration}`)}">
-            ${v.photos[0] ? `<img src="${escapeHtml(v.photos[0].thumb_path)}" alt="" loading="lazy">` : `<span class="tp-vehicle-noimg">${trVehicleArt(v.size_class || "small")}</span>`}
+            ${v.photos[0] ? `<img src="${escapeHtml(v.photos[0].thumb_path)}" alt="" loading="lazy">` : `<span class="tp-vehicle-noimg">${trVehicleArt(v.size_art || v.size_class || "small")}</span>`}
             <span class="tp-vehicle-body"><b class="tp-vehicle-name">${escapeHtml(v.vehicle_type)}</b><span class="tp-plate">${escapeHtml(v.registration)}</span></span>
           </button>`).join("")
           : `<div class="empty-state">${trCartoon("pending", mySize())}<p class="font-semibold text-gray-800">No vehicles yet</p><p class="text-sm mt-1">Add the vehicles you use.</p></div>`;
@@ -646,7 +646,7 @@
               <div class="space-y-4 min-w-0">
                 <div class="acc-card">${v.photos.length
                   ? `<a href="${escapeHtml(v.photos[0].image_path)}" target="_blank" rel="noopener" class="tp-vd-main"><img src="${escapeHtml(v.photos[0].image_path)}" alt="${escapeHtml(v.registration)}"></a>${v.photos.length > 1 ? `<div class="acc-photos tr-photos mt-3">${v.photos.slice(1).map((p) => `<a href="${escapeHtml(p.image_path)}" target="_blank" rel="noopener"><img src="${escapeHtml(p.thumb_path)}" alt="" loading="lazy"></a>`).join("")}</div>` : ""}`
-                  : `<div class="tp-vd-noimg">${trVehicleArt(v.size_class || "small")}<p class="tr-note-box mt-3">Add a photo of this vehicle (Edit).</p></div>`}</div>
+                  : `<div class="tp-vd-noimg">${trVehicleArt(v.size_art || v.size_class || "small")}<p class="tr-note-box mt-3">Add a photo of this vehicle (Edit).</p></div>`}</div>
               </div>
               <div class="space-y-4 min-w-0">
                 <div class="acc-card"><h2 class="txd-card-title">Vehicle Details</h2>

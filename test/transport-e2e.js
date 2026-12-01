@@ -320,8 +320,8 @@ function client(base, header) {
     const limits = { kg_bike: 10, kg_small: 1000, kg_medium: 4000, kg_large: 10000, kg_extra_large: 30000, cap_bike_cattle: 0, cap_small_cattle: 4, cap_medium_cattle: 12, cap_large_cattle: 25, cap_extra_large_cattle: 60 };
     const setLimits = await admin("PUT", "/api/admin/transport/settings", { ...base0, ...limits });
     ok(setLimits.status === 200 && setLimits.body.data.max_kg.small === 1000 && setLimits.body.data.capacity.small.cattle === 4, "admin sets each size's weight limit and room", setLimits.body.data && { kg: setLimits.body.data.max_kg, cap: setLimits.body.data.capacity.small });
-    const tooLight = await admin("PUT", "/api/admin/transport/settings", { ...base0, kg_small: 5 });
-    ok(tooLight.status === 422 && tooLight.body.errors.kg_small, "a size can't carry less than the smaller one", tooLight.body);
+    const sameKg = await admin("PUT", "/api/admin/transport/settings", { ...base0, kg_small: 10 });
+    ok(sameKg.status === 422 && /Same as Bike/.test(sameKg.body.errors.kg_small || ""), "each vehicle type needs its own weight limit", sameKg.body);
     const quote = async (id, qty) => (await buyer("POST", "/api/checkout/transport-quote", { items: [{ id, qty }], ...dest })).body.data || {};
     const q3 = await quote(lv.insertId, 3);
     const k3 = Object.fromEntries((q3.size_options || []).map((o) => [o.key, o]));
@@ -509,6 +509,28 @@ function client(base, header) {
     const declined = new Map([[4, "declined"], [3, "declined"], [5, "declined"]]);
     ok(matching.nextWave(ranked, declined, 0).fresh.map((x) => x.provider.id).join() === "2,1", "when the first ones decline, the next ones get it straight away (never those who declined)");
     ok(matching.nextWave(ranked, new Map(), 0, true).fresh.length === 5, "Frontier's 'send now' sends to everyone");
+
+    // Frontier manages the vehicle types.
+    console.log("Vehicle types");
+    const vt = await admin("GET", "/api/admin/transport/vehicle-types");
+    ok(vt.status === 200 && vt.body.data.map((t) => t.key).join() === "bike,small,medium,large,extra_large", "the five types, lightest first", vt.body.data && vt.body.data.map((t) => t.key));
+    ok(vt.body.data.find((t) => t.key === "small").vehicles >= 1, "with how many vehicles use each", vt.body.data);
+    const badType = await admin("POST", "/api/admin/transport/vehicle-types", { label: "Copy", art: "large", max_kg: 10000 });
+    ok(badType.status === 422 && badType.body.errors.max_kg, "a new type needs its own weight limit", badType.body);
+    const tractor = await admin("POST", "/api/admin/transport/vehicle-types", { label: "Tractor and Trailer", art: "large", max_kg: 20000, price_pct: 180 });
+    ok(tractor.status === 201 && tractor.body.data.map((t) => t.key).join() === "bike,small,medium,large,tractor_and_trailer,extra_large", "admin adds Tractor and Trailer: it takes its place by weight", tractor.body.data && tractor.body.data.map((t) => t.key));
+    const tt = tractor.body.data.find((t) => t.key === "tractor_and_trailer");
+    ok(tt.range === "10 t – 20 t" && tt.price_pct === 180, "with its weight range and price", tt);
+    const forms = await provider("GET", "/api/transport/vehicles");
+    ok(forms.body.sizes.some((x) => x.key === "tractor_and_trailer" && x.label === "Tractor and Trailer" && x.art === "large"), "transporters can choose it for their vehicles", forms.body.sizes);
+    const renamed = await admin("PUT", "/api/admin/transport/vehicle-types/tractor_and_trailer", { label: "Tractor + Trailer", art: "extra_large" });
+    ok(renamed.status === 200 && renamed.body.data.find((t) => t.key === "tractor_and_trailer").label === "Tractor + Trailer", "admin renames it and changes its picture", renamed.body);
+    const hidden = await admin("PUT", "/api/admin/transport/vehicle-types/tractor_and_trailer", { active: 0 });
+    ok(hidden.status === 200 && !(await provider("GET", "/api/transport/vehicles")).body.sizes.some((x) => x.key === "tractor_and_trailer"), "a hidden type isn't offered", hidden.body);
+    const usedDelete = await admin("DELETE", "/api/admin/transport/vehicle-types/small");
+    ok(usedDelete.status === 409 && /Hide it instead/.test(usedDelete.body.message), "a type vehicles use can't be deleted, only hidden", usedDelete.body);
+    const gone = await admin("DELETE", "/api/admin/transport/vehicle-types/tractor_and_trailer");
+    ok(gone.status === 200 && !gone.body.data.some((t) => t.key === "tractor_and_trailer"), "an unused type is deleted", gone.body);
 
     // Deleting a vehicle that was used on this delivery: gone from the lists,
     // kept for the delivery's records; adding it again brings it back.

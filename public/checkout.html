@@ -270,7 +270,7 @@
               <div class="co-sizes" role="radiogroup" aria-label="Vehicle size">${tq.size_options.filter((o) => o.available).map((o) => `
                 <label class="co-size${o.available ? "" : " is-off"}">
                   <input type="radio" name="vehicle_size" value="${o.key}" ${o.key === tq.vehicle_size ? "checked" : ""} ${o.available ? "" : "disabled"}>
-                  <span>${trVehicleArt(o.key)}<b>${escapeHtml(o.label)}</b>${o.range ? `<small>${escapeHtml(o.range)}</small>` : ""}<em>${o.available ? kwacha(o.fee_total) : "Unavailable"}</em></span>
+                  <span>${trVehicleArt(o.art || o.key)}<b>${escapeHtml(o.label)}</b>${o.range ? `<small>${escapeHtml(o.range)}</small>` : ""}<em>${o.available ? kwacha(o.fee_total) : "Unavailable"}</em></span>
                 </label>`).join("")}</div>` : ""}
             ${tq.journeys.length > 1 || tq.journeys.some((j) => j.problem) ? `<ul class="co-journeys">${tq.journeys.map((j) => `
               <li class="co-journey${j.problem ? " is-problem" : ""}">
