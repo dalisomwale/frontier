@@ -304,10 +304,11 @@
           box.innerHTML = `
             ${tq.available && (tq.size_options || []).length ? `
               <p class="field-label">Vehicle Size</p>
-              <div class="co-sizes" role="radiogroup" aria-label="Vehicle size">${tq.size_options.filter((o) => o.available).map((o) => `
+              <p class="co-size-note">Choose the vehicle you'd like. Bigger vehicles cost more.</p>
+              <div class="co-sizes" role="radiogroup" aria-label="Vehicle size">${tq.size_options.map((o) => `
                 <label class="co-size${o.available ? "" : " is-off"}">
                   <input type="radio" name="vehicle_size" value="${o.key}" ${o.key === tq.vehicle_size ? "checked" : ""} ${o.available ? "" : "disabled"}>
-                  <span>${trVehicleArt(o.art || o.key)}<b>${escapeHtml(o.label)}</b>${o.range ? `<small>${escapeHtml(o.range)}</small>` : ""}<em>${o.available ? kwacha(o.fee_total) : "Unavailable"}</em></span>
+                  <span>${trVehicleArt(o.art || o.key)}<b>${escapeHtml(o.label)}</b>${o.range ? `<small>${escapeHtml(o.range)}</small>` : ""}<em>${o.available ? kwacha(o.fee_total) : escapeHtml(o.why_not || "Unavailable")}</em></span>
                 </label>`).join("")}</div>` : ""}
             ${tq.journeys.length > 1 || tq.journeys.some((j) => j.problem) ? `<ul class="co-journeys">${tq.journeys.map((j) => `
               <li class="co-journey${j.problem ? " is-problem" : ""}">
@@ -328,7 +329,8 @@
           paintSubmit();
           tstate.timer = setTimeout(async () => {
             try {
-              const res = await apiRequest("/api/checkout/transport-quote", { method: "POST", body: { items: readCart(), ...v } });
+              // The buyer's own choice of size is asked for again when the address changes.
+              const res = await apiRequest("/api/checkout/transport-quote", { method: "POST", body: { items: readCart(), ...v, vehicle_size: tstate.wanted || v.vehicle_size } });
               if (sig !== destSig(form)) return;
               tstate.quote = res.data;
               // The size used for the price: the buyer's pick, or the smallest one free.
@@ -338,6 +340,7 @@
               drawRoutes();
               form.querySelectorAll('input[name="vehicle_size"]').forEach((r) => r.addEventListener("change", () => {
                 tstate.size = r.value;
+                tstate.wanted = r.value;
                 requote();
               }));
             } catch (error) {

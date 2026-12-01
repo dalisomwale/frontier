@@ -8015,3 +8015,5 @@ main.has-view ~ * .tp-switch, body:has(main.has-view) .portal-hero .tp-switch { 
 .co-route-key { display: flex; flex-wrap: wrap; gap: 4px 14px; font-weight: 500; color: #4b5563; font-size: 0.8rem; margin-top: 2px; }
 .co-route-key > span { display: inline-flex; align-items: center; gap: 4px; }
 .co-route-key .tr-mapflag { width: 15px; height: 18px; filter: none; flex: 0 0 15px; }
+.co-size-note { margin: -2px 0 8px; font-size: 0.8rem; color: #6b7280; }
+.co-size.is-off em { color: #9ca3af; font-weight: 600; font-size: 0.78rem; }

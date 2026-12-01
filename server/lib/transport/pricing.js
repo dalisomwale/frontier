@@ -200,14 +200,21 @@ async function plan(items, dest, { checkProviders = true, size = null } = {}) {
     reason: ok ? null : (groups.find((g) => g.problem) || {}).problem || "Transport isn't available for this cart.",
     groups,
     vehicle_size: ok ? chosen : null,
-    size_options: core.SIZES.map((x) => ({
-      key: x.key,
-      label: x.label,
-      art: x.art,
-      range: core.sizeRanges(settings.max_kg)[x.key],
-      available: ok && possible.includes(x.key),
-      fee_total: ok && possible.includes(x.key) ? totalFor(x.key) : null,
-    })),
+    // Every type, with why one can't be chosen: too small for the load, or
+    // no transporter covering the journey has one free.
+    size_options: core.SIZES.map((x) => {
+      const can = ok && possible.includes(x.key);
+      const fits = priced.length > 0 && priced.every((g) => core.sizeFits(x.key, g.load, fit, g.kg));
+      return {
+        key: x.key,
+        label: x.label,
+        art: x.art,
+        range: core.sizeRanges(settings.max_kg)[x.key],
+        available: can,
+        fee_total: can ? totalFor(x.key) : null,
+        why_not: can ? null : !fits ? "Too small for this order" : "No vehicle free nearby",
+      };
+    }),
     transport_total: ok ? core.round2(groups.reduce((s, g) => s + g.fee, 0)) : 0,
   };
 }

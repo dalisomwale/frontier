@@ -313,6 +313,7 @@ function client(base, header) {
     const byKey = Object.fromEntries((d.size_options || []).map((o) => [o.key, o]));
     ok(d.available && byKey.small.available && byKey.medium.available && !byKey.large.available && !byKey.extra_large.available, "only sizes with a free vehicle can be chosen (Small, Medium)", d.size_options);
     ok(byKey.bike && !byKey.bike.available, "Bike is one of the sizes (none free here)", byKey.bike);
+    ok(byKey.large.why_not === "No vehicle free nearby" && byKey.small.why_not === null, "buyers see every size, with why one can't be chosen", d.size_options);
     ok(d.vehicle_size === "small", "the smallest free size is chosen first", d.vehicle_size);
     // The quantity and weight decide the smallest size (Admin > Transport pricing).
     // Listings without a weight count a cow as about 400 kg.
@@ -326,6 +327,7 @@ function client(base, header) {
     const q3 = await quote(lv.insertId, 3);
     const k3 = Object.fromEntries((q3.size_options || []).map((o) => [o.key, o]));
     ok(q3.available && !k3.small.available && k3.medium.available && q3.vehicle_size === "medium", "3 cattle (about 1.2 t) are too heavy for a Small: Medium is chosen", q3.size_options);
+    ok(k3.small.why_not === "Too small for this order", "a size too small says so", k3.small);
     ok(k3.small.range === "10 kg – 1 t" && k3.medium.range === "1 t – 4 t", "buyers see each size's weight range", { small: k3.small.range, medium: k3.medium.range });
     const q12 = await quote(lv.insertId, 12);
     ok(!q12.available && /big enough \(Large or bigger\)/.test(q12.reason || ""), "12 cattle need a Large: nobody here has one free", q12.reason);
