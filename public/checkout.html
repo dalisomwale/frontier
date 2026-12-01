@@ -164,7 +164,6 @@
                   </div>
                   <div>
                     <div data-dest-map></div>
-                    <p class="co-route" data-route-note hidden></p>
                     <p class="co-estimate" data-estimate hidden></p>
                     <p class="field-error hidden" data-error-for="dest_point"></p>
                   </div>
@@ -267,14 +266,12 @@
         const routes = { group: null, fitted: "" };
         const drawRoutes = () => {
           const map = tstate.picker && tstate.picker.map;
-          const note = form.querySelector("[data-route-note]");
           if (!map) return;
           if (!routes.group) routes.group = L.layerGroup().addTo(map);
           routes.group.clearLayers();
           const tq = tstate.quote;
           const list = tq && tq.available ? tq.journeys.filter((j) => j.route && j.route.length > 1) : [];
-          note.hidden = !list.length;
-          if (!list.length) { note.innerHTML = ""; return; }
+          if (!list.length) return;
           const pts = [];
           list.forEach((j) => {
             const dash = j.estimated ? "8 8" : null;
@@ -285,8 +282,6 @@
             L.marker(j.route[0], { icon: trPin("pickup", "Pickup area") }).bindTooltip(`Pickup area: ${escapeHtml(j.from || j.seller)}`).addTo(routes.group);
             pts.push(...j.route);
           });
-          note.innerHTML = list.map((j) => `<span class="co-route-row">${uiIcon("truck")}<span>${list.length > 1 ? `<b>${escapeHtml(j.seller)}:</b> ` : ""}${j.estimated ? "about " : ""}${trKm(j.distance_km)}${j.estimated ? "" : " by road"}${j.duration_min ? `, about ${trDuration(j.duration_min)}${j.traffic ? " with current traffic" : ""}` : ""}</span></span>`).join("")
-            + `<span class="co-route-key"><span>${trLocationPin()}Pickup area</span><span>${trFlag("finish")}Delivery point</span></span>`;
           const pin = tstate.picker.get();
           if (pin) pts.push([pin.lat, pin.lng]);
           // Show the whole route once, and again only when it's out of view
