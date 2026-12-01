@@ -155,17 +155,12 @@
                       <label for="co-daddr" class="field-label">Address</label>
                       <input id="co-daddr" name="dest_address" class="field-input" maxlength="255">
                       <p class="field-error hidden" data-error-for="dest_address"></p>
-                    </div>
-                    <div>
-                      <label for="co-cname" class="field-label">Receiver</label>
-                      <input id="co-cname" name="contact_name" class="field-input" maxlength="120" autocomplete="name">
                       <p class="field-error hidden" data-error-for="contact_name"></p>
-                    </div>
-                    <div>
-                      <label for="co-cphone" class="field-label">Receiver's Phone</label>
-                      <input id="co-cphone" name="contact_phone" type="tel" class="field-input" maxlength="25" inputmode="tel">
                       <p class="field-error hidden" data-error-for="contact_phone"></p>
                     </div>
+                    <!-- The receiver is the buyer (from their account); not shown. -->
+                    <input type="hidden" name="contact_name">
+                    <input type="hidden" name="contact_phone">
                   </div>
                   <div>
                     <div data-dest-map></div>
