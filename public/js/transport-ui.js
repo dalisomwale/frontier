@@ -911,8 +911,6 @@ function trAddressSuggest(input, { onPick, near, context } = {}) {
   if (!input || input.dataset.addressSuggest) return;
   input.dataset.addressSuggest = "1";
   input.setAttribute("autocomplete", "off");
-  // Plots, places, plus codes ("H87R+HHF Lusaka") and GPS points are all found.
-  if (!input.placeholder) input.placeholder = "e.g. Plot 12, Kabulonga Road, or a place name";
   const wrap = document.createElement("div");
   wrap.className = "tr-combo";
   input.parentNode.insertBefore(wrap, input);
