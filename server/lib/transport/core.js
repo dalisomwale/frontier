@@ -25,7 +25,7 @@ const LOAD_CLASSES = [
 ];
 // (Space: the weight limit below covers how heavy the animals are.)
 const DEFAULT_CAPACITY = {
-  bike: { cattle: 0, goat: 2, sheep: 2, pig: 2, poultry: 40, other: 0, feed: 4 },
+  bike: { cattle: 0, goat: 1, sheep: 1, pig: 1, poultry: 10, other: 1, feed: 2 },
   small: { cattle: 4, goat: 15, sheep: 15, pig: 8, poultry: 300, other: 4, feed: 25 },
   medium: { cattle: 12, goat: 50, sheep: 50, pig: 30, poultry: 1200, other: 12, feed: 100 },
   large: { cattle: 25, goat: 100, sheep: 100, pig: 60, poultry: 3000, other: 25, feed: 250 },
@@ -56,7 +56,7 @@ const WEIGHT_HINTS = {
   pig: { "0-15": "piglets", "15-40": "weaners", "40-70": "growers", "70-100": "porkers", "100-150": "baconers", "150-": "sows, boars" },
   poultry: { "0-0.5": "chicks", "0.5-1.5": "growers, village chickens", "1.5-2.5": "broilers, layers", "2.5-4": "large broilers, ducks", "4-": "turkeys, geese" },
 };
-const DEFAULT_MAX_KG = { bike: 150, small: 1000, medium: 4000, large: 10000, extra_large: 30000 };
+const DEFAULT_MAX_KG = { bike: 10, small: 1000, medium: 4000, large: 10000, extra_large: 30000 };
 // A listing without a weight is counted at a typical weight for its kind.
 const DEFAULT_UNIT_KG = { cattle: 400, goat: 35, sheep: 40, pig: 80, poultry: 2.5, other: 100, feed: 50 };
 
@@ -170,7 +170,7 @@ function loadKg(items, ctx) {
   }
   return Math.round(kg);
 }
-// Each size's weight range for buyers and transporters: "Up to 150 kg", "150 kg - 1 t", ...
+// Each size's weight range for buyers and transporters: "Up to 10 kg", "10 kg - 1 t", ...
 function sizeRanges(maxKg) {
   return Object.fromEntries(SIZE_KEYS.map((k, i) => {
     const prev = i ? maxKg[SIZE_KEYS[i - 1]] : 0;

@@ -317,16 +317,16 @@ function client(base, header) {
     // The quantity and weight decide the smallest size (Admin > Transport pricing).
     // Listings without a weight count a cow as about 400 kg.
     const base0 = { enabled: "1", accept_window_minutes: 60, gps_stale_minutes: 15, commission_pct: 10, auto_complete_hours: 24 };
-    const limits = { kg_bike: 150, kg_small: 1000, kg_medium: 4000, kg_large: 10000, kg_extra_large: 30000, cap_bike_cattle: 0, cap_small_cattle: 4, cap_medium_cattle: 12, cap_large_cattle: 25, cap_extra_large_cattle: 60 };
+    const limits = { kg_bike: 10, kg_small: 1000, kg_medium: 4000, kg_large: 10000, kg_extra_large: 30000, cap_bike_cattle: 0, cap_small_cattle: 4, cap_medium_cattle: 12, cap_large_cattle: 25, cap_extra_large_cattle: 60 };
     const setLimits = await admin("PUT", "/api/admin/transport/settings", { ...base0, ...limits });
     ok(setLimits.status === 200 && setLimits.body.data.max_kg.small === 1000 && setLimits.body.data.capacity.small.cattle === 4, "admin sets each size's weight limit and room", setLimits.body.data && { kg: setLimits.body.data.max_kg, cap: setLimits.body.data.capacity.small });
-    const tooLight = await admin("PUT", "/api/admin/transport/settings", { ...base0, kg_small: 100 });
+    const tooLight = await admin("PUT", "/api/admin/transport/settings", { ...base0, kg_small: 5 });
     ok(tooLight.status === 422 && tooLight.body.errors.kg_small, "a size can't carry less than the smaller one", tooLight.body);
     const quote = async (id, qty) => (await buyer("POST", "/api/checkout/transport-quote", { items: [{ id, qty }], ...dest })).body.data || {};
     const q3 = await quote(lv.insertId, 3);
     const k3 = Object.fromEntries((q3.size_options || []).map((o) => [o.key, o]));
     ok(q3.available && !k3.small.available && k3.medium.available && q3.vehicle_size === "medium", "3 cattle (about 1.2 t) are too heavy for a Small: Medium is chosen", q3.size_options);
-    ok(k3.small.range === "150 kg – 1 t" && k3.medium.range === "1 t – 4 t", "buyers see each size's weight range", { small: k3.small.range, medium: k3.medium.range });
+    ok(k3.small.range === "10 kg – 1 t" && k3.medium.range === "1 t – 4 t", "buyers see each size's weight range", { small: k3.small.range, medium: k3.medium.range });
     const q12 = await quote(lv.insertId, 12);
     ok(!q12.available && /big enough \(Large or bigger\)/.test(q12.reason || ""), "12 cattle need a Large: nobody here has one free", q12.reason);
     await pool.query("UPDATE livestock SET quantity = 40 WHERE id = ?", [lv.insertId]);
