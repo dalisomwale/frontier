@@ -8124,3 +8124,14 @@ body:has(#checkout-form) { background: #f7f6f0; }
 .co-route-key .tr-mapflag ellipse { display: none; }
 .supply-group + .supply-group { margin-top: 28px; }
 .supply-group-h { font-size: 20px; font-weight: 700; color: #14532d; margin: 0 0 12px; }
+
+/* Contact Seller (and the other contact buttons): not filled, a white
+   button with the brand gradient as its outline. */
+.btn-contact.btn-inquire {
+  background: linear-gradient(#fff, #fff) padding-box, var(--btn-grad) border-box !important;
+  border: 2px solid transparent !important;
+  color: var(--btn-ink) !important;
+}
+.btn-contact.btn-inquire:hover:not(:disabled) {
+  background: linear-gradient(#f8fbef, #f8fbef) padding-box, var(--btn-grad) border-box !important;
+}
