@@ -62,7 +62,7 @@
 
     <main>
       <!-- Storefront home (css/storefront.css): sliding featured listings,
-           categories, a promo band, the livestock shop and farm supplies. -->
+           categories, the livestock shop and farm supplies. -->
       <section id="home-hero" class="page-hero is-bleed sf-hero is-home" aria-label="Featured"></section>
 
       <div class="sf-wrap">
@@ -71,27 +71,9 @@
           <div id="home-cats" class="sf-cats"></div>
         </section>
 
-        <section class="sf-promo" aria-labelledby="promo-heading">
-          <div>
-            <p class="sf-eyebrow is-rose"><span class="sf-eyebrow-ico">🚚</span>Don't Miss</p>
-            <h2 id="promo-heading" class="sf-promo-title">Livestock &amp; Farm Supplies, Delivered to Your Farm</h2>
-            <div class="sf-bubbles" aria-label="Popular">
-              <span class="sf-bubble"><b>🐄</b><small>Cattle</small></span>
-              <span class="sf-bubble"><b>🐐</b><small>Goats</small></span>
-              <span class="sf-bubble"><b>🐖</b><small>Pigs</small></span>
-              <span class="sf-bubble"><b>🐔</b><small>Poultry</small></span>
-            </div>
-            <a href="#listings" class="sf-promo-btn" data-promo-shop>Check it Out!</a>
-          </div>
-          <div class="sf-promo-art" aria-hidden="true"><span class="sf-promo-ring"></span><span class="sf-promo-pic"><img src="/images/hero/hero-reel-1.webp" alt="" loading="lazy" decoding="async"></span></div>
-        </section>
-
         <section id="listings" class="sf-section anchor-section" aria-labelledby="livestock-heading">
           <div class="sf-head">
-            <div>
-              <p class="sf-eyebrow"><span class="sf-eyebrow-ico" data-icon="cart"></span>Our Products</p>
-              <h2 id="livestock-heading" class="sf-h2">Explore our Livestock</h2>
-            </div>
+            <h2 id="livestock-heading" class="sf-h2">Livestock</h2>
             <div class="sf-arrows">
               <button type="button" class="sf-arrow" id="page-prev" aria-label="Previous page"><span data-icon="chevronLeft"></span></button>
               <button type="button" class="sf-arrow" id="page-next" aria-label="Next page"><span data-icon="chevronRight"></span></button>
@@ -123,14 +105,11 @@
 
         <section id="feed" class="sf-section anchor-section" aria-labelledby="feed-heading" hidden>
           <div class="sf-head">
-            <div>
-              <p class="sf-eyebrow is-amber"><span class="sf-eyebrow-ico">🌾</span>Farm Supplies</p>
-              <h2 id="feed-heading" class="sf-h2">Feed, Manure &amp; Farm Equipment</h2>
-            </div>
+            <h2 id="feed-heading" class="sf-h2">Farm Supplies</h2>
+            <a class="sf-head-link" href="/feed">View all</a>
           </div>
           <div id="feed-tiles" class="sf-cats"></div>
           <div id="feed-products" class="sf-products mt-8"></div>
-          <div class="sf-more-row"><a href="/feed" class="sf-more">View All Farm Supplies</a></div>
         </section>
       </div>
     </main>
@@ -174,7 +153,9 @@
           feedTypes = [];
         }
         document.getElementById("feed").hidden = !feedTypes.length;
-        box.innerHTML = feedTypes.map((t) => sfCatTile({ href: feedUrl(t.id), name: t.name, photo: t.image_path || t.cover_image, emoji: feedIcon(t.name), title: t.description })).join("");
+        // Only the types with something listed (all of them while nothing is).
+        const listed = feedTypes.filter((t) => Number(t.livestock_count || 0) > 0);
+        box.innerHTML = (listed.length ? listed : feedTypes).map((t) => sfCatTile({ href: feedUrl(t.id), name: t.name, photo: t.image_path || t.cover_image, count: t.livestock_count, title: t.description })).join("");
         const grid = document.getElementById("feed-products");
         try {
           const res = await apiRequest("/api/livestock?kind=supplies&limit=4");
@@ -193,10 +174,8 @@
         sfHero(document.getElementById("home-hero"), {
           home: true,
           listings: latest.data,
-          count: Number(latest.pagination.totalItems || 0),
-          tag: "New on Frontier",
           fallback: {
-            titleHtml: `Zambia's Number&nbsp;1 Livestock Marketplace`,
+            title: "Zambia's Number 1 Livestock Marketplace",
             sub: "Find all kinds of livestock and farm supplies from farmers across Zambia.",
             image: "/images/hero/hero-reel-2.webp",
             href: "#listings",
@@ -205,13 +184,12 @@
       }
 
       function renderCategoryTiles() {
-        document.getElementById("cats-head").innerHTML = sfHead({ icon: "layers", label: "Categories", title: "Browse by Category", id: "cats-heading", arrows: "home-cats" });
+        document.getElementById("cats-head").innerHTML = sfHead({ title: "Browse by Category", id: "cats-heading", arrows: "home-cats" });
         const current = els.animal.value || "";
         const supplyDepts = ["feed", "manure", "equipment"].filter((k) => feedTypes.some((t) => t.kind === k));
-        const DEPT_ICON = { feed: "🌾", manure: "🌱", equipment: "🚜" };
         document.getElementById("home-cats").innerHTML =
-          animals.map((a) => sfCatTile({ href: `/?animal_id=${a.id}#listings`, name: a.name, photo: a.image_path, emoji: sfAnimalIcon(a.name), title: a.description, attrs: `data-cat-animal="${a.id}"`, on: String(a.id) === current })).join("")
-          + supplyDepts.map((k) => sfCatTile({ href: `/feed?dept=${k}`, name: KIND_NAMES[k], emoji: DEPT_ICON[k] })).join("");
+          animals.map((a) => sfCatTile({ href: `/?animal_id=${a.id}#listings`, name: a.name, photo: a.image_path || a.cover_image, count: a.livestock_count, title: a.description, attrs: `data-cat-animal="${a.id}"`, on: String(a.id) === current })).join("")
+          + supplyDepts.map((k) => sfCatTile({ href: `/feed?dept=${k}`, name: KIND_NAMES[k], count: feedTypes.filter((t) => t.kind === k).reduce((n, t) => n + Number(t.livestock_count || 0), 0) })).join("");
         sfBindScrollArrows(document.getElementById("cats-head"));
       }
       document.getElementById("home-cats").addEventListener("click", async (e) => {
@@ -821,10 +799,6 @@
         setPageInUrl(page);
         loadListings(page);
       }));
-      document.querySelector("[data-promo-shop]").addEventListener("click", (e) => {
-        e.preventDefault();
-        document.getElementById("listings").scrollIntoView({ behavior: "smooth" });
-      });
 
       document.addEventListener("DOMContentLoaded", async () => {
         initHeader();

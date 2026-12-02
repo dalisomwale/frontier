@@ -16,16 +16,7 @@
     poultry: "/images/livestock/poultry.webp",
     chicken: "/images/livestock/poultry.webp",
   };
-  const NAV_ICONS = [
-    [/compost/i, "🌱"], [/tractor|trailer|implement/i, "🚜"], [/pump|irrigation/i, "💧"],
-    [/processing|mill|mixer|cutter/i, "⚙️"], [/hay|fodder|silage/i, "🌾"],
-    [/pig|swine|hog/i, "🐖"], [/poultry|chicken|broiler|layer|hen/i, "🐔"], [/dairy|milk/i, "🐄"],
-    [/beef|cattle|cow/i, "🐂"], [/fish|tilapia|aqua/i, "🐟"], [/duck/i, "🦆"], [/goat/i, "🐐"],
-    [/sheep|lamb/i, "🐑"], [/rabbit/i, "🐇"], [/horse/i, "🐎"], [/turkey/i, "🦃"], [/pet|dog|cat/i, "🐕"],
-  ];
-  const TINTS = ["#fbcfe8", "#fde68a", "#bfdbfe", "#fecaca", "#a5f3fc", "#d9f99d", "#e9d5ff", "#e5e7eb"];
   const esc = (s) => (typeof escapeHtml === "function" ? escapeHtml(s) : String(s ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`));
-  const icon = (name) => (NAV_ICONS.find(([re]) => re.test(name)) || [null, "🌾"])[1];
   const photoOf = (a) => a.image_path || NAV_PHOTOS[Object.keys(NAV_PHOTOS).find((k) => a.name.toLowerCase().includes(k))] || "";
   const feedHref = (typeId, stageId) => `/feed?type=${encodeURIComponent(typeId)}${stageId ? `&stage=${encodeURIComponent(stageId)}` : ""}`;
   const listHref = (animalId, purposeId) => `/?animal_id=${encodeURIComponent(animalId)}${purposeId ? `&category_id=${encodeURIComponent(purposeId)}` : ""}#listings`;
@@ -67,7 +58,7 @@
       const photo = photoOf(a);
       return `
       <div class="snav-feed-col">
-        <a class="snav-feed-head" href="${listHref(a.id)}" data-animal="${a.id}">${photo ? `<i class="snav-head-photo" style="background-image:url('${esc(photo)}')"></i>` : `<i style="background:#fef3c7">${icon(a.name)}</i>`}${esc(a.name)}</a>
+        <a class="snav-feed-head" href="${listHref(a.id)}" data-animal="${a.id}">${photo ? `<i class="snav-head-photo" style="background-image:url('${esc(photo)}')"></i>` : ""}${esc(a.name)}</a>
         <ul>${all[i].map((p) => `<li><a href="${listHref(a.id, p.id)}" data-animal="${a.id}" data-purpose="${p.id}">${esc(p.name)}</a></li>`).join("")}</ul>
       </div>`;
     }).join("")}</div>`;
@@ -82,7 +73,7 @@
       if (!types.length) return "";
       return `
       <div class="snav-feed-col">
-        <a class="snav-feed-head" href="/feed?dept=${k}"><i style="background:${TINTS[i % TINTS.length]}">${icon(types[0].name)}</i>${esc(name)}</a>
+        <a class="snav-feed-head" href="/feed?dept=${k}">${esc(name)}</a>
         <ul>${types.map((f) => `<li><a href="${feedHref(f.id)}">${esc(f.name)}</a></li>`).join("")}</ul>
       </div>`;
     }).join("")}</div>`;
@@ -129,9 +120,7 @@
       const list = tab === "feed" ? await feeds() : await animals();
       body.innerHTML = `<div class="snav-list">${list.map((x, i) => `
         <button type="button" class="snav-row" data-sheet-drill="${x.id}">
-          ${tab === "feed"
-            ? `<span class="snav-ph snav-ph-icon" style="background:${TINTS[i % TINTS.length]}">${icon(x.name)}</span>`
-            : photoOf(x) ? `<span class="snav-ph" style="background-image:url('${esc(photoOf(x))}')"></span>` : `<span class="snav-ph snav-ph-icon">${icon(x.name)}</span>`}
+          ${photoOf(x) ? `<span class="snav-ph" style="background-image:url('${esc(photoOf(x))}')"></span>` : ""}
           <b>${esc(x.name)}</b><span class="snav-chev" aria-hidden="true">›</span>
         </button>`).join("") || `<p class="snav-empty">Nothing here yet.</p>`}</div>`;
     } catch {
@@ -151,7 +140,7 @@
         <a href="/" class="snav-sheet-brand"><span class="brand-mark-full"><img src="/images/logo-full.jpg" alt=""></span><b>Frontier Marketplace</b></a>
         <button type="button" class="snav-x" data-sheet-close aria-label="Close menu">✕</button>
       </div>
-      <form class="snav-search" action="/" role="search"><span aria-hidden="true">🔍</span><input name="q" type="search" placeholder="Search livestock, feed, provinces" aria-label="Search"></form>
+      <form class="snav-search" action="/" role="search"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><input name="q" type="search" placeholder="Search livestock, feed, provinces" aria-label="Search"></form>
       <div class="snav-seg"><button type="button" data-sheet-tab="livestock" class="is-on">Livestock</button><button type="button" data-sheet-tab="feed">Farm Supplies</button></div>
       <div class="snav-sheet-body" data-sheet-body></div>
       <div class="snav-sheet-foot">
@@ -265,7 +254,6 @@
     const bar = document.createElement("div");
     bar.className = "sf-topbar";
     bar.innerHTML = `
-      <p class="sf-announce">Livestock &amp; farm supplies from verified sellers across Zambia <a href="/feed">Shop Farm Supplies</a></p>
       <div class="sf-util">
         <span class="sf-util-left"><span>Zambia</span><span>Kwacha (K)</span></span>
         <span class="sf-util-right"><a href="/contact">Help</a><a href="/seller/register">Sell on Frontier</a><a href="/account/" data-sf-account>Sign In</a></span>

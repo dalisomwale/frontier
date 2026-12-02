@@ -51,35 +51,17 @@
 
       <div id="feed-types" class="feed-bento"></div>
 
-      <!-- Landing (no type chosen), like the home page: sliding featured
-           products, categories, a promo band and the products. -->
+      <!-- Landing (no type chosen), like the home page: featured products,
+           categories and the products. -->
       <div id="supplies-home" hidden>
         <section class="sf-section" aria-labelledby="cats-heading">
           <div id="cats-head"></div>
           <div id="sf-cats" class="sf-cats"></div>
         </section>
 
-        <section class="sf-promo" id="sf-promo" aria-labelledby="promo-heading">
-          <div>
-            <p class="sf-eyebrow is-rose"><span class="sf-eyebrow-ico">🚚</span>Don't Miss</p>
-            <h2 id="promo-heading" class="sf-promo-title">Bulk Fodder &amp; Manure, Delivered to Your Farm</h2>
-            <div class="sf-bubbles" aria-label="Sold by">
-              <span class="sf-bubble"><b>🛍️</b><small>Bags</small></span>
-              <span class="sf-bubble"><b>🌾</b><small>Bales</small></span>
-              <span class="sf-bubble"><b>⚖️</b><small>Tonnes</small></span>
-              <span class="sf-bubble"><b>🚛</b><small>Loads</small></span>
-            </div>
-            <a href="/feed?dept=manure" class="sf-promo-btn" data-dept-link="manure">Check it Out!</a>
-          </div>
-          <div class="sf-promo-art" aria-hidden="true"><span class="sf-promo-ring"></span><span class="sf-promo-emoji">🚜</span></div>
-        </section>
-
         <section class="sf-section" id="sf-shop" aria-labelledby="prod-heading">
           <div class="sf-head">
-            <div>
-              <p class="sf-eyebrow"><span class="sf-eyebrow-ico" data-icon="cart"></span>Our Products</p>
-              <h2 id="prod-heading" class="sf-h2">Explore our Products</h2>
-            </div>
+            <h2 id="prod-heading" class="sf-h2">Products</h2>
             <div class="sf-arrows">
               <button type="button" class="sf-arrow" id="sf-prev" aria-label="Previous products"><span data-icon="chevronLeft"></span></button>
               <button type="button" class="sf-arrow" id="sf-next" aria-label="More products"><span data-icon="chevronRight"></span></button>
@@ -87,7 +69,7 @@
           </div>
           <div id="sf-depts" class="sf-chips" role="group" aria-label="Department"></div>
           <div id="sf-products" class="sf-products"></div>
-          <div class="sf-more-row"><button type="button" id="sf-more" class="sf-more" hidden>View All Products</button></div>
+          <div class="sf-more-row"><button type="button" id="sf-more" class="sf-more" hidden>Load more</button></div>
         </section>
       </div>
 
@@ -123,8 +105,8 @@
         history.replaceState(null, "", `${location.pathname}${params.toString() ? `?${params}` : ""}`);
       }
 
-      // Landing (no type chosen): sliding featured supplies, the types as
-      // tiles, a promo band and the products, by department (?dept=).
+      // Landing (no type chosen): featured supplies, the types as tiles and
+      // the products, by department (?dept=).
       const DEPTS = ["feed", "manure", "equipment"];
       const sx = { dept: "", page: 1, pages: 1 };
       const deptsShown = () => DEPTS.filter((k) => state.feedTypes.some((t) => t.kind === k));
@@ -134,7 +116,7 @@
           .filter((t) => !sx.dept || t.kind === sx.dept)
           .sort((a, b) => DEPTS.indexOf(a.kind) - DEPTS.indexOf(b.kind));
         document.getElementById("sf-cats").innerHTML = types
-          .map((t) => sfCatTile({ href: feedUrl(t.id), name: t.name, photo: t.image_path || t.cover_image, emoji: feedIcon(t.name), title: t.description }))
+          .map((t) => sfCatTile({ href: feedUrl(t.id), name: t.name, photo: t.image_path || t.cover_image, count: t.livestock_count, title: t.description }))
           .join("") || `<p class="sf-empty">Nothing listed yet. Please check back soon.</p>`;
       }
 
@@ -171,7 +153,6 @@
         sx.page = 1;
         history.replaceState(null, "", `${location.pathname}${sx.dept ? `?dept=${sx.dept}` : ""}`);
         document.title = `${sx.dept ? KIND_NAMES[sx.dept] : "Farm Supplies"} - Frontier Marketplace`;
-        document.getElementById("sf-promo").hidden = sx.dept === "equipment";
         renderDeptChips();
         renderCats();
         loadProducts();
@@ -182,7 +163,7 @@
         document.getElementById("feed-types").hidden = true;
         document.getElementById("back-link").closest("nav").hidden = true;
         document.getElementById("supplies-home").hidden = false;
-        document.getElementById("cats-head").innerHTML = sfHead({ icon: "layers", label: "Categories", title: "Browse by Category", id: "cats-heading", arrows: "sf-cats" });
+        document.getElementById("cats-head").innerHTML = sfHead({ title: "Browse by Category", id: "cats-heading", arrows: "sf-cats" });
         sfBindScrollArrows(document.getElementById("cats-head"));
         setDept(sx.dept);
         // The banner: the newest supplies with photos.
@@ -190,13 +171,10 @@
         try { latest = await apiRequest(`/api/livestock?kind=${sx.dept || "supplies"}&limit=8`); } catch { /* falls back */ }
         sfHero(document.querySelector("main > .page-hero"), {
           listings: latest.data,
-          count: Number(latest.pagination.totalItems || 0),
-          faces: ["🌾", "🌱", "🚜"],
-          tag: "New in Farm Supplies",
+          label: "New in Farm Supplies",
           fallback: {
-            title: sx.dept ? KIND_NAMES[sx.dept] : "Everything Your Farm Needs",
+            title: sx.dept ? KIND_NAMES[sx.dept] : "Farm Supplies",
             sub: "Feed & fodder, manure & compost and farm equipment from farmers across Zambia.",
-            emoji: sx.dept === "equipment" ? "🚜" : sx.dept === "manure" ? "🌱" : "🌾",
             href: "#sf-shop",
           },
         });
@@ -205,11 +183,6 @@
       document.getElementById("sf-depts").addEventListener("click", (e) => {
         const chip = e.target.closest("[data-dept]");
         if (chip) setDept(chip.dataset.dept);
-      });
-      document.querySelector("[data-dept-link]").addEventListener("click", (e) => {
-        e.preventDefault();
-        setDept(e.currentTarget.dataset.deptLink);
-        document.getElementById("sf-shop").scrollIntoView({ behavior: "smooth" });
       });
       document.getElementById("sf-prev").addEventListener("click", () => { if (sx.page > 1) { sx.page -= 1; loadProducts(); } });
       document.getElementById("sf-next").addEventListener("click", () => { if (sx.page < sx.pages) { sx.page += 1; loadProducts(); } });

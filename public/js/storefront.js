@@ -1,11 +1,12 @@
-// Storefront pieces shared by the home page and Farm Supplies (css/storefront.css):
-// the sliding featured-products banner, category tiles, product cards with
-// add to cart, and section headings. Needs main.js, icons.js, livestock.js, cart.js.
+// Storefront pieces shared by the home page and Farm Supplies
+// (css/storefront.css): the featured banner, section headings, category
+// tiles and product cards with add to cart. Plain and minimal: text and
+// photos, no decoration. Needs main.js, icons.js, livestock.js, cart.js.
 
-// The banner: replaces the page's first banner (.page-hero) or fills
-// `host`. Slides through `listings` that have a photo; without any, shows
-// `fallback` ({ title, sub, image, emoji, href }).
-function sfHero(host, { listings = [], fallback, tag = "New on Frontier", count = 0, faces = ["🐄", "🐐", "🌾"], home = false } = {}) {
+// The banner: fills `host` (the page's first .page-hero). Slides through
+// the newest `listings` with a photo; without any, shows `fallback`
+// ({ title, sub, image, href }).
+function sfHero(host, { listings = [], fallback, label = "New on Frontier", home = false } = {}) {
   host.className = `page-hero is-bleed sf-hero${home ? " is-home" : ""}`;
   host.setAttribute("aria-roledescription", "carousel");
   host.setAttribute("aria-label", "Featured");
@@ -13,20 +14,13 @@ function sfHero(host, { listings = [], fallback, tag = "New on Frontier", count 
   host.innerHTML = `
     <div class="sf-hero-inner">
       <div class="sf-hero-copy" data-copy>
-        <p class="sf-tag"><span class="sf-tag-dot">🔥</span><span data-tag>${escapeHtml(tag)}</span></p>
+        <p class="sf-label" data-label>${escapeHtml(label)}</p>
         <h1 class="sf-hero-title" data-title></h1>
         <p class="sf-hero-sub" data-sub></p>
-        <div class="sf-hero-actions">
-          <a class="sf-shop" data-btn href="#">${uiIcon("cart")}Shop Now</a>
-          ${count ? `<div class="sf-proof"><span class="sf-faces">${faces.map((f) => `<i>${f}</i>`).join("")}</span><span><strong>${Number(count).toLocaleString()}+</strong><small>listings on Frontier</small></span></div>` : ""}
-        </div>
+        <p class="sf-hero-price" data-price hidden></p>
+        <a class="sf-btn" data-btn href="#">Shop Now</a>
       </div>
-      <div class="sf-hero-media" data-media>
-        <span class="sf-hero-stripe" aria-hidden="true"></span>
-        <a class="sf-hero-pic" data-pic href="#"></a>
-        <span class="sf-hero-price" data-price hidden></span>
-        <span class="sf-hero-mini" data-mini hidden></span>
-      </div>
+      <a class="sf-hero-pic" data-pic href="#"></a>
     </div>
     <div class="sf-dots" data-dots></div>`;
   const $ = (k) => host.querySelector(`[data-${k}]`);
@@ -37,22 +31,18 @@ function sfHero(host, { listings = [], fallback, tag = "New on Frontier", count 
   function show(i) {
     index = (i + slides.length) % slides.length;
     const l = slides[index];
-    [$("copy"), $("media")].forEach((el) => { el.classList.remove("is-in"); void el.offsetWidth; el.classList.add("is-in"); });
-    if (l.animal_kind && l.animal_kind !== "livestock") $("tag").textContent = `New in ${KIND_NAMES[l.animal_kind] || "Farm Supplies"}`;
-    else $("tag").textContent = tag;
+    $("copy").classList.remove("is-in"); void $("copy").offsetWidth; $("copy").classList.add("is-in");
+    $("label").textContent = isSupply(l.animal_kind) ? `New in ${KIND_NAMES[l.animal_kind] || "Farm Supplies"}` : label;
     $("title").textContent = l.title;
     $("sub").textContent = [l.animal_name, l.category_name, l.location].filter(Boolean).join(" · ");
-    $("btn").href = listingUrl(l.id);
-    $("pic").href = listingUrl(l.id);
-    $("pic").innerHTML = `<img src="${escapeHtml(l.image_path || l.thumb_path)}" alt="${escapeHtml(l.title)}" decoding="async">`;
     const priced = hasPrice(l);
     $("price").hidden = !priced;
     $("price").innerHTML = priced
-      ? `<small>${l.price_unit === "lot" ? "For the lot" : "From"}</small><b>${kwacha(l.price)}</b>${l.price_unit === "lot" ? "" : `<small>${escapeHtml(perUnitLabel(l.animal_kind, l.price_unit, l.animal_name, true))}</small>`}`
+      ? `${kwacha(l.price)} <span>${escapeHtml(l.price_unit === "lot" ? "for the lot" : perUnitLabel(l.animal_kind, l.price_unit, l.animal_name))}</span>`
       : "";
-    const next = slides[(index + 1) % slides.length];
-    $("mini").hidden = slides.length < 2;
-    $("mini").innerHTML = slides.length > 1 ? `<img src="${escapeHtml(next.thumb_path)}" alt="" decoding="async">` : "";
+    $("btn").href = listingUrl(l.id);
+    $("pic").href = listingUrl(l.id);
+    $("pic").innerHTML = `<img src="${escapeHtml(l.image_path || l.thumb_path)}" alt="${escapeHtml(l.title)}" decoding="async">`;
     host.querySelectorAll("[data-dots] button").forEach((d, k) => { d.classList.toggle("is-active", k === index); d.setAttribute("aria-current", String(k === index)); });
   }
   function restart() {
@@ -66,24 +56,22 @@ function sfHero(host, { listings = [], fallback, tag = "New on Frontier", count 
     show(0);
     restart();
   } else if (fallback) {
-    $("title").innerHTML = fallback.titleHtml || escapeHtml(fallback.title || "");
+    $("title").textContent = fallback.title || "";
     $("sub").textContent = fallback.sub || "";
     $("btn").href = fallback.href || "#";
     $("pic").href = fallback.href || "#";
-    $("pic").innerHTML = fallback.image
-      ? `<img src="${escapeHtml(fallback.image)}" alt="" decoding="async">`
-      : `<span class="sf-hero-emoji">${fallback.emoji || "🌾"}</span>`;
+    if (fallback.image) $("pic").innerHTML = `<img src="${escapeHtml(fallback.image)}" alt="" decoding="async">`;
+    else host.classList.add("no-pic");
   }
   if (typeof fitPageHero === "function") fitPageHero();
 }
 
-// A section heading: small coloured label, title, and optional arrows.
-function sfHead({ icon, emoji, label, title, id, tone = "", arrows = "" }) {
+// A section heading: title, and arrows when `arrows` names a row to scroll
+// (or "page" arrows the page handles itself, given ids).
+function sfHead({ title, id, arrows = "", link = null }) {
   return `<div class="sf-head">
-    <div>
-      <p class="sf-eyebrow ${tone}"><span class="sf-eyebrow-ico">${icon ? uiIcon(icon) : emoji || ""}</span>${escapeHtml(label)}</p>
-      <h2 ${id ? `id="${id}"` : ""} class="sf-h2">${escapeHtml(title)}</h2>
-    </div>
+    <h2 ${id ? `id="${id}"` : ""} class="sf-h2">${escapeHtml(title)}</h2>
+    ${link ? `<a class="sf-head-link" href="${escapeHtml(link.href)}">${escapeHtml(link.text)}</a>` : ""}
     ${arrows ? `<div class="sf-arrows">
       <button type="button" class="sf-arrow" data-arrow="-1" data-for="${arrows}" aria-label="Previous">${uiIcon("chevronLeft")}</button>
       <button type="button" class="sf-arrow" data-arrow="1" data-for="${arrows}" aria-label="Next">${uiIcon("chevronRight")}</button>
@@ -91,7 +79,7 @@ function sfHead({ icon, emoji, label, title, id, tone = "", arrows = "" }) {
   </div>`;
 }
 
-// Arrows that scroll a row (data-for = the row's id).
+// Arrows that scroll a row of tiles (data-for = the row's id).
 function sfBindScrollArrows(root = document) {
   root.querySelectorAll("[data-arrow][data-for]").forEach((b) => {
     const row = document.getElementById(b.dataset.for);
@@ -101,45 +89,37 @@ function sfBindScrollArrows(root = document) {
   });
 }
 
-// A category tile: icon (or the photo uploaded in admin) and name.
-function sfCatTile({ href, name, photo, emoji, title, attrs = "", on = false }) {
-  return `<a class="sf-cat ${on ? "is-on" : ""}" href="${escapeHtml(href)}" title="${escapeHtml(title || name)}" ${attrs}>
-    <span class="sf-cat-ico">${photo ? `<img src="${escapeHtml(photo)}" alt="" loading="lazy" decoding="async">` : emoji || "🌾"}</span>
+// A category tile: the photo uploaded in admin (if any) and the name, with
+// how many are listed.
+function sfCatTile({ href, name, photo, count, title, attrs = "", on = false }) {
+  const n = Number(count || 0);
+  return `<a class="sf-cat ${on ? "is-on" : ""} ${photo ? "" : "no-pic"}" href="${escapeHtml(href)}" title="${escapeHtml(title || name)}" ${attrs}>
+    ${photo ? `<span class="sf-cat-pic"><img src="${escapeHtml(photo)}" alt="" loading="lazy" decoding="async"></span>` : ""}
     <span class="sf-cat-name">${escapeHtml(name)}</span>
+    ${count !== undefined ? `<span class="sf-cat-count">${n ? `${n.toLocaleString()} listed` : "None listed yet"}</span>` : ""}
   </a>`;
 }
 
-const SF_ANIMAL_ICONS = [
-  [/cattle|cow|beef|dairy|bull/i, "🐄"], [/goat/i, "🐐"], [/sheep|lamb/i, "🐑"], [/pig|swine|hog/i, "🐖"],
-  [/poultry|chicken|broiler|layer|hen/i, "🐔"], [/duck/i, "🦆"], [/turkey/i, "🦃"], [/rabbit/i, "🐇"],
-  [/fish|tilapia/i, "🐟"], [/horse|donkey/i, "🐎"],
-];
-const sfAnimalIcon = (name) => (SF_ANIMAL_ICONS.find(([re]) => re.test(name || "")) || [null, "🐾"])[1];
-
-// A product: photo on a grey box (badge, Verified, Add to Cart on hover),
-// then type, title, price with its unit and province.
+// A product: photo (Add to Cart over it on hover), then type, title, price
+// with its unit and province.
 function sfProductCard(l) {
   const url = listingUrl(l.id);
   const priced = hasPrice(l);
-  const supply = isSupply(l.animal_kind);
   const unit = l.price_unit === "lot" ? "for the lot" : perUnitLabel(l.animal_kind, l.price_unit, l.animal_name, true);
-  const badge = l.animal_kind === "equipment" && l.item_condition ? conditionLabel(l.item_condition)
-    : supply ? (KIND_NAMES[l.animal_kind] || "").split(" ")[0] : (l.livestock_type || "");
+  const cond = l.animal_kind === "equipment" && l.item_condition ? conditionLabel(l.item_condition) : "";
   const added = typeof inCart === "function" && inCart(l.id);
-  const icon = supply ? feedIcon(l.animal_name || "") : sfAnimalIcon(l.animal_name);
   return `<div class="sf-prod">
     <div class="sf-prod-media">
       <a class="sf-prod-img" href="${url}" tabindex="-1" aria-hidden="true">
-        ${l.thumb_path ? `<img src="${escapeHtml(l.thumb_path)}" alt="" loading="lazy" decoding="async">` : `<span class="sf-prod-emoji">${icon}</span>`}
+        ${l.thumb_path ? `<img src="${escapeHtml(l.thumb_path)}" alt="" loading="lazy" decoding="async">` : `<span class="sf-prod-none">No photo</span>`}
       </a>
-      ${badge ? `<span class="sf-prod-badge">${escapeHtml(badge)}</span>` : ""}
-      ${l.verification === "verified" ? `<span class="sf-prod-verified">${uiIcon("check")}Verified</span>` : ""}
-      ${priced ? `<button type="button" class="sf-prod-add ${added ? "is-in" : ""}" data-sf-add="${l.id}">${uiIcon(added ? "check" : "cart")}${added ? "In Cart" : "Add to Cart"}</button>` : ""}
+      ${cond ? `<span class="sf-prod-tag">${escapeHtml(cond)}</span>` : ""}
+      ${priced ? `<button type="button" class="sf-prod-add ${added ? "is-in" : ""}" data-sf-add="${l.id}">${added ? "In Cart" : "Add to Cart"}</button>` : ""}
     </div>
-    <span class="sf-prod-type">${escapeHtml([l.animal_name, l.category_name].filter(Boolean).join(" · "))}</span>
+    <span class="sf-prod-type">${escapeHtml([l.animal_name, l.category_name].filter(Boolean).join(" · "))}${l.verification === "verified" ? ` · <span class="sf-prod-verified">Verified</span>` : ""}</span>
     <a class="sf-prod-title" href="${url}">${escapeHtml(l.title)}</a>
     <span class="sf-prod-price">${priced ? `${kwacha(l.price)}<small>${escapeHtml(unit)}</small>` : `<small class="is-request">Price on request</small>`}</span>
-    <span class="sf-prod-loc">${uiIcon("location")}${escapeHtml(l.location || "")}</span>
+    <span class="sf-prod-loc">${escapeHtml(l.location || "")}</span>
   </div>`;
 }
 
@@ -161,7 +141,7 @@ function sfBindProducts(container, items) {
     if (typeof updateCartBadges === "function") updateCartBadges();
     if (typeof showCartToast === "function") showCartToast(l.title);
     btn.classList.add("is-in");
-    btn.innerHTML = `${uiIcon("check")}In Cart`;
+    btn.textContent = "In Cart";
   });
 }
 
