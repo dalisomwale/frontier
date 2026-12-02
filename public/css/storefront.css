@@ -124,9 +124,9 @@ body.sf .page-hero-accent, body.sf .hero-x .hero-accent {
 @media (max-width: 640px) { .sf-wrap { padding: 0 16px; } .sf-section { margin-top: 40px; } }
 
 /* ---------- category tiles: photo with the name on it ---------- */
-.sf-cats { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; scrollbar-width: none; }
+.sf-cats { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 6px; scrollbar-width: none; }
 .sf-cats::-webkit-scrollbar { display: none; }
-.sf-cat { position: relative; flex: 0 0 200px; aspect-ratio: 4 / 5; scroll-snap-align: start; display: flex; align-items: flex-end; border-radius: 12px; overflow: hidden; background: var(--sf-grad-night); isolation: isolate; }
+.sf-cat { position: relative; flex: 0 0 150px; aspect-ratio: 1; scroll-snap-align: start; display: flex; align-items: flex-end; border-radius: 12px; overflow: hidden; background: var(--sf-grad-night); isolation: isolate; }
 .sf-cat img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; transition: transform .4s; }
 .sf-cat::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg, rgba(8, 20, 12, .85) 0%, rgba(8, 20, 12, .35) 45%, rgba(8, 20, 12, 0) 70%); }
 .sf-cat.no-pic::before { background: radial-gradient(120% 80% at 100% 0%, rgba(190, 242, 100, .18), transparent 60%); }
@@ -134,10 +134,9 @@ body.sf .page-hero-accent, body.sf .hero-x .hero-accent {
 .sf-cat:hover img { transform: scale(1.06); }
 .sf-cat:hover::after, .sf-cat.is-on::after { opacity: 1; }
 .sf-cat.is-on { box-shadow: 0 0 0 3px #d9ed9a; }
-.sf-cat-text { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 16px; }
-.sf-cat-name { font-size: 17px; font-weight: 700; color: #fff; line-height: 1.2; letter-spacing: -.01em; }
-.sf-cat-count { font-size: 12.5px; color: rgba(255, 255, 255, .78); }
-@media (max-width: 640px) { .sf-cat { flex-basis: 150px; } .sf-cat-text { padding: 12px; } .sf-cat-name { font-size: 15px; } }
+.sf-cat-text { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 12px; }
+.sf-cat-name { font-size: 15px; font-weight: 700; color: #fff; line-height: 1.2; letter-spacing: -.01em; }
+@media (max-width: 640px) { .sf-cat { flex-basis: 116px; } .sf-cat-text { padding: 10px; } .sf-cat-name { font-size: 14px; } }
 
 /* ---------- products ---------- */
 .sf-products { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px 20px; }
