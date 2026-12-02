@@ -38,6 +38,14 @@
     </nav>
 
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <!-- The same photo banner as the other pages: what the listing is
+           (e.g. "Dairy Cattle"), and where and when it was listed. -->
+      <section class="page-hero is-bleed" style="--page-hero-img:url('/images/hero/hero-reel-1.webp')">
+        <div class="page-hero-copy">
+          <p id="listing-hero-title" class="page-hero-title">Listing <span class="page-hero-accent">Details</span></p>
+          <p id="listing-hero-sub" class="page-hero-sub"></p>
+        </div>
+      </section>
       <nav class="text-sm mb-5 flex flex-wrap items-center gap-1 text-gray-500" aria-label="Breadcrumb">
         <a href="/#listings" class="inline-flex items-center gap-1 font-medium text-green-800 hover:text-green-900"><span class="w-4 h-4" data-icon="chevronLeft"></span>All livestock</a>
       </nav>
@@ -166,6 +174,16 @@
           back.lastChild.textContent = `All ${item.animal_name}`;
         }
         document.getElementById("listing-title").textContent = item.title;
+        // Banner: "Dairy Cattle" / "Hay Bales", then where and when.
+        const what = isSupply(item.animal_kind)
+          ? (item.category_name || item.animal_name)
+          : [item.category_name, item.animal_name].filter(Boolean).join(" ");
+        document.getElementById("listing-hero-title").innerHTML = heroTitleHtml(what || item.title);
+        document.getElementById("listing-hero-sub").textContent = [
+          isSupply(item.animal_kind) ? item.animal_name : null,
+          item.location ? `Listed in ${item.location}` : null,
+          item.created_at ? formatDateShort(item.created_at) : null,
+        ].filter(Boolean).join(" · ");
 
         setAttributes(item);
         renderGallery();
