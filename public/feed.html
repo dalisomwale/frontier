@@ -61,7 +61,10 @@
 
         <section class="sf-section" id="sf-shop" aria-labelledby="prod-heading">
           <div class="sf-head">
-            <h2 id="prod-heading" class="sf-h2">Products</h2>
+            <div class="sf-head-text">
+              <h2 id="prod-heading" class="sf-h2">Products</h2>
+              <p class="sf-sub">The newest feed, manure and equipment on Frontier.</p>
+            </div>
             <div class="sf-arrows">
               <button type="button" class="sf-arrow" id="sf-prev" aria-label="Previous products"><span data-icon="chevronLeft"></span></button>
               <button type="button" class="sf-arrow" id="sf-next" aria-label="More products"><span data-icon="chevronRight"></span></button>
@@ -164,7 +167,7 @@
         document.getElementById("feed-types").hidden = true;
         document.getElementById("back-link").closest("nav").hidden = true;
         document.getElementById("supplies-home").hidden = false;
-        document.getElementById("cats-head").innerHTML = sfHead({ title: "Browse by Category", id: "cats-heading", arrows: "sf-cats" });
+        document.getElementById("cats-head").innerHTML = sfHead({ title: "Browse by Category", sub: "Find supplies by type.", id: "cats-heading", arrows: "sf-cats" });
         sfBindScrollArrows(document.getElementById("cats-head"));
         setDept(sx.dept);
         // The banner keeps its photo; with a department chosen, its name.

@@ -84,7 +84,10 @@
 
         <section id="listings" class="sf-section anchor-section" aria-labelledby="livestock-heading">
           <div class="sf-head">
-            <h2 id="livestock-heading" class="sf-h2">Livestock</h2>
+            <div class="sf-head-text">
+              <h2 id="livestock-heading" class="sf-h2">Livestock</h2>
+              <p class="sf-sub">Cattle, goats, sheep, pigs and poultry from farmers across Zambia.</p>
+            </div>
             <div class="sf-arrows">
               <button type="button" class="sf-arrow" id="page-prev" aria-label="Previous page"><span data-icon="chevronLeft"></span></button>
               <button type="button" class="sf-arrow" id="page-next" aria-label="Next page"><span data-icon="chevronRight"></span></button>
@@ -102,7 +105,7 @@
           </div>
 
           <div class="flex items-center justify-between gap-3 mt-6 mb-5">
-            <h3 id="listings-heading" class="min-w-0 truncate text-base font-bold text-gray-700">All Livestock</h3>
+            <h3 id="listings-heading" class="sf-h3 min-w-0 truncate">All Livestock</h3>
             <label class="listing-breed" id="breed-filter-wrap" hidden>
               <span class="sr-only">Filter by breed</span>
               <select id="breed-filter"></select>
@@ -116,7 +119,10 @@
 
         <section id="feed" class="sf-section anchor-section" aria-labelledby="feed-heading" hidden>
           <div class="sf-head">
-            <h2 id="feed-heading" class="sf-h2">Farm Supplies</h2>
+            <div class="sf-head-text">
+              <h2 id="feed-heading" class="sf-h2">Farm Supplies</h2>
+              <p class="sf-sub">Feed &amp; fodder, manure &amp; compost and farm equipment.</p>
+            </div>
             <a class="sf-head-link" href="/feed">View all</a>
           </div>
           <div id="feed-tiles" class="sf-cats"></div>
@@ -195,7 +201,7 @@
       }
 
       function renderCategoryTiles() {
-        document.getElementById("cats-head").innerHTML = sfHead({ title: "Browse by Category", id: "cats-heading", arrows: "home-cats" });
+        document.getElementById("cats-head").innerHTML = sfHead({ title: "Browse by Category", sub: "Shop by animal or farm supply.", id: "cats-heading", arrows: "home-cats" });
         const current = els.animal.value || "";
         const supplyDepts = ["feed", "manure", "equipment"].filter((k) => feedTypes.some((t) => t.kind === k));
         document.getElementById("home-cats").innerHTML =

@@ -5,9 +5,12 @@
 
 // A section heading: title, and arrows when `arrows` names a row to scroll
 // (or "page" arrows the page handles itself, given ids).
-function sfHead({ title, id, arrows = "", link = null }) {
+function sfHead({ title, sub = "", id, arrows = "", link = null }) {
   return `<div class="sf-head">
-    <h2 ${id ? `id="${id}"` : ""} class="sf-h2">${escapeHtml(title)}</h2>
+    <div class="sf-head-text">
+      <h2 ${id ? `id="${id}"` : ""} class="sf-h2">${escapeHtml(title)}</h2>
+      ${sub ? `<p class="sf-sub">${escapeHtml(sub)}</p>` : ""}
+    </div>
     ${link ? `<a class="sf-head-link" href="${escapeHtml(link.href)}">${escapeHtml(link.text)}</a>` : ""}
     ${arrows ? `<div class="sf-arrows">
       <button type="button" class="sf-arrow" data-arrow="-1" data-for="${arrows}" aria-label="Previous">${uiIcon("chevronLeft")}</button>
