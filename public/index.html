@@ -90,8 +90,6 @@
             <a class="sf-head-link" id="livestock-all" href="/#listings">View all</a>
           </div>
 
-          <div id="livestock-tiles" class="sf-cats mb-8"></div>
-
           <div class="lv-bar">
             <div id="type-filters" class="lv-types" role="group" aria-label="Livestock type"></div>
             <div class="lv-prov" id="province-filter">
@@ -222,19 +220,6 @@
           + supplyDepts.map((k) => sfCatTile({ href: `/feed?dept=${k}`, name: KIND_NAMES[k], count: feedTypes.filter((t) => t.kind === k).reduce((n, t) => n + Number(t.livestock_count || 0), 0) })).join("");
         sfBindScrollArrows(document.getElementById("cats-head"));
       }
-      document.getElementById("livestock-tiles").addEventListener("click", async (e) => {
-        const tile = e.target.closest("[data-cat-animal]");
-        if (!tile) return;
-        e.preventDefault();
-        els.animal.value = tile.dataset.catAnimal;
-        els.purpose.value = "";
-        els.breed.value = "";
-        setSearch("");
-        await refreshOptions();
-        syncFilterBar();
-        renderCategoryTiles();
-        applyFilters({ scroll: false });
-      });
       // View all: every filter off, all livestock.
       document.getElementById("livestock-all").addEventListener("click", async (e) => {
         e.preventDefault();
@@ -296,18 +281,8 @@
             .join("");
       }
 
-      // The Livestock section's own row of animal photo cards (like Farm
-      // Supplies): tapping one filters the list; the chosen one is marked.
-      function renderLivestockTiles() {
-        const current = els.animal.value || "";
-        document.getElementById("livestock-tiles").innerHTML = animals
-          .map((a) => sfCatTile({ href: `/?animal_id=${a.id}#listings`, name: a.name, photo: a.image_path || a.cover_image, title: a.description, attrs: `data-cat-animal="${a.id}"`, on: String(a.id) === current }))
-          .join("");
-      }
-
       function syncFilterBar() {
         renderTypeFilters();
-        renderLivestockTiles();
         renderProvinceFilter();
         const active = document.querySelector("#type-filters .is-active");
         const row = document.getElementById("type-filters");
