@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Farm Supplies - Frontier Marketplace</title>
-    <meta name="description" content="Buy livestock feed for pigs, poultry, dairy and beef cattle, fish, ducks, goats and sheep across Zambia." />
+    <meta name="description" content="Buy animal feed, hay and fodder, manure and compost and farm equipment from farmers across Zambia." />
     <link rel="icon" href="/images/logo-icon.jpg" />
     <link rel="stylesheet" href="/css/tailwind.css" />
     <link rel="stylesheet" href="/css/style.css" />
@@ -49,6 +49,53 @@
 
       <div id="feed-types" class="feed-bento"></div>
 
+      <!-- Landing (no type chosen): hero, categories, promo, products. -->
+      <div id="supplies-home" hidden>
+        <section class="sx-section" aria-labelledby="sx-cats-h">
+          <div class="sx-head">
+            <div>
+              <p class="sx-eyebrow"><span class="sx-eyebrow-ico" data-icon="layers"></span>Categories</p>
+              <h2 id="sx-cats-h" class="sx-h2">Browse by Category</h2>
+            </div>
+            <div class="sx-arrows">
+              <button type="button" class="sx-arrow" data-scroll-cats="-1" aria-label="Previous categories"><span data-icon="chevronLeft"></span></button>
+              <button type="button" class="sx-arrow" data-scroll-cats="1" aria-label="More categories"><span data-icon="chevronRight"></span></button>
+            </div>
+          </div>
+          <div id="sx-cats" class="sx-cats"></div>
+        </section>
+
+        <section class="sx-promo" aria-labelledby="sx-promo-h">
+          <div class="sx-promo-copy">
+            <p class="sx-eyebrow is-rose"><span class="sx-eyebrow-ico">🚚</span>Don't Miss</p>
+            <h2 id="sx-promo-h" class="sx-promo-title">Bulk Fodder &amp; Manure, Delivered to Your Farm</h2>
+            <div class="sx-units" aria-label="Sold by">
+              <span class="sx-unit"><b>🛍️</b><small>Bags</small></span>
+              <span class="sx-unit"><b>🌾</b><small>Bales</small></span>
+              <span class="sx-unit"><b>⚖️</b><small>Tonnes</small></span>
+              <span class="sx-unit"><b>🚛</b><small>Loads</small></span>
+            </div>
+            <a id="sx-promo-btn" href="/feed?dept=manure" class="btn-grad sx-promo-btn">Check it Out!</a>
+          </div>
+          <div class="sx-promo-art" aria-hidden="true"><span class="sx-promo-ring"></span><span class="sx-promo-emoji">🚜</span></div>
+        </section>
+
+        <section class="sx-section" aria-labelledby="sx-prod-h">
+          <div class="sx-head">
+            <div>
+              <p class="sx-eyebrow"><span class="sx-eyebrow-ico" data-icon="cart"></span>Our Products</p>
+              <h2 id="sx-prod-h" class="sx-h2">Explore our Products</h2>
+            </div>
+            <div class="sx-arrows">
+              <button type="button" class="sx-arrow" id="sx-prev" aria-label="Previous products"><span data-icon="chevronLeft"></span></button>
+              <button type="button" class="sx-arrow" id="sx-next" aria-label="More products"><span data-icon="chevronRight"></span></button>
+            </div>
+          </div>
+          <div id="sx-products" class="sx-products"></div>
+          <div class="sx-more-row"><button type="button" id="sx-more" class="sx-more" hidden>View All Products</button></div>
+        </section>
+      </div>
+
       <div id="feed-listings" hidden>
         <div class="lv-bar mb-6">
           <div id="stage-chips" class="lv-types" role="group" aria-label="Kind"></div>
@@ -81,27 +128,165 @@
         history.replaceState(null, "", `${location.pathname}${params.toString() ? `?${params}` : ""}`);
       }
 
-      // No type chosen: every department (or the one in ?dept=) with its
-      // types as tiles: Feed & Fodder, Manure & Compost, Farm Equipment.
-      function showTypes() {
-        const box = document.getElementById("feed-types");
-        const dept = getQueryParams().dept;
-        const groups = ["feed", "manure", "equipment"]
-          .filter((k) => !dept || k === dept)
-          .map((k) => [k, state.feedTypes.filter((t) => t.kind === k)])
-          .filter(([, list]) => list.length);
-        if (!groups.length) {
-          return renderEmptyState(box, { title: "Nothing listed yet", message: "Please check back soon.", icon: "layers" });
-        }
-        if (dept && KIND_NAMES[dept]) document.getElementById("feed-title").innerHTML = heroTitleHtml(KIND_NAMES[dept]);
-        box.classList.remove("feed-bento");
-        box.innerHTML = groups.map(([k, list]) => `
-          <section class="supply-group">
-            ${groups.length > 1 ? `<h2 class="supply-group-h">${escapeHtml(KIND_NAMES[k])}</h2>` : ""}
-            <div class="feed-bento" data-group="${k}">${feedBentoHtml(list)}</div>
-          </section>`).join("");
-        box.querySelectorAll(".feed-bento").forEach((g) => revealFeedBento(g));
+      // Landing (no type chosen): a light banner that slides through the
+      // newest listings with photos, the types as small tiles, a promo for
+      // bulky loads and the newest products. ?dept= keeps it to one department.
+      const DEPTS = ["feed", "manure", "equipment"];
+      const sx = { page: 1, pages: 1, slides: [], slide: 0, timer: null, total: 0 };
+      const deptParam = () => (DEPTS.includes(getQueryParams().dept) ? getQueryParams().dept : "");
+
+      function useSupplyHero() {
+        const old = document.querySelector("main > .page-hero");
+        if (!old || old.classList.contains("sx-hero")) return;
+        old.outerHTML = `
+          <section class="page-hero is-bleed sx-hero" aria-roledescription="carousel" aria-label="Featured farm supplies">
+            <div class="sx-hero-inner">
+              <div class="sx-hero-copy" id="sx-hero-copy">
+                <p class="sx-tag"><span class="sx-tag-dot">🔥</span><span id="sx-hero-tag">Fresh on Frontier</span></p>
+                <h1 class="sx-hero-title" id="feed-title">Farm Supplies</h1>
+                <p class="sx-hero-sub" id="feed-subtitle">Feed &amp; fodder, manure &amp; compost and farm equipment from farmers across Zambia.</p>
+                <div class="sx-hero-actions">
+                  <a id="sx-hero-btn" href="#sx-prod-h" class="btn-grad sx-shop"><span data-icon="cart"></span>Shop Now</a>
+                  <div class="sx-proof" id="sx-proof" hidden><span class="sx-faces"><i>🌾</i><i>🌱</i><i>🚜</i></span><span><strong id="sx-count"></strong><small>products listed</small></span></div>
+                </div>
+              </div>
+              <div class="sx-hero-media" id="sx-hero-media">
+                <span class="sx-hero-stripe" aria-hidden="true"></span>
+                <a class="sx-hero-pic" id="sx-hero-pic" href="#sx-prod-h"><span class="sx-hero-emoji">🌾</span></a>
+                <span class="sx-hero-price" id="sx-hero-price" hidden></span>
+                <span class="sx-hero-mini" id="sx-hero-mini" hidden></span>
+              </div>
+            </div>
+            <div class="sx-dots" id="sx-dots"></div>
+          </section>`;
+        document.querySelectorAll(".sx-hero [data-icon]").forEach((el) => (el.innerHTML = uiIcon(el.dataset.icon)));
+        document.getElementById("back-link").closest("nav").hidden = true;
+        if (typeof fitPageHero === "function") fitPageHero();
       }
+
+      const shortPrice = (l) => (hasPrice(l) ? `${kwacha(l.price)}` : "");
+      function showSlide(i) {
+        const list = sx.slides;
+        if (!list.length) return;
+        sx.slide = (i + list.length) % list.length;
+        const l = list[sx.slide];
+        const copy = document.getElementById("sx-hero-copy");
+        const media = document.getElementById("sx-hero-media");
+        [copy, media].forEach((el) => { el.classList.remove("is-in"); void el.offsetWidth; el.classList.add("is-in"); });
+        document.getElementById("sx-hero-tag").textContent = `New in ${KIND_NAMES[l.animal_kind] || "Farm Supplies"}`;
+        document.getElementById("feed-title").textContent = l.title;
+        document.getElementById("feed-subtitle").textContent = [l.animal_name, l.category_name, l.location].filter(Boolean).join(" · ");
+        document.getElementById("sx-hero-btn").href = listingUrl(l.id);
+        const pic = document.getElementById("sx-hero-pic");
+        pic.href = listingUrl(l.id);
+        pic.innerHTML = `<img src="${escapeHtml(l.image_path || l.thumb_path)}" alt="${escapeHtml(l.title)}" decoding="async">`;
+        const price = document.getElementById("sx-hero-price");
+        price.hidden = !hasPrice(l);
+        price.innerHTML = hasPrice(l) ? `<small>${l.price_unit === "lot" ? "For the lot" : "From"}</small><b>${shortPrice(l)}</b><small>${l.price_unit === "lot" ? "" : escapeHtml(perUnitLabel(l.animal_kind, l.price_unit, l.animal_name, true))}</small>` : "";
+        const next = list[(sx.slide + 1) % list.length];
+        const mini = document.getElementById("sx-hero-mini");
+        mini.hidden = list.length < 2;
+        mini.innerHTML = list.length > 1 ? `<img src="${escapeHtml(next.thumb_path)}" alt="" decoding="async">` : "";
+        document.querySelectorAll("#sx-dots button").forEach((d, k) => { d.classList.toggle("is-active", k === sx.slide); d.setAttribute("aria-current", String(k === sx.slide)); });
+      }
+      function startSlides() {
+        const dots = document.getElementById("sx-dots");
+        dots.innerHTML = sx.slides.length > 1 ? sx.slides.map((_, k) => `<button type="button" aria-label="Show item ${k + 1}"></button>`).join("") : "";
+        dots.querySelectorAll("button").forEach((d, k) => d.addEventListener("click", () => { showSlide(k); restart(); }));
+        const restart = () => {
+          clearInterval(sx.timer);
+          if (sx.slides.length > 1 && !matchMedia("(prefers-reduced-motion: reduce)").matches) sx.timer = setInterval(() => showSlide(sx.slide + 1), 6000);
+        };
+        showSlide(0);
+        restart();
+      }
+
+      function catTileHtml(t) {
+        const photo = t.image_path || t.cover_image;
+        return `<a class="sx-cat" href="${feedUrl(t.id)}" title="${escapeHtml(t.description || t.name)}">
+          <span class="sx-cat-ico">${photo ? `<img src="${escapeHtml(photo)}" alt="" loading="lazy" decoding="async">` : feedIcon(t.name)}</span>
+          <span class="sx-cat-name">${escapeHtml(t.name)}</span>
+        </a>`;
+      }
+
+      function productHtml(l) {
+        const badge = l.animal_kind === "equipment" && l.item_condition ? conditionLabel(l.item_condition) : (KIND_NAMES[l.animal_kind] || "").split(" ")[0];
+        return `<a class="sx-prod" href="${listingUrl(l.id)}">
+          <span class="sx-prod-media">
+            ${l.thumb_path ? `<img src="${escapeHtml(l.thumb_path)}" alt="${escapeHtml(l.title)}" loading="lazy" decoding="async">` : `<span class="sx-prod-emoji">${feedIcon(l.animal_name || "")}</span>`}
+            ${badge ? `<span class="sx-prod-badge">${escapeHtml(badge)}</span>` : ""}
+            ${l.verification === "verified" ? `<span class="sx-prod-verified">${uiIcon("check")}Verified</span>` : ""}
+          </span>
+          <span class="sx-prod-type">${escapeHtml([l.animal_name, l.category_name].filter(Boolean).join(" · "))}</span>
+          <span class="sx-prod-title">${escapeHtml(l.title)}</span>
+          <span class="sx-prod-price">${hasPrice(l) ? `${kwacha(l.price)}<small>${escapeHtml(l.price_unit === "lot" ? "for the lot" : perUnitLabel(l.animal_kind, l.price_unit, l.animal_name, true))}</small>` : `<small class="is-request">Price on request</small>`}</span>
+          <span class="sx-prod-loc">${uiIcon("location")}${escapeHtml(l.location || "")}</span>
+        </a>`;
+      }
+
+      async function loadProducts(page, append = false) {
+        const box = document.getElementById("sx-products");
+        if (!append) box.innerHTML = Array.from({ length: 8 }, () => `<span class="sx-prod is-skel"><span class="sx-prod-media"></span><span class="sx-skel-line"></span><span class="sx-skel-line is-short"></span></span>`).join("");
+        const params = new URLSearchParams({ kind: deptParam() || "supplies", page, limit: 8 });
+        try {
+          const res = await apiRequest(`/api/livestock?${params}`);
+          sx.page = res.pagination.current;
+          sx.pages = res.pagination.total;
+          if (!res.data.length && !append) {
+            box.innerHTML = `<p class="sx-empty">Nothing is listed here yet. Please check back soon.</p>`;
+          } else {
+            box.insertAdjacentHTML(append ? "beforeend" : "afterbegin", res.data.map(productHtml).join(""));
+            if (!append) box.querySelectorAll(".is-skel").forEach((n) => n.remove());
+          }
+          document.getElementById("sx-prev").disabled = sx.page <= 1;
+          document.getElementById("sx-next").disabled = sx.page >= sx.pages;
+          document.getElementById("sx-more").hidden = sx.page >= sx.pages;
+          return res;
+        } catch (error) {
+          box.innerHTML = `<p class="sx-empty">The products could not be loaded. ${escapeHtml(error.message)}</p>`;
+          return null;
+        }
+      }
+
+      async function showTypes() {
+        const dept = deptParam();
+        const types = state.feedTypes.filter((t) => (dept ? t.kind === dept : true))
+          .sort((a, b) => DEPTS.indexOf(a.kind) - DEPTS.indexOf(b.kind));
+        useSupplyHero();
+        document.getElementById("feed-types").hidden = true;
+        document.getElementById("supplies-home").hidden = false;
+        if (dept) {
+          document.title = `${KIND_NAMES[dept]} - Frontier Marketplace`;
+          document.getElementById("feed-title").textContent = KIND_NAMES[dept];
+        }
+        // Promo: bulky loads (or the department's own shop when filtered).
+        const promo = document.getElementById("sx-promo-btn");
+        if (dept) promo.closest(".sx-promo").hidden = dept === "equipment";
+        else if (!state.feedTypes.some((t) => t.kind === "manure")) promo.href = "/feed?dept=feed";
+        document.getElementById("sx-cats").innerHTML = types.length
+          ? types.map(catTileHtml).join("")
+          : `<p class="sx-empty">Nothing listed yet. Please check back soon.</p>`;
+        const first = await loadProducts(1);
+        if (first) {
+          sx.total = Number(first.pagination.totalItems || 0);
+          // The banner slides through the newest listings with photos.
+          sx.slides = first.data.filter((l) => l.thumb_path).slice(0, 4);
+          if (sx.slides.length) startSlides();
+          if (sx.total > 0) {
+            document.getElementById("sx-count").textContent = sx.total.toLocaleString();
+            document.getElementById("sx-proof").hidden = false;
+          }
+        }
+      }
+
+      document.querySelectorAll("[data-scroll-cats]").forEach((b) => b.addEventListener("click", () => {
+        const row = document.getElementById("sx-cats");
+        row.scrollBy({ left: Number(b.dataset.scrollCats) * Math.max(240, row.clientWidth * 0.8), behavior: "smooth" });
+      }));
+      document.getElementById("sx-prev").addEventListener("click", () => sx.page > 1 && loadProducts(sx.page - 1));
+      document.getElementById("sx-next").addEventListener("click", () => sx.page < sx.pages && loadProducts(sx.page + 1));
+      document.getElementById("sx-more").addEventListener("click", () => sx.page < sx.pages && loadProducts(sx.page + 1, true));
+      if (!getQueryParams().type) useSupplyHero();
 
       async function loadStages() {
         const res = await apiRequest(`/api/livestock/filters?animal_id=${encodeURIComponent(state.type.id)}${state.stage ? `&category_id=${encodeURIComponent(state.stage)}` : ""}`);

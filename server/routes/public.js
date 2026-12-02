@@ -263,7 +263,7 @@ router.get("/livestock", async (req, res, next) => {
     }
 
     const [rows] = await pool.query(
-      `SELECT l.id, l.title, l.location, l.livestock_type, l.quantity, l.description,
+      `SELECT l.id, l.title, l.location, l.livestock_type, l.quantity, l.description, l.item_condition,
          l.price, l.price_unit, l.price_negotiable,
          c.animal_id, a.name AS animal_name, a.kind AS animal_kind,
          l.category_id, c.name AS category_name, l.breed_id, b.name AS breed_name,
