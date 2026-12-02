@@ -1,7 +1,6 @@
 
 const HERO_PHOTOS = [
   { video: "/images/hero/hero-reel-1.mp4", src: "/images/hero/hero-reel-1.webp", alt: "Video of cattle grazing in a meadow in the evening light", label: "Cattle grazing" },
-  { video: "/images/hero/hero-reel-2.mp4", src: "/images/hero/hero-reel-2.webp", alt: "Video of brown and white cows grazing on a green hillside", label: "Cows on the hillside" },
 ];
 
 const ANIMAL_PHOTOS = {
