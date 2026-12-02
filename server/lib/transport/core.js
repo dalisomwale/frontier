@@ -22,14 +22,19 @@ const LOAD_CLASSES = [
   { key: "poultry", label: "Poultry", unit: "birds" },
   { key: "other", label: "Others", unit: "head" },
   { key: "feed", label: "Feed", unit: "bags" },
+  { key: "manure", label: "Manure & compost", unit: "bags" },
+  { key: "equipment", label: "Equipment", unit: "items" },
 ];
+// Goods sold by the tonne or the truck load count by weight only (their
+// room is the weight); "bulk" has no room limit of its own.
+const BULK_UNITS = ["tonne", "load"];
 // (Space: the weight limit below covers how heavy the animals are.)
 const DEFAULT_CAPACITY = {
-  bike: { cattle: 0, goat: 1, sheep: 1, pig: 1, poultry: 10, other: 1, feed: 2 },
-  small: { cattle: 4, goat: 15, sheep: 15, pig: 8, poultry: 300, other: 4, feed: 25 },
-  medium: { cattle: 12, goat: 50, sheep: 50, pig: 30, poultry: 1200, other: 12, feed: 100 },
-  large: { cattle: 25, goat: 100, sheep: 100, pig: 60, poultry: 3000, other: 25, feed: 250 },
-  extra_large: { cattle: 60, goat: 250, sheep: 250, pig: 150, poultry: 7000, other: 60, feed: 700 },
+  bike: { cattle: 0, goat: 1, sheep: 1, pig: 1, poultry: 10, other: 1, feed: 2, manure: 2, equipment: 1 },
+  small: { cattle: 4, goat: 15, sheep: 15, pig: 8, poultry: 300, other: 4, feed: 25, manure: 25, equipment: 2 },
+  medium: { cattle: 12, goat: 50, sheep: 50, pig: 30, poultry: 1200, other: 12, feed: 100, manure: 100, equipment: 4 },
+  large: { cattle: 25, goat: 100, sheep: 100, pig: 60, poultry: 3000, other: 25, feed: 250, manure: 250, equipment: 8 },
+  extra_large: { cattle: 60, goat: 250, sheep: 250, pig: 150, poultry: 7000, other: 60, feed: 700, manure: 700, equipment: 16 },
 };
 
 // Weight. Sellers choose each listing's weight per animal (or per bag) from
@@ -47,7 +52,14 @@ const DEFAULT_WEIGHT_BOUNDS = {
   poultry: [0.5, 1.5, 2.5, 4],
   other: [5, 15, 30, 60],
   feed: [5, 10, 25, 50],
+  manure: [10, 25, 50],
+  equipment: [50, 200, 500, 1000, 3000],
+  // Units with their own choices: a bale of hay, a truck load of manure.
+  "feed:bale": [25, 250, 600],
+  "manure:load": [1000, 3000, 7000, 15000],
 };
+// Lists of exact sizes (bags), not ranges.
+const EXACT_SIZES = ["feed", "manure"];
 // What the default ranges usually are, to help sellers choose ("min-max").
 const WEIGHT_HINTS = {
   cattle: { "0-100": "young calves", "100-200": "weaners", "200-350": "young stock, heifers", "350-500": "cows", "500-700": "large cows, steers", "700-": "bulls, oxen" },
@@ -55,10 +67,17 @@ const WEIGHT_HINTS = {
   sheep: { "0-15": "lambs", "15-25": "young sheep", "25-40": "ewes", "40-55": "grown sheep", "55-70": "rams", "70-": "large rams" },
   pig: { "0-15": "piglets", "15-40": "weaners", "40-70": "growers", "70-100": "porkers", "100-150": "baconers", "150-": "sows, boars" },
   poultry: { "0-0.5": "chicks", "0.5-1.5": "growers, village chickens", "1.5-2.5": "broilers, layers", "2.5-4": "large broilers, ducks", "4-": "turkeys, geese" },
+  equipment: { "0-50": "hand tools, sprayers", "50-200": "chaff cutters, small pumps", "200-500": "hammer mills, feed mixers", "500-1000": "large mills, small trailers", "1000-3000": "trailers, small tractors", "3000-": "tractors" },
+  "feed:bale": { "0-25": "small square bale", "25-250": "large square bale", "250-600": "round bale", "600-": "large round bale" },
+  "manure:load": { "0-1000": "pickup load", "1000-3000": "small truck load", "3000-7000": "truck load", "7000-15000": "large truck load", "15000-": "trailer load" },
 };
+// The weight-choice lists there are: each kind's, plus "kind:unit" ones.
+const WEIGHT_KEYS = () => [...LOAD_CLASSES.map((c) => c.key), "feed:bale", "manure:load"];
+// Names for the admin page.
+const WEIGHT_LIST_NAMES = { "feed:bale": "Hay bales", "manure:load": "Manure truck loads" };
 const DEFAULT_MAX_KG = { bike: 10, small: 1000, medium: 4000, large: 10000, extra_large: 30000 };
 // A listing without a weight is counted at a typical weight for its kind.
-const DEFAULT_UNIT_KG = { cattle: 400, goat: 35, sheep: 40, pig: 80, poultry: 2.5, other: 100, feed: 50 };
+const DEFAULT_UNIT_KG = { cattle: 400, goat: 35, sheep: 40, pig: 80, poultry: 2.5, other: 100, feed: 50, manure: 50, equipment: 300, bulk: 1000 };
 
 const DEFAULT_SETTINGS = {
   enabled: "1",
@@ -178,7 +197,7 @@ function cleanBounds(list) {
 function readBounds(text) {
   let saved = null;
   try { saved = text ? JSON.parse(text) : null; } catch { saved = null; }
-  return Object.fromEntries(LOAD_CLASSES.map(({ key }) => {
+  return Object.fromEntries(WEIGHT_KEYS().map((key) => {
     const list = saved && !Array.isArray(saved) ? cleanBounds(saved[key]) : [];
     return [key, list.length ? list : [...DEFAULT_WEIGHT_BOUNDS[key]]];
   }));
@@ -194,7 +213,7 @@ function rangeLabel(min, max) {
 // The ranges sellers choose from: [{ value: "5-50", min, max, label }].
 // kind: for the usual descriptions ("young calves"); feed: exact bag sizes.
 function rangesFrom(bounds, kind = null) {
-  if (kind === "feed") {
+  if (EXACT_SIZES.includes(kind)) {
     const bags = bounds.map((kg) => ({ value: `${kg}-${kg}`, min: kg, max: kg, label: `${kgNum(kg)} kg bag` }));
     const top = bounds[bounds.length - 1];
     return [...bags, { value: `${top}-`, min: top, max: null, label: `Over ${kgNum(top)} kg` }];
@@ -227,7 +246,9 @@ function loadKg(items, ctx) {
     const key = cargoKeyOf(it);
     if (!key) continue;
     const known = it.weight_min !== null && it.weight_min !== undefined;
-    kg += Number(it.quantity || 0) * (known ? unitKg(it.weight_min, it.weight_max) : DEFAULT_UNIT_KG[classOfKey(key, ctx.labels)] || 100);
+    // By the tonne: 1,000 kg each, whatever was saved.
+    const each = it.price_unit === "tonne" ? 1000 : known ? unitKg(it.weight_min, it.weight_max) : DEFAULT_UNIT_KG[classOfKey(key, ctx.labels)] || 100;
+    kg += Number(it.quantity || 0) * each;
   }
   return Math.round(kg);
 }
@@ -481,7 +502,11 @@ async function withBooking(bookingId, fn) {
 
 // -------------------------------------------------------------------- cargo
 // What an order carries: an animal category ('a<id>') or feed ('feed').
-const cargoKeyOf = (o) => (o.animal_kind === "feed" ? "feed" : o.animal_id ? `a${o.animal_id}` : null);
+const cargoKeyOf = (o) => {
+  if (BULK_UNITS.includes(o.price_unit) && o.animal_kind && o.animal_kind !== "livestock") return "bulk";
+  if (["feed", "manure", "equipment"].includes(o.animal_kind)) return o.animal_kind;
+  return o.animal_id ? `a${o.animal_id}` : null;
+};
 
 // { key: quantity } for a list of orders/lines with animal_id, animal_kind, quantity.
 function loadOf(items) {
@@ -511,7 +536,7 @@ function classOfName(name) {
   if (/poultry|chicken|broiler|layer|hen|cock|duck|turkey|guinea|bird|quail|pigeon/.test(n)) return "poultry";
   return "other";
 }
-const classOfKey = (key, labels) => (key === "feed" ? "feed" : classOfName(((labels || []).find((l) => l.key === key) || {}).label));
+const classOfKey = (key, labels) => (["feed", "manure", "equipment", "bulk"].includes(key) ? key : classOfName(((labels || []).find((l) => l.key === key) || {}).label));
 
 // What the size checks need: { capacity, labels }.
 async function fitContext(conn = pool) {
@@ -524,7 +549,7 @@ function loadShare(load, size, ctx) {
   const cap = (ctx.capacity || {})[size] || {};
   let share = 0;
   for (const [key, qty] of Object.entries(load || {})) {
-    if (!Number(qty)) continue;
+    if (!Number(qty) || key === "bulk") continue; // bulk: by weight only
     const max = Number(cap[classOfKey(key, ctx.labels)]) || 0;
     if (max <= 0) return Infinity;
     share += Number(qty) / max;
@@ -543,13 +568,24 @@ const vehicleSuits = (v, job, ctx) => Boolean(v.size_class) && sizeFits(v.size_c
 
 async function cargoLabels(conn = pool) {
   const [animals] = await conn.query("SELECT id, name FROM animals WHERE kind = 'livestock' ORDER BY sort_order, name");
-  return [...animals.map((a) => ({ key: `a${a.id}`, label: a.name, unit: a.name === "Poultry" ? "birds" : "head" })), { key: "feed", label: "Feed", unit: "bags" }];
+  return [
+    ...animals.map((a) => ({ key: `a${a.id}`, label: a.name, unit: a.name === "Poultry" ? "birds" : "head" })),
+    { key: "feed", label: "Feed", unit: "bags" },
+    { key: "manure", label: "Manure & compost", unit: "bags" },
+    { key: "equipment", label: "Equipment", unit: "items" },
+    { key: "bulk", label: "Bulk goods", unit: "tonnes or loads" },
+  ];
 }
 
 function loadText(load, labels) {
   return Object.entries(load).map(([k, q]) => {
     const l = labels.find((x) => x.key === k);
-    return `${q} ${l ? (l.key === "feed" ? "bags of feed" : `${l.unit === "birds" ? (q === 1 ? "bird" : "birds") : "head"} of ${l.label.toLowerCase()}`) : k}`;
+    const plural = (one, many) => (q === 1 ? one : many);
+    if (k === "feed") return `${q} ${plural("bag", "bags")} of feed`;
+    if (k === "manure") return `${q} ${plural("bag", "bags")} of manure or compost`;
+    if (k === "equipment") return `${q} ${plural("item", "items")} of equipment`;
+    if (k === "bulk") return `${q} ${plural("tonne or load", "tonnes or loads")} of bulk goods`;
+    return `${q} ${l ? `${l.unit === "birds" ? plural("bird", "birds") : "head"} of ${l.label.toLowerCase()}` : k}`;
   }).join(", ");
 }
 
@@ -598,7 +634,7 @@ module.exports = {
   STATUS_LABELS, TRANSITIONS, GROUPS, VEHICLE_BUSY, BEFORE_COLLECTION,
   logEvent, transition, withBooking, conflict,
   cargoKeyOf, loadOf, vehicleFits, cargoLabels, loadText, bookingOrders,
-  LOAD_CLASSES, DEFAULT_CAPACITY, fitContext, loadShare, sizeFits, smallestSize, sizeRank, vehicleSuits, classOfName,
+  LOAD_CLASSES, DEFAULT_CAPACITY, WEIGHT_KEYS, BULK_UNITS, WEIGHT_LIST_NAMES, fitContext, loadShare, sizeFits, smallestSize, sizeRank, vehicleSuits, classOfName,
   ARTS, ALL_TYPES, loadTypes, saveTypeLimits, capacityOf,
   DEFAULT_MAX_KG, DEFAULT_WEIGHT_BOUNDS, rangesFrom, parseRange, rangeLabel, loadKg, kgText, sizeRanges, sizesWithRanges, cleanBounds,
   bookingRef, point, placeText, pickupPlace, destPlace,

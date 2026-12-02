@@ -22,7 +22,9 @@
         <h1 class="text-xl sm:text-2xl font-bold text-gray-900">Categories &amp; Purposes</h1>
         <div class="seg" id="kind-tabs">
           <button type="button" data-kind="livestock">Livestock</button>
-          <button type="button" data-kind="feed">Feed</button>
+          <button type="button" data-kind="feed">Feed &amp; Fodder</button>
+          <button type="button" data-kind="manure">Manure &amp; Compost</button>
+          <button type="button" data-kind="equipment">Farm Equipment</button>
         </div>
       </div>
 
@@ -60,10 +62,13 @@
       let purposes = [];
       let current = getQueryParams().animal_id || "";
       // Livestock (animals -> production purposes) or Feed (feed types -> stages).
-      let kind = getQueryParams().kind === "feed" ? "feed" : "livestock";
+      const KINDS = ["livestock", "feed", "manure", "equipment"];
+      let kind = KINDS.includes(getQueryParams().kind) ? getQueryParams().kind : "livestock";
       const WORDS = {
         livestock: { group: "Category", groups: "Categories", item: "Purpose", items: "Production Purposes", example: "Cattle or Goats", itemExample: "Meat, Dairy or Layers" },
-        feed: { group: "Feed type", groups: "Feed Types", item: "Stage", items: "Feed Stages", example: "Pig Feed or Poultry Feed", itemExample: "Starter, Grower or Finisher" },
+        feed: { group: "Feed type", groups: "Feed Types", item: "Stage", items: "Feed Stages", example: "Pig Feed or Hay & Fodder", itemExample: "Starter, Grower or Hay Bales" },
+        manure: { group: "Manure type", groups: "Manure & Compost Types", item: "Kind", items: "Kinds", example: "Cattle Manure or Organic Compost", itemExample: "Composted, Bagged or Bulk" },
+        equipment: { group: "Equipment group", groups: "Equipment Groups", item: "Kind", items: "Kinds of Equipment", example: "Feed Processing or Tractors & Trailers", itemExample: "Chaff Cutters or Water Pumps" },
       };
       const w = () => WORDS[kind];
 
@@ -81,7 +86,7 @@
       document.querySelectorAll("#kind-tabs button").forEach((b) => b.addEventListener("click", () => {
         kind = b.dataset.kind;
         current = "";
-        history.replaceState(null, "", kind === "feed" ? "?kind=feed" : location.pathname);
+        history.replaceState(null, "", kind !== "livestock" ? `?kind=${kind}` : location.pathname);
         applyKind();
         renderAnimals();
         renderTabs();
@@ -171,7 +176,7 @@
       function selectAnimal(id) {
         current = id;
         const query = new URLSearchParams();
-        if (kind === "feed") query.set("kind", "feed");
+        if (kind !== "livestock") query.set("kind", kind);
         if (id) query.set("animal_id", id);
         history.replaceState(null, "", query.toString() ? `?${query}` : location.pathname);
         renderAnimals();
@@ -196,12 +201,12 @@
         }
         box.innerHTML = `
           <table class="admin-table">
-            <thead><tr><th>${w().item}</th><th>${w().group}</th>${kind === "feed" ? "" : '<th class="text-center">Breeds</th>'}<th class="text-center hidden sm:table-cell">Listings</th><th>Status</th><th class="text-right">Actions</th></tr></thead>
+            <thead><tr><th>${w().item}</th><th>${w().group}</th>${kind !== "livestock" ? "" : '<th class="text-center">Breeds</th>'}<th class="text-center hidden sm:table-cell">Listings</th><th>Status</th><th class="text-right">Actions</th></tr></thead>
             <tbody>${shown.map((p) => `
               <tr>
                 <td><p class="font-semibold text-gray-900">${escapeHtml(p.name)}</p>${p.description ? `<p class="text-xs text-gray-500 line-clamp-1">${escapeHtml(p.description)}</p>` : ""}</td>
                 <td><span class="tag tag-category">${escapeHtml(p.animal_name)}</span></td>
-                ${kind === "feed" ? "" : `<td class="text-center"><a href="/admin/breeds?animal_id=${p.animal_id}&category_id=${p.id}" class="text-green-800 font-semibold hover:underline">${p.breed_count}</a></td>`}
+                ${kind !== "livestock" ? "" : `<td class="text-center"><a href="/admin/breeds?animal_id=${p.animal_id}&category_id=${p.id}" class="text-green-800 font-semibold hover:underline">${p.breed_count}</a></td>`}
                 <td class="text-center hidden sm:table-cell">${p.livestock_count}</td>
                 <td>${statusPill(p.status)}</td>
                 <td class="text-right whitespace-nowrap">
@@ -241,7 +246,7 @@
       function openPurposeEditor(p = {}) {
         let photo;
         const animalOptions = [{ value: "", label: `Select ${w().group.toLowerCase()}` }, ...animals.map((a) => ({ value: a.id, label: a.name }))];
-        const itemName = kind === "feed" ? "Feed Stage" : "Production Purpose";
+        const itemName = { feed: "Feed Stage", manure: "Kind", equipment: "Kind of Equipment" }[kind] || "Production Purpose";
         openFormModal({
           title: p.id ? `Edit ${itemName}` : `Add ${itemName}`,
           submitText: p.id ? "Save Changes" : `Add ${w().item}`,

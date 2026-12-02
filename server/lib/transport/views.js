@@ -175,7 +175,7 @@ async function detail(b, role, { offer = null, conn = pool } = {}) {
       reference: orderRef(o.id),
       title: o.livestock_title,
       quantity: Number(o.quantity),
-      units: headCount(o.quantity, o.animal_name, o.animal_kind),
+      units: headCount(o.quantity, o.animal_name, o.animal_kind, o.price_unit),
       animal: o.animal_name,
       kind: o.animal_kind,
       thumb_path: o.thumb_path,

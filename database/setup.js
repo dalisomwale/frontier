@@ -247,7 +247,7 @@ async function main() {
   ], "listings can now be submitted for review");
   await addColumns("livestock", [
     ["price", "DECIMAL(12,2) NULL AFTER quantity"],
-    ["price_unit", "ENUM('head', 'lot') NOT NULL DEFAULT 'head' AFTER price"],
+    ["price_unit", "ENUM('head', 'lot', 'bale', 'tonne', 'load', 'item') NOT NULL DEFAULT 'head' AFTER price"],
     ["price_negotiable", "TINYINT(1) NOT NULL DEFAULT 0 AFTER price_unit"],
   ], "listings can now have a price");
   await addColumns("livestock", [
@@ -473,6 +473,32 @@ async function main() {
       "SELECT COUNT(*) AS types, (SELECT COUNT(*) FROM categories c JOIN animals a ON a.id = c.animal_id WHERE a.kind = 'feed') AS stages FROM animals WHERE kind = 'feed'",
     );
     console.log(`Feed: ${feed.types} feed types with ${feed.stages} stages, and Pets added.`);
+  }
+
+  // Farm supplies (Phase 1): manure & compost and farm equipment beside
+  // livestock and feed, sold per bale, tonne, truck load or item too.
+  for (const [table, column, type, has] of [
+    ["animals", "kind", "ENUM('livestock', 'feed', 'manure', 'equipment')", "'manure'"],
+    ["livestock", "price_unit", "ENUM('head', 'lot', 'bale', 'tonne', 'load', 'item')", "'item'"],
+    ["orders", "price_unit", "ENUM('head', 'lot', 'bale', 'tonne', 'load', 'item')", "'item'"],
+  ]) {
+    const [[col]] = await conn.query("SELECT COLUMN_TYPE AS type, COLUMN_DEFAULT AS def FROM information_schema.columns WHERE table_schema = ? AND table_name = ? AND column_name = ?", [DB_NAME, table, column]);
+    if (col && !col.type.includes(has)) {
+      await conn.query(`ALTER TABLE ${table} MODIFY ${column} ${type} NOT NULL DEFAULT '${column === "kind" ? "livestock" : "head"}'`);
+      console.log(`  ${table}.${column} takes the farm supply values`);
+    }
+  }
+  await addColumns("livestock", [
+    ["weight_min", "DECIMAL(8,2) NULL AFTER age_months"],
+    ["weight_max", "DECIMAL(8,2) NULL AFTER weight_min"],
+  ], "listings have a weight per animal or bag");
+  await addColumns("livestock", [
+    ["item_condition", "ENUM('new', 'used') NULL AFTER weight_max"],
+  ], "farm equipment can be new or used");
+  const [[supplies]] = await conn.query("SELECT COUNT(*) AS n FROM animals WHERE kind IN ('manure', 'equipment')");
+  if (!Number(supplies.n)) {
+    await conn.query(readSql("seed-supplies.sql"));
+    console.log("Farm supplies: Hay & Fodder, Manure & Compost and Farm Equipment categories added.");
   }
 
   // --- 6. Retired reference data ------------------------------------------

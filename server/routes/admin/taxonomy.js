@@ -77,7 +77,7 @@ animals.get("/", async (req, res, next) => {
         (SELECT COUNT(*) FROM categories c WHERE c.animal_id = an.id) AS purpose_count,
         (SELECT COUNT(*) FROM breeds b JOIN categories c ON c.id = b.category_id WHERE c.animal_id = an.id) AS breed_count,
         (SELECT COUNT(*) FROM livestock l JOIN categories c ON c.id = l.category_id WHERE c.animal_id = an.id) AS livestock_count
-      FROM animals an ORDER BY an.kind = 'feed', an.sort_order ASC, an.name ASC`);
+      FROM animals an ORDER BY FIELD(an.kind, 'livestock', 'feed', 'manure', 'equipment'), an.sort_order ASC, an.name ASC`);
     res.json({ success: true, data: rows });
   } catch (error) {
     next(error);
@@ -93,8 +93,8 @@ function animalPayload(body, partial) {
     throw badRequest("Category name must be 1-100 characters.");
   if (description === undefined) throw badRequest("Description is too long.");
   if (status === null) throw badRequest("Invalid status.");
-  const kind = body.kind === undefined ? undefined : oneOf(body.kind, ["livestock", "feed"]);
-  if (kind === null) throw badRequest("Choose livestock or feed.");
+  const kind = body.kind === undefined ? undefined : oneOf(body.kind, ["livestock", "feed", "manure", "equipment"]);
+  if (kind === null) throw badRequest("Choose livestock, feed, manure & compost or farm equipment.");
   return { name, description, status, kind };
 }
 

@@ -455,7 +455,7 @@ router.get("/insights", requireSeller, async (req, res, next) => {
 
 router.get("/taxonomy", requireSeller, async (req, res, next) => {
   try {
-    const [animals] = await pool.query("SELECT id, name, kind FROM animals WHERE status = 'active' ORDER BY kind = 'feed', sort_order, name");
+    const [animals] = await pool.query("SELECT id, name, kind FROM animals WHERE status = 'active' ORDER BY FIELD(kind, 'livestock', 'feed', 'manure', 'equipment'), sort_order, name");
     const [purposes] = await pool.query(
       `SELECT c.id, c.animal_id, c.name FROM categories c JOIN animals a ON a.id = c.animal_id
        WHERE c.status = 'active' AND a.status = 'active' ORDER BY c.sort_order, c.name`,
@@ -817,7 +817,7 @@ router.get("/orders", requireSeller, async (req, res, next) => {
         thumb_path: o.thumb_path,
         location: o.location,
         quantity: o.quantity,
-        units: headCount(o.quantity, o.animal_name, o.animal_kind),
+        units: headCount(o.quantity, o.animal_name, o.animal_kind, o.price_unit),
         price_unit: o.price_unit,
         unit_price: Number(o.unit_price),
         total: Number(o.total),

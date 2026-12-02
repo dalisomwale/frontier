@@ -46,12 +46,36 @@ function kwacha(value) {
   return `K ${n.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
 }
 
-// "4 head" / "1 bird" / "200 birds" / "10 bags" (feed)
-function headCount(n, animalName, kind) {
+// Selling units. Livestock: per head (or bird); feed: per bag, bale or
+// tonne; manure & compost: per bag, tonne or truck load; farm equipment:
+// each. "head" on a feed or manure listing means per bag (as before); "lot"
+// is a price for the whole lot, counted in the kind's own unit.
+// (public/js/main.js has the same rules for the pages.)
+const KIND_UNITS = {
+  livestock: ["head"],
+  feed: ["head", "bale", "tonne"],
+  manure: ["head", "tonne", "load"],
+  equipment: ["item"],
+};
+const UNIT_WORDS = { head: ["head", "head"], bird: ["bird", "birds"], bag: ["bag", "bags"], bale: ["bale", "bales"], tonne: ["tonne", "tonnes"], load: ["truck load", "truck loads"], item: ["item", "items"] };
+function unitOf(kind, priceUnit, animalName) {
+  if (!kind || kind === "livestock") return animalName === "Poultry" ? "bird" : "head";
+  if (["bale", "tonne", "load", "item"].includes(priceUnit)) return priceUnit;
+  return kind === "equipment" ? "item" : "bag";
+}
+// The units a listing of this kind can be priced in ("lot" only for older listings).
+const unitsFor = (kind) => KIND_UNITS[kind] || KIND_UNITS.livestock;
+// "4 head" / "1 bird" / "10 bags" / "3 bales" / "2 tonnes" / "1 item"
+function headCount(n, animalName, kind, priceUnit) {
   const count = Number(n) || 0;
-  if (kind === "feed") return `${count.toLocaleString("en-US")} ${count === 1 ? "bag" : "bags"}`;
-  if (animalName === "Poultry") return `${count.toLocaleString("en-US")} ${count === 1 ? "bird" : "birds"}`;
-  return `${count.toLocaleString("en-US")} head`;
+  const w = UNIT_WORDS[unitOf(kind, priceUnit, animalName)];
+  return `${count.toLocaleString("en-US")} ${count === 1 ? w[0] : w[1]}`;
+}
+// "per head" / "per bag" / "per tonne" / "each" / "for the lot"
+function perUnit(kind, priceUnit, animalName) {
+  if (priceUnit === "lot") return "for the lot";
+  const u = unitOf(kind, priceUnit, animalName);
+  return u === "item" ? "each" : `per ${UNIT_WORDS[u][0]}`;
 }
 
 // Reads "FM-1042", "fm1042" or "42" and returns the order id.
@@ -63,6 +87,7 @@ function parseOrderRef(value) {
 }
 
 module.exports = {
+  unitOf, unitsFor, perUnit,
   ORDER_STATUSES,
   STATUS_LABELS,
   STOCK_STATUSES,

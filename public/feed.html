@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Livestock Feed - Frontier Marketplace</title>
+    <title>Farm Supplies - Frontier Marketplace</title>
     <meta name="description" content="Buy livestock feed for pigs, poultry, dairy and beef cattle, fish, ducks, goats and sheep across Zambia." />
     <link rel="icon" href="/images/logo-icon.jpg" />
     <link rel="stylesheet" href="/css/tailwind.css" />
@@ -38,8 +38,8 @@
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
       <section class="page-hero is-bleed" style="--page-hero-img:url('/images/hero/hero-reel-2.webp')">
         <div class="page-hero-copy">
-          <h1 id="feed-title" class="page-hero-title">Animal <span class="page-hero-accent">Feed</span></h1>
-          <p id="feed-subtitle" class="page-hero-sub">Choose a feed type.</p>
+          <h1 id="feed-title" class="page-hero-title">Farm <span class="page-hero-accent">Supplies</span></h1>
+          <p id="feed-subtitle" class="page-hero-sub">Feed &amp; fodder, manure &amp; compost and farm equipment.</p>
         </div>
       </section>
       <nav class="text-sm mb-5" aria-label="Breadcrumb">
@@ -51,7 +51,7 @@
 
       <div id="feed-listings" hidden>
         <div class="lv-bar mb-6">
-          <div id="stage-chips" class="lv-types" role="group" aria-label="Feed stage"></div>
+          <div id="stage-chips" class="lv-types" role="group" aria-label="Kind"></div>
           <div class="lv-prov" id="province-filter">
             <button type="button" id="province-btn" class="lv-prov-btn" aria-haspopup="true" aria-expanded="false" aria-label="Filter by province">
               <span class="lv-prov-icon" data-icon="filter"></span><span class="lv-prov-text" id="province-text">Province</span><span class="lv-prov-dot" id="province-dot" hidden></span>
@@ -81,14 +81,26 @@
         history.replaceState(null, "", `${location.pathname}${params.toString() ? `?${params}` : ""}`);
       }
 
-      // No feed type chosen: show them all as tiles.
+      // No type chosen: every department (or the one in ?dept=) with its
+      // types as tiles: Feed & Fodder, Manure & Compost, Farm Equipment.
       function showTypes() {
         const box = document.getElementById("feed-types");
-        if (!state.feedTypes.length) {
-          return renderEmptyState(box, { title: "No feed listed yet", message: "Please check back soon.", icon: "layers" });
+        const dept = getQueryParams().dept;
+        const groups = ["feed", "manure", "equipment"]
+          .filter((k) => !dept || k === dept)
+          .map((k) => [k, state.feedTypes.filter((t) => t.kind === k)])
+          .filter(([, list]) => list.length);
+        if (!groups.length) {
+          return renderEmptyState(box, { title: "Nothing listed yet", message: "Please check back soon.", icon: "layers" });
         }
-        box.innerHTML = feedBentoHtml(state.feedTypes);
-        revealFeedBento(box);
+        if (dept && KIND_NAMES[dept]) document.getElementById("feed-title").innerHTML = heroTitleHtml(KIND_NAMES[dept]);
+        box.classList.remove("feed-bento");
+        box.innerHTML = groups.map(([k, list]) => `
+          <section class="supply-group">
+            ${groups.length > 1 ? `<h2 class="supply-group-h">${escapeHtml(KIND_NAMES[k])}</h2>` : ""}
+            <div class="feed-bento" data-group="${k}">${feedBentoHtml(list)}</div>
+          </section>`).join("");
+        box.querySelectorAll(".feed-bento").forEach((g) => revealFeedBento(g));
       }
 
       async function loadStages() {
@@ -150,9 +162,9 @@
           if (!res.data.length) {
             const filtered = state.stage || state.province;
             return renderEmptyState(container, {
-              title: filtered ? "No feed matches these filters" : `No ${state.type.name} listed yet`,
+              title: filtered ? "Nothing matches these filters" : `No ${state.type.name} listed yet`,
               message: filtered ? "Try a different filter." : "Please check back soon.",
-              icon: filtered ? "search" : "feed",
+              icon: filtered ? "search" : "layers",
             });
           }
           container.innerHTML = res.data.map(renderLivestockCard).join("");
@@ -165,7 +177,7 @@
             }));
           }
         } catch (error) {
-          renderEmptyState(container, { title: "Feed could not be loaded", message: error.message, icon: "alert" });
+          renderEmptyState(container, { title: "This could not be loaded", message: error.message, icon: "alert" });
         }
       }
 
@@ -192,9 +204,9 @@
       document.addEventListener("DOMContentLoaded", async () => {
         const q = getQueryParams();
         try {
-          state.feedTypes = (await apiRequest("/api/animals?kind=feed")).data;
+          state.feedTypes = (await apiRequest("/api/animals?kind=supplies")).data;
         } catch (error) {
-          return renderEmptyState(document.getElementById("feed-types"), { title: "Feed could not be loaded", message: error.message, icon: "alert" });
+          return renderEmptyState(document.getElementById("feed-types"), { title: "Farm supplies could not be loaded", message: error.message, icon: "alert" });
         }
         state.type = state.feedTypes.find((f) => String(f.id) === String(q.type)) || null;
         if (!state.type) return showTypes();

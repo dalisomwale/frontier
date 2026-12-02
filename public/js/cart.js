@@ -114,7 +114,7 @@ function checkoutSteps(current) {
 
 // "4 head" / "200 birds" / "10 bags"
 function cartUnits(item, n) {
-  return quantityLabel(n, item.animal_name, item.animal_kind);
+  return quantityLabel(n, item.animal_name, item.animal_kind, item.price_unit);
 }
 
 // Visa / Mastercard: Lipila's secure card form shown inside our page. The card

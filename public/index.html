@@ -75,8 +75,8 @@
       <section id="feed" class="anchor-section py-12 bg-white" aria-labelledby="feed-heading" hidden>
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div class="mb-6">
-            <h2 id="feed-heading" class="text-xl sm:text-2xl font-bold text-gray-900">We Sell Animal Feed</h2>
-            <p class="text-gray-500 mt-1">Quality feed for every stage</p>
+            <h2 id="feed-heading" class="text-xl sm:text-2xl font-bold text-gray-900">Farm Supplies</h2>
+            <p class="text-gray-500 mt-1">Feed &amp; fodder, manure &amp; compost and farm equipment</p>
           </div>
           <div id="feed-tiles" class="feed-bento"></div>
         </div>
@@ -210,7 +210,7 @@
       async function loadFeedTypes() {
         const box = document.getElementById("feed-tiles");
         try {
-          feedTypes = (await apiRequest("/api/animals?kind=feed")).data;
+          feedTypes = (await apiRequest("/api/animals?kind=supplies")).data;
         } catch {
           feedTypes = [];
         }
@@ -548,7 +548,7 @@
       // Feed opens the feed page.
       const groupItems = () =>
         navLink({ label: "Livestock", sub: true, attrs: `data-group="livestock"`, active: Boolean(els.animal.value) }) +
-        (feedTypes.length ? navLink({ label: "Feed", sub: true, attrs: `data-group="feed"` }) : "");
+        (feedTypes.length ? navLink({ label: "Farm Supplies", sub: true, attrs: `data-group="feed"` }) : "");
 
       const livestockItems = () =>
         `<li class="nav-heading">Select livestock</li>` +
@@ -558,14 +558,14 @@
         })).join("");
 
       const feedTypeItems = () =>
-        `<li class="nav-heading">Select a feed type</li>` +
+        `<li class="nav-heading">Select a type</li>` +
         feedTypes.map((f) => navLink({ label: f.name, count: f.livestock_count, sub: true, attrs: `data-feed="${f.id}"` })).join("");
 
       async function feedStageItems(feedId) {
         const feed = feedTypes.find((f) => String(f.id) === String(feedId));
         const list = await getPurposes(feedId);
-        return `<li class="nav-heading">Select a feed stage</li>` +
-          navLink({ label: `All ${feed ? feed.name : "feed"}`, attrs: `data-feed-all="${feedId}"` }) +
+        return `<li class="nav-heading">Select a kind</li>` +
+          navLink({ label: `All ${feed ? feed.name : "supplies"}`, attrs: `data-feed-all="${feedId}"` }) +
           list.map((p) => navLink({ label: p.name, attrs: `data-feed-type="${feedId}" data-feed-stage="${p.id}"` })).join("");
       }
 

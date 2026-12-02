@@ -180,7 +180,7 @@
         const preview = (kind, text) => {
           const b = [...new Set(text.split(/[\s,;]+/).filter(Boolean).map(Number).filter((n) => n > 0))].sort((x, y) => x - y);
           if (!b.length) return "";
-          if (kind === "feed") return [...b.map((n) => `<span>${kgN(n)} kg bag</span>`), `<span>Over ${kgN(b[b.length - 1])} kg</span>`].join("");
+          if (kind === "feed" || kind === "manure") return [...b.map((n) => `<span>${kgN(n)} kg bag</span>`), `<span>Over ${kgN(b[b.length - 1])} kg</span>`].join("");
           const edges = [0, ...b];
           return edges.map((min, i) => {
             const max = edges[i + 1];
@@ -188,9 +188,9 @@
           }).join("");
         };
         const kindsBox = f.querySelector("[data-weight-kinds]");
-        kindsBox.innerHTML = classes.map((c) => `
-          <div><label class="field-label" for="wb-${c.key}">${escapeHtml(c.label)}${c.key === "feed" ? " (bag sizes)" : ""}</label>
-            <input id="wb-${c.key}" name="weight_bounds_${c.key}" class="field-input" value="${escapeHtml(((s.weight_bounds || {})[c.key] || []).join(", "))}">
+        kindsBox.innerHTML = (res.weight_lists || classes).map((c) => `
+          <div><label class="field-label" for="wb-${c.key.replace(":", "-")}">${escapeHtml(c.label)}${["feed", "manure"].includes(c.key) ? " (bag sizes)" : ""}</label>
+            <input id="wb-${c.key.replace(":", "-")}" name="weight_bounds_${c.key}" class="field-input" value="${escapeHtml(((s.weight_bounds || {})[c.key] || []).join(", "))}">
             <p class="field-error hidden" data-error-for="weight_bounds_${c.key}"></p>
             <div class="wr-chips" data-preview="${c.key}"></div></div>`).join("");
         kindsBox.querySelectorAll("input").forEach((input) => {

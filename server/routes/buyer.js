@@ -347,7 +347,7 @@ function orderView(o, photos = []) {
     thumb_path: o.thumb_path,
     location: o.location,
     quantity: o.quantity,
-    units: headCount(o.quantity, o.animal_name, o.animal_kind),
+    units: headCount(o.quantity, o.animal_name, o.animal_kind, o.price_unit),
     price_unit: o.price_unit,
     unit_price: Number(o.unit_price),
     total: Number(o.total),

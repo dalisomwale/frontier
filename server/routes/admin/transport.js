@@ -889,7 +889,7 @@ router.get("/bands/price", async (req, res, next) => {
 
 router.get("/settings", async (req, res, next) => {
   try {
-    res.json({ success: true, data: await core.getSettings(), sizes: await core.sizesWithRanges(), load_classes: core.LOAD_CLASSES, routing: views.routingStatus(), geocoder: routing.geocoderName() });
+    res.json({ success: true, data: await core.getSettings(), sizes: await core.sizesWithRanges(), load_classes: core.LOAD_CLASSES, weight_lists: core.WEIGHT_KEYS().map((key) => ({ key, label: core.WEIGHT_LIST_NAMES[key] || (core.LOAD_CLASSES.find((c) => c.key === key) || {}).label || key })), routing: views.routingStatus(), geocoder: routing.geocoderName() });
   } catch (error) {
     next(error);
   }
@@ -950,7 +950,7 @@ router.put("/settings", async (req, res, next) => {
     // each range ends, e.g. "100, 200, 350" (feed: the bag sizes).
     const allBounds = (await core.getSettings()).weight_bounds;
     let boundsChanged = false;
-    for (const { key } of core.LOAD_CLASSES) {
+    for (const key of core.WEIGHT_KEYS()) {
       const raw = b[`weight_bounds_${key}`];
       if (raw === undefined || String(raw).trim() === "") continue;
       const parts = String(raw).split(/[\s,;]+/).filter(Boolean).map(Number);

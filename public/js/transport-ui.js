@@ -730,7 +730,7 @@ function trQtyFields(orders, { start = (o) => o.quantity, ids = false, label = "
       <label class="field-label" for="qty_${o.id}">${escapeHtml(o.reference)} · ${escapeHtml(o.title)} <span class="text-gray-400 font-normal">(ordered ${escapeHtml(o.units)})</span></label>
       <div class="tr-qty-row"><input id="qty_${o.id}" name="qty_${o.id}" type="number" min="0" max="${start(o)}" step="1" inputmode="numeric" class="field-input" value="${start(o)}" aria-label="${escapeHtml(label)}"><span>${escapeHtml(label.toLowerCase())}</span></div>
       <p class="field-error hidden" data-error-for="qty_${o.id}"></p>
-      ${ids && o.kind !== "feed" ? `<label class="field-label mt-2" for="id_${o.id}">Ear Tags / Brands / Markings <span class="text-gray-400 font-normal">(optional)</span></label><input id="id_${o.id}" name="id_${o.id}" class="field-input" maxlength="500">` : ""}
+      ${ids && (!o.kind || o.kind === "livestock") ? `<label class="field-label mt-2" for="id_${o.id}">Ear Tags / Brands / Markings <span class="text-gray-400 font-normal">(optional)</span></label><input id="id_${o.id}" name="id_${o.id}" class="field-input" maxlength="500">` : ""}
     </div>`).join("")}</div>`;
 }
 

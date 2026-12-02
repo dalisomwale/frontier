@@ -36,7 +36,7 @@ CREATE TABLE IF NOT EXISTS animals (
   name         VARCHAR(100) NOT NULL,
   description  TEXT NULL,
   image_path   VARCHAR(500) NULL,
-  kind         ENUM('livestock', 'feed') NOT NULL DEFAULT 'livestock',
+  kind         ENUM('livestock', 'feed', 'manure', 'equipment') NOT NULL DEFAULT 'livestock',
   status       ENUM('active', 'disabled') NOT NULL DEFAULT 'active',
   sort_order   INT NOT NULL DEFAULT 0,
   created_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -141,12 +141,14 @@ CREATE TABLE IF NOT EXISTS livestock (
   livestock_type  VARCHAR(40) NULL,
   quantity        INT UNSIGNED NOT NULL DEFAULT 1,
   price           DECIMAL(12,2) NULL,
-  price_unit      ENUM('head', 'lot') NOT NULL DEFAULT 'head',
+  price_unit      ENUM('head', 'lot', 'bale', 'tonne', 'load', 'item') NOT NULL DEFAULT 'head',
   price_negotiable TINYINT(1) NOT NULL DEFAULT 0,
   age_months      SMALLINT UNSIGNED NULL,
   -- Weight per animal (or per bag of feed), as a range in kg the seller chose
   -- (Admin > Transport pricing sets the ranges). weight_max NULL = "over".
   weight_min      DECIMAL(8,2) NULL,
+  -- Farm equipment: new or used.
+  item_condition  ENUM('new', 'used') NULL,
   weight_max      DECIMAL(8,2) NULL,
   location        VARCHAR(150) NOT NULL,
   description     TEXT NULL,
@@ -292,7 +294,7 @@ CREATE TABLE IF NOT EXISTS orders (
   seller_name      VARCHAR(150) NULL,
   quantity         INT UNSIGNED NOT NULL,
   unit_price       DECIMAL(12,2) NOT NULL,
-  price_unit       ENUM('head', 'lot') NOT NULL DEFAULT 'head',
+  price_unit       ENUM('head', 'lot', 'bale', 'tonne', 'load', 'item') NOT NULL DEFAULT 'head',
   total            DECIMAL(14,2) NOT NULL,
   full_name        VARCHAR(120) NOT NULL,
   phone            VARCHAR(30) NOT NULL,

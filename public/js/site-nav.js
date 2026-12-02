@@ -17,6 +17,8 @@
     chicken: "/images/livestock/poultry.webp",
   };
   const NAV_ICONS = [
+    [/compost/i, "🌱"], [/tractor|trailer|implement/i, "🚜"], [/pump|irrigation/i, "💧"],
+    [/processing|mill|mixer|cutter/i, "⚙️"], [/hay|fodder|silage/i, "🌾"],
     [/pig|swine|hog/i, "🐖"], [/poultry|chicken|broiler|layer|hen/i, "🐔"], [/dairy|milk/i, "🐄"],
     [/beef|cattle|cow/i, "🐂"], [/fish|tilapia|aqua/i, "🐟"], [/duck/i, "🦆"], [/goat/i, "🐐"],
     [/sheep|lamb/i, "🐑"], [/rabbit/i, "🐇"], [/horse/i, "🐎"], [/turkey/i, "🦃"], [/pet|dog|cat/i, "🐕"],
@@ -32,7 +34,9 @@
   const cache = {};
   const once = (key, fn) => (cache[key] ??= fn().catch((e) => { delete cache[key]; throw e; }));
   const animals = () => once("animals", () => getJson("/api/animals?kind=livestock"));
-  const feeds = () => once("feeds", () => getJson("/api/animals?kind=feed"));
+  // Farm supplies: feed & fodder, manure & compost, farm equipment.
+  const feeds = () => once("feeds", () => getJson("/api/animals?kind=supplies"));
+  const DEPTS = [["feed", "Feed & Fodder"], ["manure", "Manure & Compost"], ["equipment", "Farm Equipment"]];
   const purposes = (id) => once(`p${id}`, () => getJson(`/api/categories?animal_id=${encodeURIComponent(id)}`));
 
   // On the home page the listings filter in place.
@@ -69,15 +73,19 @@
     }).join("")}</div>`;
   }
 
+  // One column per department, listing its types.
   async function feedPanel() {
     const list = await feeds();
-    if (!list.length) return `<p class="snav-empty">No feed yet.</p>`;
-    const stages = await Promise.all(list.map((f) => purposes(f.id).catch(() => [])));
-    return `<div class="snav-feed">${list.map((f, i) => `
+    if (!list.length) return `<p class="snav-empty">No farm supplies yet.</p>`;
+    return `<div class="snav-feed">${DEPTS.map(([k, name], i) => {
+      const types = list.filter((f) => f.kind === k);
+      if (!types.length) return "";
+      return `
       <div class="snav-feed-col">
-        <a class="snav-feed-head" href="${feedHref(f.id)}"><i style="background:${TINTS[i % TINTS.length]}">${icon(f.name)}</i>${esc(f.name)}</a>
-        <ul>${stages[i].map((s) => `<li><a href="${feedHref(f.id, s.id)}">${esc(s.name)}</a></li>`).join("")}</ul>
-      </div>`).join("")}</div>`;
+        <a class="snav-feed-head" href="/feed?dept=${k}"><i style="background:${TINTS[i % TINTS.length]}">${icon(types[0].name)}</i>${esc(name)}</a>
+        <ul>${types.map((f) => `<li><a href="${feedHref(f.id)}">${esc(f.name)}</a></li>`).join("")}</ul>
+      </div>`;
+    }).join("")}</div>`;
   }
 
   async function showPanel(tab, activeIndex = 0) {
@@ -109,7 +117,7 @@
         const item = list.find((x) => String(x.id) === String(drill));
         const ps = await purposes(drill);
         body.innerHTML = `<div class="snav-drill">
-          <button type="button" class="snav-back" data-sheet-back>‹ ${tab === "feed" ? "Feed" : "Livestock"}</button>
+          <button type="button" class="snav-back" data-sheet-back>‹ ${tab === "feed" ? "Farm Supplies" : "Livestock"}</button>
           <h3>${esc(item ? item.name : "")}</h3>
           <div class="snav-pgrid snav-pgrid-1">${ps.map((p) => tab === "feed"
             ? `<a href="${feedHref(drill, p.id)}">${esc(p.name)}<span aria-hidden="true">›</span></a>`
@@ -144,7 +152,7 @@
         <button type="button" class="snav-x" data-sheet-close aria-label="Close menu">✕</button>
       </div>
       <form class="snav-search" action="/" role="search"><span aria-hidden="true">🔍</span><input name="q" type="search" placeholder="Search livestock, feed, provinces" aria-label="Search"></form>
-      <div class="snav-seg"><button type="button" data-sheet-tab="livestock" class="is-on">Livestock</button><button type="button" data-sheet-tab="feed">Feed</button></div>
+      <div class="snav-seg"><button type="button" data-sheet-tab="livestock" class="is-on">Livestock</button><button type="button" data-sheet-tab="feed">Farm Supplies</button></div>
       <div class="snav-sheet-body" data-sheet-body></div>
       <div class="snav-sheet-foot">
         <span data-sheet-auth></span>
@@ -193,7 +201,7 @@
     header.classList.add("has-site-nav");
     slot.innerHTML = `
       <button type="button" class="snav-tab" data-nav-tab="livestock" aria-haspopup="true" aria-expanded="false">Livestock <span class="snav-caret" aria-hidden="true">▾</span></button>
-      <button type="button" class="snav-tab" data-nav-tab="feed" aria-haspopup="true" aria-expanded="false">Feed <span class="snav-caret" aria-hidden="true">▾</span></button>`;
+      <button type="button" class="snav-tab" data-nav-tab="feed" aria-haspopup="true" aria-expanded="false">Farm Supplies <span class="snav-caret" aria-hidden="true">▾</span></button>`;
     panel = document.createElement("div");
     panel.className = "snav-panel";
     panel.hidden = true;

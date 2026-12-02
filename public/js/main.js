@@ -29,11 +29,52 @@ function livestockTypesFor(animalName) {
   return LIVESTOCK_TYPES_BY_ANIMAL[animalName] || LIVESTOCK_TYPES_BY_ANIMAL.GENERIC;
 }
 
-function quantityLabel(quantity, animalName, kind) {
-  const n = Number(quantity) || 0;
-  if (kind === "feed") return `${n.toLocaleString()} ${n === 1 ? "bag" : "bags"}`;
-  return `${n.toLocaleString()} ${animalName === "Poultry" ? (n === 1 ? "bird" : "birds") : "head"}`;
+// Selling units (same rules as server/lib/orders.js). Livestock: per head
+// (or bird); feed: per bag, bale or tonne; manure & compost: per bag, tonne
+// or truck load; farm equipment: each. "head" on feed or manure = per bag.
+const UNIT_WORDS = { head: ["head", "head"], bird: ["bird", "birds"], bag: ["bag", "bags"], bale: ["bale", "bales"], tonne: ["tonne", "tonnes"], load: ["truck load", "truck loads"], item: ["item", "items"] };
+const KIND_UNITS = {
+  livestock: [["head", "Per head"]],
+  feed: [["head", "Per bag"], ["bale", "Per bale"], ["tonne", "Per tonne"]],
+  manure: [["head", "Per bag"], ["tonne", "Per tonne"], ["load", "Per truck load"]],
+  equipment: [["item", "Each"]],
+};
+const KIND_NAMES = { livestock: "Livestock", feed: "Feed & Fodder", manure: "Manure & Compost", equipment: "Farm Equipment" };
+const isSupply = (kind) => Boolean(kind) && kind !== "livestock";
+function unitOf(kind, priceUnit, animalName) {
+  if (!isSupply(kind)) return animalName === "Poultry" ? "bird" : "head";
+  if (["bale", "tonne", "load", "item"].includes(priceUnit)) return priceUnit;
+  return kind === "equipment" ? "item" : "bag";
 }
+function perUnitLabel(kind, priceUnit, animalName, short = false) {
+  if (priceUnit === "lot") return short ? "lot" : "for the lot";
+  const u = unitOf(kind, priceUnit, animalName);
+  if (u === "item") return short ? "each" : "each";
+  return short ? `/ ${UNIT_WORDS[u][0]}` : `per ${UNIT_WORDS[u][0]}`;
+}
+function quantityLabel(quantity, animalName, kind, priceUnit) {
+  const n = Number(quantity) || 0;
+  const w = UNIT_WORDS[unitOf(kind, priceUnit, animalName)];
+  return `${n.toLocaleString()} ${n === 1 ? w[0] : w[1]}`;
+}
+
+// Listing detail labels per kind. Weight: per animal, bag, bale or load;
+// none for tonnes (the unit is the weight).
+const KIND_FIELD_LABELS = {
+  livestock: ["Animal", "Production Purpose"],
+  feed: ["Feed type", "Feed stage"],
+  manure: ["Product", "Kind"],
+  equipment: ["Equipment", "Type"],
+};
+const kindFieldLabels = (kind) => KIND_FIELD_LABELS[kind] || KIND_FIELD_LABELS.livestock;
+function weightFactLabel(kind, priceUnit) {
+  if (!isSupply(kind)) return "Weight per animal";
+  const u = unitOf(kind, priceUnit);
+  if (u === "tonne") return null;
+  if (u === "item") return "Weight";
+  return `Weight per ${UNIT_WORDS[u][0]}`;
+}
+const conditionLabel = (c) => (c === "new" ? "New" : c === "used" ? "Used" : null);
 
 async function apiRequest(url, options = {}) {
   const headers = { ...options.headers };
@@ -366,12 +407,12 @@ function renderSiteFooter() {
             <span class="site-footer-mark"><img src="/images/logo-full.jpg" alt="" loading="lazy"></span>
             <span><strong>Frontier Marketplace</strong><small>by Frontier Farms &amp; Consult</small></span>
           </a>
-          <p>Buy and sell livestock and animal feed from farmers across Zambia.</p>
+          <p>Buy and sell livestock and farm supplies from farmers across Zambia.</p>
         </div>
         <nav class="site-footer-col" aria-label="Browse">
           <h2>Browse</h2>
           ${link("/#listings", "Livestock")}
-          ${link("/#feed", "Animal Feed")}
+          ${link("/feed", "Farm Supplies")}
         </nav>
         <nav class="site-footer-col" aria-label="Work with us">
           <h2>Work With Us</h2>

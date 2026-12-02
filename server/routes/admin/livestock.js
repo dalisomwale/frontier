@@ -50,13 +50,20 @@ async function payload(body, { required = false, lockedPrice = false } = {}) {
   const priceGiven = body.price !== undefined;
   const priceText = priceGiven && body.price !== null ? String(body.price).replace(/[\s,]/g, "").replace(/^(k|zmw)/i, "") : "";
   const price = priceText === "" ? null : Number(priceText);
-  const priceUnit = body.price_unit === undefined || body.price_unit === "" ? "head" : oneOf(body.price_unit, ["head", "lot"]);
+  let priceUnit = body.price_unit === undefined || body.price_unit === "" ? "head" : oneOf(body.price_unit, ["head", "lot", "bale", "tonne", "load", "item"]);
+  // Farm equipment: new or used.
+  const conditionGiven = body.item_condition !== undefined;
+  const condition = conditionGiven && body.item_condition !== "" ? oneOf(body.item_condition, ["new", "used"]) : null;
 
   const errors = {};
   let purposeRow = null;
   if (!title) errors.title = title === undefined ? "Title must be 200 characters or fewer." : "Title is required.";
   if (body.animal_id !== undefined && !animalId) errors.animal_id = "Please choose a category.";
-  if (!categoryId) errors.category_id = "Please choose a production purpose.";
+  if (!categoryId) {
+    // Named as on the form: production purpose (livestock), feed stage or kind.
+    const [[a]] = animalId ? await pool.query("SELECT kind FROM animals WHERE id = ?", [animalId]) : [[]];
+    errors.category_id = { feed: "Please choose the feed stage.", manure: "Please choose the kind.", equipment: "Please choose the kind of equipment." }[a && a.kind] || "Please choose a production purpose.";
+  }
   if (body.breed_id && !breedId) errors.breed_id = "Please choose a valid breed.";
   if (sellerGiven && body.seller_id !== "" && body.seller_id !== null && !sellerId) errors.seller_id = "Please choose a valid seller.";
   if (!location) errors.location = "Please choose a province.";
@@ -75,7 +82,7 @@ async function payload(body, { required = false, lockedPrice = false } = {}) {
     errors.age_months = "Age must be between 0 and 600 months.";
   if (price !== null && (!Number.isFinite(price) || price <= 0 || price > 9999999999 || !/^\d+(\.\d{1,2})?$/.test(priceText)))
     errors.price = "Enter the price in Kwacha, e.g. 18500.";
-  if (!priceUnit) errors.price_unit = "Choose per head or for the lot.";
+  if (!priceUnit) errors.price_unit = "Choose how it's priced.";
 
   if (categoryId && !errors.category_id) {
     const [cats] = await pool.query("SELECT id, animal_id, name FROM categories WHERE id = ?", [categoryId]);
@@ -98,9 +105,24 @@ async function payload(body, { required = false, lockedPrice = false } = {}) {
         : "That breed doesn't belong to the selected production purpose.";
   }
 
+  // The kind of listing (livestock, feed, manure, equipment) decides the
+  // selling units and the details asked for.
+  let kind = null;
+  if (purposeRow) {
+    const [[an]] = await pool.query("SELECT kind FROM animals WHERE id = ?", [purposeRow.animal_id]);
+    kind = an ? an.kind : null;
+  }
+  if (kind && priceUnit) {
+    const { unitsFor } = require("../../lib/orders");
+    if (kind === "equipment" && priceUnit === "head") priceUnit = "item";
+    if (priceUnit !== "lot" && !unitsFor(kind).includes(priceUnit)) errors.price_unit = "Choose one of the ways this can be priced.";
+  }
+  if (conditionGiven && body.item_condition !== "" && !condition) errors.item_condition = "Choose new or used.";
+  else if (required && kind === "equipment" && !condition) errors.item_condition = "Choose new or used.";
+
   if (required && purposeRow) {
-    const [[animal]] = await pool.query("SELECT kind FROM animals WHERE id = ?", [purposeRow.animal_id]);
-    if (!animal || animal.kind !== "feed") {
+    const animal = { kind };
+    if (!animal.kind || animal.kind === "livestock") {
       if (!breedId && !errors.breed_id) {
         // Only when there's a breed to choose for this purpose.
         const [[{ n }]] = isAllBreedsPurpose(purposeRow.name)
@@ -112,8 +134,9 @@ async function payload(body, { required = false, lockedPrice = false } = {}) {
     }
   }
 
-  if (weightGiven && body.weight_range !== "" && !weight) errors.weight_range = "Please choose one of the weights.";
-  else if (required && !weight) errors.weight_range = "Please choose the weight.";
+  const perTonne = priceUnit === "tonne";
+  if (!perTonne && weightGiven && body.weight_range !== "" && !weight) errors.weight_range = "Please choose one of the weights.";
+  else if (!perTonne && required && !weight) errors.weight_range = "Please choose the weight.";
 
   if (sellerId && !errors.seller_id) {
     const [sellers] = await pool.query("SELECT id FROM sellers WHERE id = ?", [sellerId]);
@@ -144,16 +167,19 @@ async function payload(body, { required = false, lockedPrice = false } = {}) {
     price,
     price_unit: priceUnit || "head",
     price_negotiable: 0, // "Negotiable" was removed; the column stays for old rows
-    weight_given: weightGiven,
-    weight_min: weight ? weight.min : null,
-    weight_max: weight ? weight.max : null,
+    // Sold by the tonne: 1,000 kg each (nothing to choose).
+    weight_given: weightGiven || perTonne,
+    weight_min: perTonne ? 1000 : weight ? weight.min : null,
+    weight_max: perTonne ? 1000 : weight ? weight.max : null,
+    condition_given: conditionGiven,
+    item_condition: kind === "equipment" ? condition : null,
   };
 }
 
 // The weight range, when the form sent one.
 async function saveWeight(conn, id, p) {
-  if (!p.weight_given) return;
-  await conn.query("UPDATE livestock SET weight_min = ?, weight_max = ? WHERE id = ?", [p.weight_min, p.weight_max, id]);
+  if (p.weight_given) await conn.query("UPDATE livestock SET weight_min = ?, weight_max = ? WHERE id = ?", [p.weight_min, p.weight_max, id]);
+  if (p.condition_given) await conn.query("UPDATE livestock SET item_condition = ? WHERE id = ?", [p.item_condition, id]);
 }
 
 async function storeImages(conn, livestockId, files) {
@@ -265,8 +291,11 @@ router.get("/", async (req, res, next) => {
     const q = text(req.query.q, 100);
     const review = oneOf(req.query.review, ["pending", "rejected", "approved"]);
     // Admin > Livestock and Admin > Feed each list their own kind.
-    const kind = oneOf(req.query.kind, ["livestock", "feed"]);
-    if (kind) {
+    // "feed" (the old Feed page's link) and "supplies": everything but livestock.
+    const kindAsked = oneOf(req.query.kind, ["livestock", "feed", "supplies", "manure", "equipment"]);
+    const kind = kindAsked === "feed" ? "supplies" : kindAsked;
+    if (kind === "supplies") where.push("a.kind <> 'livestock'");
+    else if (kind) {
       where.push("a.kind = ?");
       params.push(kind);
     }
@@ -323,17 +352,17 @@ router.get("/", async (req, res, next) => {
     );
     // Pending review counts, for this page's kind and for the other one.
     const [[counts]] = await pool.query(
-      `SELECT SUM(a.kind = 'livestock') AS livestock, SUM(a.kind = 'feed') AS feed
+      `SELECT SUM(a.kind = 'livestock') AS livestock, SUM(a.kind <> 'livestock') AS feed
        FROM livestock l JOIN categories c ON c.id = l.category_id JOIN animals a ON a.id = c.animal_id
        WHERE l.review_status = 'pending'`,
     );
     const pendingBy = { livestock: Number(counts.livestock) || 0, feed: Number(counts.feed) || 0 };
-    const pending = kind ? pendingBy[kind] : pendingBy.livestock + pendingBy.feed;
+    const pending = kind === "livestock" ? pendingBy.livestock : kind ? pendingBy.feed : pendingBy.livestock + pendingBy.feed;
     // Totals for this page's kind, for the coloured cards.
     const [[kindCounts]] = await pool.query(
       `SELECT COUNT(*) AS total, COALESCE(SUM(l.status = 'published'), 0) AS published, COALESCE(SUM(l.status = 'unpublished'), 0) AS unpublished
-       FROM livestock l JOIN categories c ON c.id = l.category_id JOIN animals a ON a.id = c.animal_id ${kind ? "WHERE a.kind = ?" : ""}`,
-      kind ? [kind] : [],
+       FROM livestock l JOIN categories c ON c.id = l.category_id JOIN animals a ON a.id = c.animal_id ${kind === "supplies" ? "WHERE a.kind <> 'livestock'" : kind ? "WHERE a.kind = ?" : ""}`,
+      kind && kind !== "supplies" ? [kind] : [],
     );
     res.json({
       success: true,

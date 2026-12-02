@@ -117,7 +117,7 @@ async function tellSeller(order) {
      FROM livestock l JOIN categories c ON c.id = l.category_id JOIN animals a ON a.id = c.animal_id WHERE l.id = ?`,
     [order.livestock_id || 0],
   );
-  const units = headCount(order.quantity, info && info.animal, info && info.kind);
+  const units = headCount(order.quantity, info && info.animal, info && info.kind, order.price_unit);
   const ref = orderRef(order.id);
   notifySeller(order.seller_id, {
     type: "order",
@@ -129,7 +129,7 @@ async function tellSeller(order) {
   const result = await emails.sellerOrder(
     { ...order, payment_status: "paid" },
     "new",
-    { units, leftOnListing: info ? headCount(info.left_qty, info.animal, info.kind) : undefined },
+    { units, leftOnListing: info ? headCount(info.left_qty, info.animal, info.kind, order.price_unit) : undefined },
   );
   return { ...(result || { sent: false, error: "seller not found" }), to: seller && seller.email };
 }

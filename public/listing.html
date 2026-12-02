@@ -118,13 +118,14 @@
 
       function setAttributes(item) {
         const rows = [
-          [item.animal_kind === "feed" ? "Feed type" : "Animal", item.animal_name],
-          [item.animal_kind === "feed" ? "Feed stage" : "Production Purpose", item.category_name],
+          [kindFieldLabels(item.animal_kind)[0], item.animal_name],
+          [kindFieldLabels(item.animal_kind)[1], item.category_name],
+          ["Condition", item.animal_kind === "equipment" ? conditionLabel(item.item_condition) : null],
           ["Breed", item.breed_name],
           ["Type", item.livestock_type],
-          ["Quantity", item.quantity ? quantityLabel(item.quantity, item.animal_name, item.animal_kind) : null],
+          ["Quantity", item.quantity ? quantityLabel(item.quantity, item.animal_name, item.animal_kind, item.price_unit) : null],
           ["Age", item.age_months !== null && item.age_months !== undefined ? formatAge(item.age_months) : null],
-          [item.animal_kind === "feed" ? "Weight per bag" : "Weight per animal", item.weight_min !== null && item.weight_min !== undefined
+          [weightFactLabel(item.animal_kind, item.price_unit), weightFactLabel(item.animal_kind, item.price_unit) && item.weight_min !== null && item.weight_min !== undefined
             ? (item.weight_max === null ? `Over ${Number(item.weight_min).toLocaleString("en-GB")} kg` : Number(item.weight_min) === Number(item.weight_max) ? `${Number(item.weight_min).toLocaleString("en-GB")} kg` : !Number(item.weight_min) ? `Under ${Number(item.weight_max).toLocaleString("en-GB")} kg` : `${Number(item.weight_min).toLocaleString("en-GB")} – ${Number(item.weight_max).toLocaleString("en-GB")} kg`)
             : null],
           ["Province", item.location],
@@ -157,7 +158,7 @@
 
       function renderListing(item) {
         document.title = `${item.title} - Frontier Marketplace`;
-        if (item.animal_kind === "feed") {
+        if (isSupply(item.animal_kind)) {
           const back = document.querySelector('nav[aria-label="Breadcrumb"] a');
           back.href = `/feed?type=${encodeURIComponent(item.animal_id)}`;
           back.lastChild.textContent = `All ${item.animal_name}`;
@@ -236,7 +237,7 @@
           qtyBox.classList.remove("hidden");
           totalBox.classList.remove("hidden");
           input.max = max;
-          document.getElementById("buy-available").textContent = `${quantityLabel(max, item.animal_name, item.animal_kind)} available`;
+          document.getElementById("buy-available").textContent = `${quantityLabel(max, item.animal_name, item.animal_kind, item.price_unit)} available`;
           qtyBox.querySelectorAll("[data-step]").forEach((b) => b.addEventListener("click", () => {
             buyQty = Math.min(max, Math.max(1, buyQty + Number(b.dataset.step)));
             update();

@@ -168,7 +168,7 @@ async function markSent(orderId, method, by, files, note, ip = null) {
     "This order has already been marked as delivered or collected.");
   const ref = orderRef(order.id);
   const how = methodText(method);
-  const units = headCount(order.quantity, order.animal_name, order.animal_kind);
+  const units = headCount(order.quantity, order.animal_name, order.animal_kind, order.price_unit);
   txlog.record({
     checkoutId: order.checkout_id,
     orderId: order.id,
@@ -237,7 +237,7 @@ async function handOver(orderId, by, ip = null) {
   );
   if (!result.affectedRows) throw new HttpError(409, "This order has already been marked as handed over.");
   const ref = orderRef(order.id);
-  const units = headCount(order.quantity, order.animal_name, order.animal_kind);
+  const units = headCount(order.quantity, order.animal_name, order.animal_kind, order.price_unit);
   const how = methodText(order.handover_method || order.sent_method);
   txlog.record({
     checkoutId: order.checkout_id,
@@ -359,7 +359,7 @@ async function payOrders(sellerId, orderIds, admin, files, reference, ip = null)
     link: orders.length === 1 ? `/seller/?tab=orders&id=${first.id}` : "/seller/?tab=orders",
   });
   if (orders.length === 1) {
-    emails.sellerOrder(first, "paid", { units: headCount(first.quantity, first.animal_name, first.animal_kind), reference: cleanRef });
+    emails.sellerOrder(first, "paid", { units: headCount(first.quantity, first.animal_name, first.animal_kind, first.price_unit), reference: cleanRef });
   } else {
     emails.sellerPayout(sellerId, orders, { reference: cleanRef, total });
   }
@@ -402,7 +402,7 @@ async function confirmReceipt(orderId, buyer, method, files, note, ip = null) {
       body: `The buyer confirmed they received ${order.livestock_title}. Mark it as handed over so Frontier can process your payment.`,
       link: `/seller/?tab=orders&id=${order.id}`,
     });
-    emails.sellerOrder(order, "received", { units: headCount(order.quantity, order.animal_name, order.animal_kind) });
+    emails.sellerOrder(order, "received", { units: headCount(order.quantity, order.animal_name, order.animal_kind, order.price_unit) });
   }
   sendEmail({
     to: recipients(),

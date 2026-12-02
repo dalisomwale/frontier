@@ -364,7 +364,7 @@ app.get("/api/weight-ranges", async (req, res, next) => {
       success: true,
       data: {
         ranges: (await core.getSettings()).weight_ranges,
-        animals: Object.fromEntries(animals.map((a) => [a.id, a.kind === "feed" ? "feed" : core.classOfName(a.name)])),
+        animals: Object.fromEntries(animals.map((a) => [a.id, a.kind === "livestock" ? core.classOfName(a.name) : a.kind])),
       },
     });
   } catch (error) {
@@ -454,7 +454,7 @@ const LATE_TABLES = ["seller_password_resets", "seller_sessions", "seller_notifi
 // Columns added by later updates, added at startup when missing.
 const LATE_COLUMNS = [
   ["livestock", "price", "DECIMAL(12,2) NULL AFTER quantity"],
-  ["livestock", "price_unit", "ENUM('head', 'lot') NOT NULL DEFAULT 'head' AFTER price"],
+  ["livestock", "price_unit", "ENUM('head', 'lot', 'bale', 'tonne', 'load', 'item') NOT NULL DEFAULT 'head' AFTER price"],
   ["livestock", "price_negotiable", "TINYINT(1) NOT NULL DEFAULT 0 AFTER price_unit"],
   ["livestock", "went_live_at", "DATETIME NULL AFTER published_at"],
   ["orders", "mobile_operator", "ENUM('airtel', 'mtn', 'zamtel') NULL AFTER payment_method"],
@@ -514,6 +514,7 @@ const LATE_COLUMNS = [
   ["transport_vehicles", "removed_at", "DATETIME NULL AFTER status"],
   ["livestock", "weight_min", "DECIMAL(8,2) NULL AFTER age_months"],
   ["livestock", "weight_max", "DECIMAL(8,2) NULL AFTER weight_min"],
+  ["livestock", "item_condition", "ENUM('new', 'used') NULL AFTER weight_max"],
   ["transport_bookings", "vehicle_size", "VARCHAR(30) NULL AFTER cargo_summary"],
   ["transport_providers", "preferred_coverage_km", "DECIMAL(7,1) NULL AFTER coverage_active"],
   ["transport_providers", "preferred_coverage_at", "DATETIME NULL AFTER preferred_coverage_km"],
@@ -541,6 +542,19 @@ async function ensureLateTables() {
       if (!found.length) await pool.query(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
     } catch (error) {
       console.error(`Could not add ${table}.${column}: ${error.message}. Run: npm run db:setup`);
+    }
+  }
+  // Farm supplies: more kinds of category and more selling units.
+  for (const [table, column, type, has, def] of [
+    ["animals", "kind", "ENUM('livestock', 'feed', 'manure', 'equipment')", "'manure'", "livestock"],
+    ["livestock", "price_unit", "ENUM('head', 'lot', 'bale', 'tonne', 'load', 'item')", "'item'", "head"],
+    ["orders", "price_unit", "ENUM('head', 'lot', 'bale', 'tonne', 'load', 'item')", "'item'", "head"],
+  ]) {
+    try {
+      const [[col]] = await pool.query("SELECT COLUMN_TYPE AS type FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?", [table, column]);
+      if (col && !col.type.includes(has)) await pool.query(`ALTER TABLE ${table} MODIFY ${column} ${type} NOT NULL DEFAULT '${def}'`);
+    } catch (error) {
+      console.error(`Could not change ${table}.${column}: ${error.message}. Run: npm run db:setup`);
     }
   }
   // Weights take decimals (a chick is under half a kilo); first added as whole kg.

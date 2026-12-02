@@ -57,9 +57,7 @@ function kwacha(value) {
 }
 
 function priceUnitLabel(item, short = false) {
-  if (item.price_unit === "lot") return short ? "lot" : "for the lot";
-  const unit = item.animal_kind === "feed" ? "bag" : item.animal_name === "Poultry" ? "bird" : "head";
-  return short ? `/ ${unit}` : `per ${unit}`;
+  return perUnitLabel(item.animal_kind, item.price_unit, item.animal_name, short);
 }
 
 // The price row: "Price on request", or the lot total. A per-head price is
@@ -88,7 +86,7 @@ function perHeadPrice(item) {
 function perHeadLine(item) {
   const each = perHeadPrice(item);
   if (each === null) return "";
-  return `<span class="lv-each">${kwacha(each)}<span class="lv-each-unit"> ${priceUnitLabel({ ...item, price_unit: "head" }, true)}</span></span>`;
+  return `<span class="lv-each">${kwacha(each)}<span class="lv-each-unit"> ${priceUnitLabel({ ...item, price_unit: item.price_unit === "lot" ? "head" : item.price_unit }, true)}</span></span>`;
 }
 
 // Cards have no Buy Now / Contact Seller: the whole card opens the listing,
@@ -165,6 +163,8 @@ function feedTileHtml(feed) {
 // Animal Feed as a bento grid: the feed type with the most products is one
 // big dark tile; the rest get their own soft colour and an animal icon. A tile spans two columns where needed to fill the rows.
 const FEED_ICONS = [
+  [/compost/i, "🌱"], [/tractor|trailer|implement/i, "🚜"], [/pump|irrigation/i, "💧"],
+  [/processing|mill|mixer|cutter/i, "⚙️"], [/hay|fodder|silage/i, "🌾"],
   [/pig|swine|hog/i, "🐖"], [/poultry|chicken|broiler|layer|hen/i, "🐔"], [/dairy|milk/i, "🐄"],
   [/beef|cattle|cow/i, "🐂"], [/fish|tilapia|aqua/i, "🐟"], [/duck/i, "🦆"], [/goat/i, "🐐"],
   [/sheep|lamb/i, "🐑"], [/rabbit/i, "🐇"], [/horse/i, "🐎"], [/turkey/i, "🦃"], [/dog|pet/i, "🐕"],

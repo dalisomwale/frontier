@@ -8,7 +8,7 @@ function renderBottomNav(variant = "public") {
   // Clean page addresses ("/admin/orders", "/admin/"); an old ".html" link is redirected anyway.
   const path = window.location.pathname.replace(/\.html$/, "").replace(/\/index$/, "/");
   const hash = window.location.hash;
-  const feedPage = new URLSearchParams(window.location.search).get("kind") === "feed";
+  const feedPage = ["feed", "supplies"].includes(new URLSearchParams(window.location.search).get("kind"));
 
   // Signed-in buyer pages: the account tabs themselves (switched in place by the page).
   if (variant === "buyer") {
@@ -31,7 +31,7 @@ function renderBottomNav(variant = "public") {
       ? [
           { href: "/admin/", icon: "dashboard", label: "Overview", match: ["/admin/"] },
           { href: "/admin/livestock", icon: "listings", label: "Livestock", match: ["/admin/livestock"], feed: false },
-          { href: "/admin/livestock?kind=feed", icon: "feed", label: "Feed", match: ["/admin/livestock"], feed: true },
+          { href: "/admin/livestock?kind=supplies", icon: "feed", label: "Supplies", match: ["/admin/livestock"], feed: true },
           { href: "/admin/categories", icon: "layers", label: "Categories", match: ["/admin/categories"] },
           { href: "/admin/breeds", icon: "tag", label: "Breeds", match: ["/admin/breeds"] },
           { href: "/admin/orders", icon: "cart", label: "Orders", match: ["/admin/orders"], orderBadge: true },
@@ -47,7 +47,7 @@ function renderBottomNav(variant = "public") {
       : [
           { href: "/", icon: "home", label: "Home", match: ["/"], exactHash: "" },
           { href: "/#listings", icon: "search", label: "Browse", match: ["/"], exactHash: "#listings" },
-          { href: "/#feed", icon: "feed", label: "Feed", match: ["/"], exactHash: "#feed" },
+          { href: "/feed", icon: "feed", label: "Supplies", match: ["/feed"] },
           { href: "/account/", icon: "users", label: "Account",
             match: ["/account/", "/account/login", "/account/register", "/account/forgot", "/account/reset", "/account/verify"] },
         ];
@@ -76,7 +76,7 @@ function renderBottomNav(variant = "public") {
 function renderSidebar(active) {
   const mount = document.getElementById("app-sidebar");
   if (!mount) return;
-  const feedPage = new URLSearchParams(window.location.search).get("kind") === "feed";
+  const feedPage = ["feed", "supplies"].includes(new URLSearchParams(window.location.search).get("kind"));
   mount.classList.add("app-sidebar");
 
   // Grouped under small headings; "section" starts a new group.
@@ -85,12 +85,14 @@ function renderSidebar(active) {
     // What's for sale, and how it's sorted.
     { section: "Catalogue" },
     { key: "livestock", href: "/admin/livestock", icon: "listings", label: "Manage Livestock", crumb: "Livestock" },
-    { key: "feed", href: "/admin/livestock?kind=feed", icon: "feed", label: "Manage Feed", crumb: "Feed" },
+    { key: "supplies", href: "/admin/livestock?kind=supplies", icon: "feed", label: "Manage Farm Supplies", crumb: "Farm Supplies" },
     {
       key: "categories", href: "/admin/categories", icon: "layers", label: "Categories & Purposes",
       children: [
-        { href: "/admin/categories", label: "Livestock", feed: false },
-        { href: "/admin/categories?kind=feed", label: "Feed", feed: true },
+        { href: "/admin/categories", label: "Livestock", kind: "" },
+        { href: "/admin/categories?kind=feed", label: "Feed & Fodder", kind: "feed" },
+        { href: "/admin/categories?kind=manure", label: "Manure & Compost", kind: "manure" },
+        { href: "/admin/categories?kind=equipment", label: "Farm Equipment", kind: "equipment" },
       ],
     },
     { key: "breeds", href: "/admin/breeds", icon: "tag", label: "Breeds" },
@@ -132,7 +134,7 @@ function renderSidebar(active) {
             ${item.badge ? '<span data-new-badge class="nav-badge hidden">0</span>' : ""}
             ${item.orderBadge ? '<span data-order-badge class="nav-badge hidden">0</span>' : ""}
           </a>${item.children ? `<div class="app-sidebar-sub">${item.children.map((c) => {
-            const on = item.key === active && c.feed === feedPage;
+            const on = item.key === active && c.kind === (new URLSearchParams(window.location.search).get("kind") || "");
             return `<a href="${c.href}" class="${on ? "active" : ""}"${on ? ' aria-current="page"' : ""}>${c.label}</a>`;
           }).join("")}</div>` : ""}`,
         )

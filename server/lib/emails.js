@@ -8,14 +8,12 @@ const { orderRef, kwacha, headCount, paymentText, STATUS_LABELS, OPERATOR_LABELS
 const firstName = (name) => String(name || "").trim().split(/\s+/)[0] || "there";
 const hi = (name) => `Hi ${firstName(name)},`;
 const listingLink = (id) => appUrl(`/listing?id=${id}`);
-const isFeed = (kind) => kind === "feed";
-const reservedWord = (kind) => (isFeed(kind) ? "The feed is" : "The animals are");
+const isFeed = (kind) => Boolean(kind) && kind !== "livestock";
+const reservedWord = (kind) => ({ feed: "The feed is", manure: "The manure is", equipment: "The equipment is" })[kind] || "The animals are";
 
 function priceText(price, unit, animalName, kind) {
   if (price === null || price === undefined || price === "") return "Price on request";
-  if (unit === "lot") return `${kwacha(price)} for the lot`;
-  const each = isFeed(kind) ? "bag" : animalName === "Poultry" ? "bird" : "head";
-  return `${kwacha(price)} per ${each}`;
+  return `${kwacha(price)} ${require("./orders").perUnit(kind, unit, animalName)}`;
 }
 
 async function sellerById(id) {
@@ -52,7 +50,7 @@ function inquiryReceived(inquiry, item) {
 
 // Order placed with Buy Now.
 function orderReceived(order, item) {
-  const units = headCount(order.quantity, item.animal_name, item.animal_kind);
+  const units = headCount(order.quantity, item.animal_name, item.animal_kind, order.price_unit);
   const lot = order.price_unit === "lot";
   const paysOnline = order.payment_method === "mobile_money" && order.online;
   return sendEmail({
@@ -174,7 +172,7 @@ function listingReceived(seller, listing, edited) {
     rows: [
       ["Listing", listing.title],
       ["Price", priceText(listing.price, listing.price_unit, listing.animal_name, listing.animal_kind)],
-      ...(listing.quantity ? [["Quantity", headCount(listing.quantity, listing.animal_name, listing.animal_kind)]] : []),
+      ...(listing.quantity ? [["Quantity", headCount(listing.quantity, listing.animal_name, listing.animal_kind, listing.price_unit)]] : []),
       ["Status", "Waiting for review"],
     ],
     after: ["We'll email you as soon as it's live, or if anything needs changing."],

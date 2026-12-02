@@ -275,7 +275,7 @@ router.patch("/:id", async (req, res, next) => {
       `SELECT a.name, a.kind FROM livestock l JOIN categories c ON c.id = l.category_id JOIN animals a ON a.id = c.animal_id WHERE l.id = ?`,
       [order.livestock_id || 0],
     );
-    const units = headCount(order.quantity, animal && animal.name, animal && animal.kind);
+    const units = headCount(order.quantity, animal && animal.name, animal && animal.kind, order.price_unit);
     const qtyText = lot ? `The whole lot (${units})` : units;
     const kind = animal && animal.kind;
     const buyerMail = await emails.orderUpdate(
@@ -289,7 +289,7 @@ router.patch("/:id", async (req, res, next) => {
       const body = `${lot ? "The whole lot" : units} from "${order.livestock_title}" has been ordered (${kwacha(order.total)}). Our team will contact you to arrange the handover.`;
       notifySeller(order.seller_id, { type: "order", title: `New order ${ref}: ${order.livestock_title}`, body, link: `/seller/?tab=orders&id=${order.id}` });
       const [[left]] = await pool.query("SELECT quantity FROM livestock WHERE id = ?", [order.livestock_id || 0]);
-      emails.sellerOrder(order, "new", { units, leftOnListing: left ? headCount(left.quantity, animal && animal.name, kind) : undefined });
+      emails.sellerOrder(order, "new", { units, leftOnListing: left ? headCount(left.quantity, animal && animal.name, kind, order.price_unit) : undefined });
     } else if (changed && order.seller_id && order.seller_notified_at && ["completed", "cancelled"].includes(newStatus)) {
       notifySeller(order.seller_id, {
         type: "order",

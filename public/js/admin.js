@@ -344,9 +344,10 @@ const weightLabel = (min, max) => (max === null || max === undefined ? `Over ${k
   : Number(min) === Number(max) ? `${kgFmt(min)} kg`
   : !Number(min) ? `Under ${kgFmt(max)} kg` : `${kgFmt(min)} – ${kgFmt(max)} kg`);
 const weightValue = (min, max) => `${Number(min)}-${max === null || max === undefined ? "" : Number(max)}`;
-function weightRangeOptions(item = {}, animalId = item.animal_id) {
+function weightRangeOptions(item = {}, animalId = item.animal_id, unit = item.price_unit) {
   const kind = listingWeights && animalId ? listingWeights.animals[animalId] : null;
-  const ranges = (kind && listingWeights.ranges[kind]) || [];
+  // A unit with its own list (a bale of hay, a truck load) or the kind's.
+  const ranges = (kind && (listingWeights.ranges[`${kind}:${unit}`] || listingWeights.ranges[kind])) || [];
   const current = item.weight_min !== null && item.weight_min !== undefined ? weightValue(item.weight_min, item.weight_max) : "";
   const opts = [{ value: "", label: animalId ? "Choose the weight" : "Choose the category first" }, ...ranges.map((r) => ({ value: r.value, label: r.label }))];
   // A range Frontier has since changed stays selectable for this listing.
@@ -362,33 +363,74 @@ function refreshWeightOptions(form) {
   const keep = select.value;
   const same = select.dataset.initial && String(animal.value) === String(select.dataset.initialAnimal || "");
   const [min, max] = same ? select.dataset.initial.split("-") : [];
-  const { options } = weightRangeOptions(same ? { weight_min: Number(min), weight_max: max === "" ? null : Number(max) } : {}, animal.value);
+  const unit = form.elements.price_unit ? form.elements.price_unit.value : undefined;
+  const { options } = weightRangeOptions(same ? { weight_min: Number(min), weight_max: max === "" ? null : Number(max) } : {}, animal.value, unit);
   select.innerHTML = options.map((o) => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join("");
   select.value = options.some((o) => o.value === keep) ? keep : "";
 }
 
-// Listing forms: feed listings (a feed type chosen as the category) have no
-// breed, type or age, and are counted and priced in bags.
+// Listing forms adapt to the kind of listing: livestock, or farm supplies
+// (feed & fodder, manure & compost, farm equipment), which have no breed,
+// type or age. Each kind is priced in its own units (KIND_UNITS, main.js);
+// equipment is new or used; something sold by the tonne weighs 1,000 kg so
+// it has no weight to choose.
 function applyListingKind(form, kind) {
-  const feed = kind === "feed";
+  const supply = isSupply(kind);
+  form.dataset.listingKind = kind || "livestock";
   ["breed_id", "livestock_type", "age_months"].forEach((name) => {
     const input = form.elements[name];
     if (!input) return;
-    input.closest("div").hidden = feed;
-    if (feed) input.value = "";
+    input.closest("div").hidden = supply;
+    if (supply) input.value = "";
   });
+  const cond = form.elements.item_condition;
+  if (cond) {
+    cond.closest("div").hidden = kind !== "equipment";
+    if (kind !== "equipment") cond.value = "";
+    // Required for equipment: show the red star like the other required fields.
+    const label = form.querySelector(`label[for="${cond.id}"]`);
+    if (label && !label.querySelector(".text-red-500")) label.insertAdjacentHTML("beforeend", ' <span class="text-red-500">*</span>');
+  }
   const setLabel = (name, text) => {
     const label = form.querySelector(`label[for="f-${name}"]`);
     if (label && label.firstChild) label.firstChild.textContent = text;
   };
-  setLabel("category_id", feed ? "Feed Stage" : "Production Purpose");
-  setLabel("weight_range", feed ? "Weight per bag" : "Weight per animal");
-  refreshWeightOptions(form);
-  setLabel("quantity", feed ? "Quantity (bags)" : "Quantity");
+  setLabel("category_id", { feed: "Feed Stage", manure: "Kind", equipment: "Kind of Equipment" }[kind] || "Production Purpose");
   const blank = form.elements.category_id?.querySelector('option[value=""]');
-  if (blank && feed) blank.textContent = blank.textContent.replace(/purposes?/i, (w) => (w.toLowerCase().endsWith("s") ? "stages" : "stage"));
-  const perHead = form.elements.price_unit?.querySelector('option[value="head"]');
-  if (perHead) perHead.textContent = feed ? "Per bag" : "Per head";
+  if (blank && supply) blank.textContent = kind === "feed" ? "Select feed stage" : "Select kind";
+  // How it's priced: this kind's units ("for the lot" kept for older listings).
+  const unitSel = form.elements.price_unit;
+  if (unitSel) {
+    const keep = unitSel.value;
+    const opts = (KIND_UNITS[kind] || KIND_UNITS.livestock).map(([value, label]) => ({ value, label }));
+    if (keep === "lot") opts.push({ value: "lot", label: "For the lot" });
+    unitSel.innerHTML = opts.map((o) => `<option value="${o.value}">${escapeHtml(o.label)}</option>`).join("");
+    unitSel.value = opts.some((o) => o.value === keep) ? keep : opts[0].value;
+    if (!unitSel.dataset.unitBound) {
+      unitSel.dataset.unitBound = "1";
+      unitSel.addEventListener("change", () => applyListingUnit(form));
+    }
+  }
+  applyListingUnit(form);
+}
+
+// The quantity and weight fields follow the unit: "Quantity (bales)",
+// "Weight per bale"; by the tonne: no weight to choose.
+function applyListingUnit(form) {
+  const kind = form.dataset.listingKind || "livestock";
+  const unit = form.elements.price_unit ? form.elements.price_unit.value : "head";
+  const u = unitOf(kind, unit);
+  const setLabel = (name, text) => {
+    const label = form.querySelector(`label[for="f-${name}"]`);
+    if (label && label.firstChild) label.firstChild.textContent = text;
+  };
+  setLabel("quantity", isSupply(kind) ? `Quantity (${UNIT_WORDS[u][1]})` : "Quantity");
+  const weight = form.elements.weight_range;
+  if (weight) {
+    weight.closest("div").hidden = unit === "tonne";
+    setLabel("weight_range", { bag: "Weight per bag", bale: "Weight per bale", load: "Size of a load", item: "Weight of each item" }[u] || "Weight per animal");
+    refreshWeightOptions(form);
+  }
 }
 
 function field({ name, label, type = "text", value = "", required = false, placeholder = "", help = "", options = null, rows = 3, attrs = "" }) {
@@ -429,7 +471,8 @@ function priceFields(item = {}, required = false) {
     </div>
     ${field({ name: "price_unit", label: "Priced", value: item.price_unit || "head",
         // "For the lot" is no longer offered; kept only for older listings priced that way.
-        options: [{ value: "head", label: "Per head" }, ...(item.price_unit === "lot" ? [{ value: "lot", label: "For the lot" }] : [])] })}
+        options: [{ value: "head", label: "Per head" }, ...(item.price_unit === "lot" ? [{ value: "lot", label: "For the lot" }] : []),
+          ...(item.price_unit && !["head", "lot"].includes(item.price_unit) ? [{ value: item.price_unit, label: item.price_unit }] : [])] })}
   </div>`;
 }
 

@@ -25,12 +25,16 @@ const FROM = `FROM livestock l
 // dropdown's counts only depend on the selections made before it.
 const FILTER_ORDER = ["animal", "purpose", "breed", "location"];
 
-// kind: "livestock" (default), "feed" or "all". Asking for a specific animal
-// or purpose (a feed type or stage, say) shows it whatever its kind.
+// kind: "livestock" (default), "feed", "manure", "equipment", "supplies"
+// (all but livestock) or "all". Asking for a specific animal or purpose (a
+// feed type or stage, say) shows it whatever its kind.
+const KINDS = ["livestock", "feed", "manure", "equipment", "supplies", "all"];
 function readKind(value, specific) {
-  if (["livestock", "feed", "all"].includes(value)) return value;
+  if (KINDS.includes(value)) return value;
   return specific ? "all" : "livestock";
 }
+// SQL for a kind filter on animals alias `a`: [clause, params].
+const kindWhere = (kind, alias = "a") => (kind === "supplies" ? [`${alias}.kind <> 'livestock'`, []] : [`${alias}.kind = ?`, [kind]]);
 
 function readFilters(query) {
   const animal = positiveInt(query.animal_id);
@@ -66,8 +70,9 @@ function buildWhere(filters, upTo = "location") {
   const active = (name) => FILTER_ORDER.indexOf(name) <= limit;
 
   if (filters.kind && filters.kind !== "all") {
-    where.push("a.kind = ?");
-    params.push(filters.kind);
+    const [clause, args] = kindWhere(filters.kind);
+    where.push(clause);
+    params.push(...args);
   }
   if (active("animal") && filters.animal) {
     where.push("c.animal_id = ?");
@@ -110,9 +115,9 @@ router.get("/animals", async (req, res, next) => {
             WHERE ${VISIBLE} AND c.animal_id = an.id
             ORDER BY l.created_at DESC, li.sort_order ASC, li.id ASC LIMIT 1) AS cover_image
        FROM animals an
-       WHERE an.status = 'active' ${kind === "all" ? "" : "AND an.kind = ?"}
+       WHERE an.status = 'active' ${kind === "all" ? "" : `AND ${kindWhere(kind, "an")[0]}`}
        ORDER BY an.sort_order ASC, an.name ASC`,
-      kind === "all" ? [] : [kind],
+      kind === "all" ? [] : kindWhere(kind, "an")[1],
     );
     res.json({ success: true, data: rows });
   } catch (error) {
@@ -302,7 +307,7 @@ router.get("/livestock/:id", async (req, res, next) => {
     if (!id) throw notFound("Livestock listing not found.");
 
     const [rows] = await pool.query(
-      `SELECT l.id, l.title, l.location, l.livestock_type, l.quantity, l.age_months, l.weight_min, l.weight_max,
+      `SELECT l.id, l.title, l.location, l.livestock_type, l.quantity, l.age_months, l.weight_min, l.weight_max, l.item_condition,
          l.price, l.price_unit, l.price_negotiable,
          l.description, c.animal_id, a.name AS animal_name, a.kind AS animal_kind,
          l.category_id, c.name AS category_name,

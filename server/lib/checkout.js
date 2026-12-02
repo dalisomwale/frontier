@@ -241,7 +241,7 @@ async function create(lines, buyer, ip, pay = null, delivery = null) {
         return null;
       }
       const quantity = lot ? Number(l.quantity) : qty;
-      if (quantity > free) problems.push(`Only ${headCount(free, l.animal_name, l.animal_kind)} of ${l.title} left.`);
+      if (quantity > free) problems.push(`Only ${headCount(free, l.animal_name, l.animal_kind, l.price_unit)} of ${l.title} left.`);
       const lineTotal = lot ? Number(l.price) : Math.round(Number(l.price) * quantity * 100) / 100;
       total += lineTotal;
       return { l, quantity, lineTotal };
@@ -326,7 +326,7 @@ async function create(lines, buyer, ip, pay = null, delivery = null) {
 }
 
 const unitsText = (o) => {
-  const units = headCount(o.quantity, o.l ? o.l.animal_name : o.animal_name, o.l ? o.l.animal_kind : o.animal_kind);
+  const units = headCount(o.quantity, o.l ? o.l.animal_name : o.animal_name, o.l ? o.l.animal_kind : o.animal_kind, o.price_unit);
   return o.l ? (o.l.price_unit === "lot" ? `The whole lot (${units})` : units) : units;
 };
 
@@ -485,7 +485,7 @@ function publicView(checkout, orders) {
     items: orders.map((o) => ({
       reference: orderRef(o.id),
       title: o.livestock_title,
-      quantity: o.price_unit === "lot" ? `The whole lot (${headCount(o.quantity, o.animal_name, o.animal_kind)})` : headCount(o.quantity, o.animal_name, o.animal_kind),
+      quantity: o.price_unit === "lot" ? `The whole lot (${headCount(o.quantity, o.animal_name, o.animal_kind, o.price_unit)})` : headCount(o.quantity, o.animal_name, o.animal_kind, o.price_unit),
       total: Number(o.total),
       thumb_path: o.thumb_path,
       cancelled: o.status === "cancelled",
@@ -657,7 +657,7 @@ async function markPaid(checkout, data) {
     : checkout.payment_method === "bank_transfer"
       ? "Bank transfer"
       : `${OPERATOR_LABELS[checkout.mobile_operator] || "Mobile money"} (${lenco.localPhone(checkout.payment_phone)})`;
-  const units = (o) => (o.price_unit === "lot" ? `The whole lot (${headCount(o.quantity, o.animal_name, o.animal_kind)})` : headCount(o.quantity, o.animal_name, o.animal_kind));
+  const units = (o) => (o.price_unit === "lot" ? `The whole lot (${headCount(o.quantity, o.animal_name, o.animal_kind, o.price_unit)})` : headCount(o.quantity, o.animal_name, o.animal_kind, o.price_unit));
   const itemRows = orders.map((o) => [`${orderRef(o.id)} · ${o.livestock_title}`, `${units(o)} · ${kwacha(o.total)}`]);
   const rows = [["Order", ref], ...itemRows, ...(transport && Number(checkout.transport_total) ? [["Transport", kwacha(checkout.transport_total)]] : []), ["Amount paid", amount], ["Paid with", how]];
   if (providerRef) rows.push(["Payment reference", providerRef]);

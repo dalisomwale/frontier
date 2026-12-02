@@ -65,16 +65,18 @@
       document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = uiIcon(el.dataset.icon)));
 
       const MAX_PHOTOS = 10;
-      // Admin > Livestock and Admin > Feed share this page (?kind=feed).
-      const KIND = getQueryParams().kind === "feed" ? "feed" : "livestock";
-      const FEED = KIND === "feed";
-      const NOUN = FEED ? "Feed" : "Livestock";
-      const noun = FEED ? "feed" : "livestock";
+      // Admin > Livestock and Admin > Farm Supplies (feed & fodder, manure &
+      // compost, farm equipment) share this page (?kind=supplies; the old
+      // ?kind=feed link opens it too).
+      const KIND = ["feed", "supplies"].includes(getQueryParams().kind) ? "supplies" : "livestock";
+      const FEED = KIND === "supplies";
+      const NOUN = FEED ? "Farm Supplies" : "Livestock";
+      const noun = FEED ? "farm supplies" : "livestock";
       document.title = `${NOUN} - Frontier Marketplace Admin`;
       document.getElementById("page-title").textContent = `Manage ${NOUN}`;
       document.getElementById("add-label").textContent = `Add ${NOUN}`;
-      document.getElementById("animal-filter").options[0].textContent = FEED ? "All feed types" : "All categories";
-      document.getElementById("search").placeholder = FEED ? "Search title, stage, location" : "Search title, breed, location";
+      document.getElementById("animal-filter").options[0].textContent = FEED ? "All supply types" : "All categories";
+      document.getElementById("search").placeholder = FEED ? "Search title, kind, location" : "Search title, breed, location";
       const state = { status: "", animal: "", seller: "", q: "", page: 1 };
       let sellers = [];
       let animals = [];
@@ -110,7 +112,7 @@
           const params = listParams(1);
           params.set("export", "1");
           const res = await adminApi(`/api/admin/livestock?${params}`);
-          const header = ["Date added", "Title", FEED ? "Feed type" : "Animal", FEED ? "Stage" : "Purpose", ...(FEED ? [] : ["Breed", "Age (months)"]),
+          const header = ["Date added", "Title", FEED ? "Type" : "Animal", FEED ? "Kind" : "Purpose", ...(FEED ? [] : ["Breed", "Age (months)"]),
             "Quantity", "Price (ZMW)", "Price for", "Negotiable", "Seller", "Province", "Inquiries", "Status", "Published on", "Verification", "Review"];
           const lines = res.data.map((l) => [
             dateOnly(l.created_at), l.title, l.animal_name, l.category_name, ...(FEED ? [] : [l.breed_name || "", l.age_months ?? ""]),
@@ -146,12 +148,13 @@
         const reviewCount = document.getElementById("review-count");
         reviewCount.textContent = res.summary?.pending ? res.summary.pending : "";
         const otherKind = FEED ? "livestock" : "feed";
+        const otherNoun = FEED ? "livestock" : "farm supply";
         const otherPending = res.summary?.pending_by_kind?.[otherKind] || 0;
         const other = document.getElementById("other-pending");
         other.classList.toggle("hidden", !otherPending);
         other.classList.toggle("inline-block", Boolean(otherPending));
-        other.href = `/admin/livestock?${FEED ? "" : "kind=feed&"}review=pending`;
-        other.textContent = `${otherPending} ${otherKind} listing${otherPending === 1 ? "" : "s"} waiting for review`;
+        other.href = `/admin/livestock?${FEED ? "" : "kind=supplies&"}review=pending`;
+        other.textContent = `${otherPending} ${otherNoun} listing${otherPending === 1 ? "" : "s"} waiting for review`;
 
         if (!res.data.length) {
           if (state.status === "review") {
@@ -168,8 +171,8 @@
           list.innerHTML = `
             <table class="admin-table">
               <thead><tr>
-                <th class="hidden md:table-cell">Date</th><th>Listing</th><th class="hidden lg:table-cell col-xw">${FEED ? "Feed type" : "Animal"}</th>
-                <th class="hidden md:table-cell">${FEED ? "Stage" : "Breed"}</th><th class="hidden lg:table-cell col-w text-center">Quantity</th><th class="hidden md:table-cell">Price</th>
+                <th class="hidden md:table-cell">Date</th><th>Listing</th><th class="hidden lg:table-cell col-xw">${FEED ? "Type" : "Animal"}</th>
+                <th class="hidden md:table-cell">${FEED ? "Kind" : "Breed"}</th><th class="hidden lg:table-cell col-w text-center">Quantity</th><th class="hidden md:table-cell">Price</th>
                 <th class="hidden lg:table-cell">Seller</th><th class="hidden xl:table-cell col-xw">Province</th>
                 <th>Status</th><th class="hidden sm:table-cell">Verification</th><th class="text-right hidden sm:table-cell">Actions</th>
               </tr></thead>
@@ -230,7 +233,7 @@
                 <div class="min-w-0">
                   <button type="button" data-edit="${l.id}" class="font-semibold text-gray-900 hover:text-green-800 text-left line-clamp-2">${escapeHtml(l.title)}</button>
                   <p class="text-xs text-gray-500 hidden lg:block col-xw-in">${escapeHtml([l.animal_name, FEED ? "" : l.category_name].filter(Boolean).join(", "))}</p>
-                  <p class="text-xs text-gray-500 col-w-in">${[l.livestock_type, l.quantity > 1 ? quantityLabel(l.quantity, l.animal_name, l.animal_kind) : ""].filter(Boolean).join(", ")}</p>
+                  <p class="text-xs text-gray-500 col-w-in">${[l.livestock_type, l.quantity > 1 ? quantityLabel(l.quantity, l.animal_name, l.animal_kind, l.price_unit) : ""].filter(Boolean).join(", ")}</p>
                   ${FEED ? `<p class="text-xs text-gray-500 md:hidden">${escapeHtml(l.animal_name)}: ${escapeHtml(l.category_name)}</p>` : l.breed_name ? `<p class="text-xs text-gray-500 md:hidden">${escapeHtml(l.breed_name)}</p>` : ""}
                   <p class="text-xs text-gray-700 md:hidden">${priceCell(l)}</p>
                   ${l.seller_id ? `<a href="/admin/sellers?id=${l.seller_id}" class="lg:hidden inline-flex text-xs text-green-800 hover:underline mt-0.5">${escapeHtml(l.seller_business_name || l.seller_name)}</a>` : ""}
@@ -389,9 +392,10 @@
       const label = (row) => row.name + (row.status === "disabled" ? " (disabled)" : "");
 
       function animalOptions(selected) {
-        return [{ value: "", label: FEED ? "Select feed type" : "Select category" }].concat(
-          animals.filter((a) => ((a.kind || "livestock") === KIND && a.status === "active") || String(a.id) === String(selected))
-            .map((a) => ({ value: a.id, label: label(a) })),
+        const mine = (a) => (FEED ? (a.kind || "livestock") !== "livestock" : (a.kind || "livestock") === "livestock");
+        return [{ value: "", label: FEED ? "Select type" : "Select category" }].concat(
+          animals.filter((a) => (mine(a) && a.status === "active") || String(a.id) === String(selected))
+            .map((a) => ({ value: a.id, label: label(a), group: FEED ? KIND_NAMES[a.kind] : undefined })),
         );
       }
 
@@ -465,7 +469,7 @@
           ${reviewNotice}
           ${field({ name: "title", label: "Title", value: item.title, required: true, attrs: 'maxlength="200"' })}
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            ${field({ name: "animal_id", label: FEED ? "Feed Type" : "Category", value: animalId, required: true, options: animalOptions(animalId) })}
+            ${field({ name: "animal_id", label: FEED ? "Type" : "Category", value: animalId, required: true, options: animalOptions(animalId) })}
             ${field({ name: "category_id", label: "Production Purpose", value: item.category_id, required: true, options: purposeOptions(animalId, item.category_id) })}
             ${field({ name: "breed_id", label: "Breed", value: item.breed_id, required: !id, options: breedOptions(item.category_id, item.breed_id) })}
           </div>
@@ -474,6 +478,7 @@
             ${field({ name: "quantity", label: "Quantity", type: "number", value: item.quantity ?? "", required: !id, attrs: 'min="1" step="1" inputmode="numeric"' })}
             ${field({ name: "age_months", label: "Age (months)", type: "number", value: item.age_months, required: !id, attrs: 'min="0" max="600" step="1" inputmode="numeric"' })}
             ${field({ name: "weight_range", label: "Weight per animal", value: weight.value, required: !id, options: weight.options, attrs: `data-initial="${escapeHtml(weight.value)}" data-initial-animal="${escapeHtml(String(animalId))}"` })}
+            ${field({ name: "item_condition", label: "Condition", value: item.item_condition || "", options: [{ value: "", label: "Choose" }, { value: "new", label: "New" }, { value: "used", label: "Used" }] })}
           </div>
           ${priceFields(item, !id)}
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -583,8 +588,8 @@
             const v = formValues(form);
             const errors = {};
             if (!v.title.trim()) errors.title = "Title is required.";
-            if (!v.animal_id) errors.animal_id = FEED ? "Please choose a feed type." : "Please choose a category.";
-            if (!v.category_id) errors.category_id = FEED ? "Please choose a feed stage." : "Please choose a production purpose.";
+            if (!v.animal_id) errors.animal_id = FEED ? "Please choose the type." : "Please choose a category.";
+            if (!v.category_id) errors.category_id = FEED ? "Please choose the kind." : "Please choose a production purpose.";
             if (!v.location) errors.location = "Please choose a province.";
             if (countWords(v.description) > MAX_DESCRIPTION_WORDS) errors.description = `Description must be ${MAX_DESCRIPTION_WORDS} words or fewer.`;
             if (Object.keys(errors).length) {
@@ -594,7 +599,7 @@
             }
 
             const fd = new FormData();
-            for (const key of ["title", "animal_id", "category_id", "breed_id", "seller_id", "livestock_type", "quantity", "age_months", "weight_range", "location", "description"]) fd.append(key, v[key] ?? "");
+            for (const key of ["title", "animal_id", "category_id", "breed_id", "seller_id", "livestock_type", "quantity", "age_months", "weight_range", "item_condition", "location", "description"]) fd.append(key, v[key] ?? "");
             appendPriceFields(fd, form);
             fd.append("status", v.status);
             fd.append("verification", v.verification);
@@ -611,6 +616,7 @@
               const order = [coverId, ...res.data.images.filter((im) => im.id !== coverId).map((im) => im.id)];
               const fd2 = new FormData();
               for (const key of ["title", "category_id", "breed_id", "livestock_type", "quantity", "age_months", "location", "description", "status"]) fd2.append(key, res.data[key] ?? "");
+              fd2.append("price_unit", res.data.price_unit || "head");
               fd2.append("image_order", JSON.stringify(order));
               await adminApi(`/api/admin/livestock/${res.data.id}`, { method: "PUT", body: fd2 });
             }
@@ -647,7 +653,7 @@
           adminApi("/api/admin/sellers").then((r) => r.data),
         ]);
         document.getElementById("seller-filter").innerHTML += sellers.map((s) => `<option value="${s.id}">${escapeHtml(s.business_name || s.name)}</option>`).join("");
-        document.getElementById("animal-filter").innerHTML += animals.filter((a) => (a.kind || "livestock") === KIND).map((a) => `<option value="${a.id}">${escapeHtml(a.name)}</option>`).join("");
+        document.getElementById("animal-filter").innerHTML += animals.filter((a) => (FEED ? (a.kind || "livestock") !== "livestock" : (a.kind || "livestock") === "livestock")).map((a) => `<option value="${a.id}">${escapeHtml(a.name)}</option>`).join("");
 
         const q = getQueryParams();
         if (q.seller_id) { state.seller = q.seller_id; document.getElementById("seller-filter").value = q.seller_id; }
