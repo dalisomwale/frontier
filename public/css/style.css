@@ -8154,20 +8154,24 @@ body:has(#checkout-form) { background: #f7f6f0; }
 .tr-locate button svg { width: 18px; height: 18px; flex: none; }
 .tr-locate button .btn-spinner { flex: none; }
 
-/* Phones: the total stands out as a band in the brand's forest gradient,
-   with the amount in the yellow-to-lime gradient (checkout, cart, listing). */
-@media (max-width: 767px) {
-  .cart-summary .buy-total, .cart-foot .buy-total, #buy-total.buy-total, .co-breakdown .co-grand {
-    align-items: center !important; margin: 14px 0 4px !important; padding: 14px 16px !important; border: 0 !important; border-radius: 12px;
-    background: linear-gradient(120deg, #10241a 0%, #166534 100%); color: rgba(255, 255, 255, .85) !important;
-    font-size: 14.5px; font-weight: 600;
+/* Phones: the Your Order card in the brand's forest gradient, white text,
+   and the total in the yellow-to-lime gradient. */
+@media (max-width: 1023px) {
+  #checkout-form .cart-summary {
+    background: radial-gradient(120% 90% at 100% 0%, rgba(190, 242, 100, .16), transparent 55%), linear-gradient(140deg, #10241a 0%, #14532d 60%, #166534 100%) !important;
+    border: 0 !important; color: #fff; box-shadow: 0 18px 36px -22px rgba(16, 35, 26, .7);
   }
-  .co-breakdown .co-grand { margin-top: 6px; }
-  .cart-foot .buy-total { margin: 0 0 14px !important; }
-  .cart-summary .buy-total > span, .cart-foot .buy-total > span, #buy-total.buy-total > span, .co-breakdown .co-grand > :first-child { line-height: 1; padding: 0 !important; margin: 0 !important; font-size: 14.5px !important; font-weight: 600 !important; color: rgba(255, 255, 255, .85) !important; }
-  .cart-summary .buy-total strong, .cart-foot .buy-total strong, #buy-total.buy-total strong, .co-breakdown .co-grand > :last-child { line-height: 1.1; font-size: 21px !important; font-weight: 800 !important; }
-  .cart-summary .buy-total strong, .cart-foot .buy-total strong, #buy-total.buy-total strong, .co-breakdown .co-grand > :last-child {
-    font-size: 21px; font-weight: 800;
-    background: linear-gradient(90deg, #fde047, #bef264); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: #fde047;
+  #checkout-form .cart-summary h2 { color: #fff !important; }
+  #checkout-form .cart-summary .co-pencil { color: #d9f99d !important; }
+  #checkout-form .cart-summary .co-pencil:hover { background: rgba(255, 255, 255, .1) !important; }
+  #checkout-form .cart-summary .co-thumb { background: rgba(255, 255, 255, .12) !important; color: #d9f99d; }
+  #checkout-form .cart-summary .co-info b, #checkout-form .cart-summary .co-price { color: #fff !important; }
+  #checkout-form .cart-summary .co-info small { color: rgba(255, 255, 255, .7) !important; }
+  #checkout-form .cart-summary .co-breakdown div { color: rgba(255, 255, 255, .8) !important; }
+  #checkout-form .cart-summary .co-breakdown .co-grand { border-top-color: rgba(255, 255, 255, .2) !important; color: #fff !important; }
+  #checkout-form .cart-summary .buy-total { border-top-color: rgba(255, 255, 255, .25) !important; color: rgba(255, 255, 255, .85) !important; }
+  #checkout-form .cart-summary .buy-total strong,
+  #checkout-form .cart-summary .co-breakdown .co-grand > :last-child {
+    background: linear-gradient(90deg, #fde047, #bef264); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: #fde047 !important;
   }
 }
