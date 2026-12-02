@@ -133,9 +133,9 @@
               <section class="checkout-section co-delivery">
                 <div class="co-sec-head"><span class="co-step">2</span><div><h2>Mode Of Collection</h2></div></div>
                 <div class="co-opts co-seg co-seg-collect" role="radiogroup" aria-label="Mode of collection">
-                  <label class="co-opt${transportOn ? "" : " is-off"}"${transportOn ? "" : ` title="${escapeHtml(quote.transport.reason || "Not available right now")}"`}><input type="radio" name="delivery_option" value="transport" ${transportOn ? "" : "disabled"}>
+                  <label class="co-opt${transportOn ? "" : " is-off"}"${transportOn ? "" : ` title="${escapeHtml(quote.transport.reason || "Not available right now")}"`}><input type="radio" name="delivery_option" value="transport" ${transportOn ? "checked" : "disabled"}>
                     <span class="co-opt-body"><span class="co-opt-art">${trVehicleArt("small")}</span><span class="co-opt-name">Book Delivery${transportOn ? "" : `<small class="co-off">${escapeHtml(quote.transport.reason || "Not available right now")}</small>`}</span></span></label>
-                  <label class="co-opt"><input type="radio" name="delivery_option" value="collect" checked>
+                  <label class="co-opt"><input type="radio" name="delivery_option" value="collect" ${transportOn ? "" : "checked"}>
                     <span class="co-opt-body"><span class="co-opt-art">${trCollectArt()}</span><span class="co-opt-name">Self-Collection</span></span></label>
                 </div>
                 <p class="field-error hidden" data-error-for="delivery_option"></p>
@@ -433,6 +433,8 @@
           else el.blur();
         });
         form.querySelectorAll('input[name="delivery_option"]').forEach((r) => r.addEventListener("change", showDelivery));
+        // Book Delivery is chosen when the page opens (if it's available).
+        if (delivery() === "transport") showDelivery();
         ["dest_province", "dest_district", "dest_address"].forEach((n) => form.elements[n].addEventListener(n === "dest_province" ? "change" : "input", requote));
         // Show the fields for the chosen way to pay.
         // The number shows once a network is picked; card shows nothing until the order is placed.
