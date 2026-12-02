@@ -104,3 +104,54 @@ function sfBindProducts(container, items) {
 function sfSkeletons(n = 8) {
   return Array.from({ length: n }, () => `<div class="sf-prod is-skel"><span class="sf-prod-media"></span><span class="sf-skel"></span><span class="sf-skel is-short"></span></div>`).join("");
 }
+
+// A filter row like the livestock one: choice chips on the left (`options`:
+// [[value, label], ...]) and a Province button on the right. Calls
+// onChange({ value, province }) after each change.
+function sfFilterBar(host, { options, value = "", province = "", label = "Filter", onChange }) {
+  const state = { value, province };
+  host.classList.add("lv-bar");
+  host.innerHTML = `
+    <div class="lv-types" role="group" aria-label="${escapeHtml(label)}"></div>
+    <div class="lv-prov">
+      <button type="button" class="lv-prov-btn" aria-haspopup="true" aria-expanded="false" aria-label="Filter by province">
+        <span class="lv-prov-icon">${uiIcon("filter")}</span><span class="lv-prov-text">Province</span><span class="lv-prov-dot" hidden></span>
+      </button>
+      <div class="lv-prov-pop" hidden></div>
+    </div>`;
+  const types = host.querySelector(".lv-types");
+  const btn = host.querySelector(".lv-prov-btn");
+  const pop = host.querySelector(".lv-prov-pop");
+  const setOpen = (open) => { pop.hidden = !open; btn.setAttribute("aria-expanded", String(open)); };
+  function render() {
+    types.innerHTML = options.map(([v, l]) => `<button type="button" class="lv-type ${v === state.value ? "is-active" : ""}" data-v="${escapeHtml(v)}" aria-pressed="${v === state.value}">${escapeHtml(l)}</button>`).join("");
+    btn.querySelector(".lv-prov-text").textContent = state.province || "Province";
+    btn.querySelector(".lv-prov-dot").hidden = !state.province;
+    btn.classList.toggle("has-value", Boolean(state.province));
+    const check = `<span class="lv-prov-check">${uiIcon("check")}</span>`;
+    pop.innerHTML = `<p class="lv-prov-title">Province</p>` + [["", "All provinces"], ...ZAMBIA_PROVINCES.map((p) => [p, p])]
+      .map(([v, l]) => `<button type="button" class="lv-prov-item ${v === state.province ? "is-active" : ""}" data-p="${escapeHtml(v)}">${escapeHtml(l)}${v === state.province ? check : ""}</button>`)
+      .join("");
+  }
+  types.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-v]");
+    if (!b || b.dataset.v === state.value) return;
+    state.value = b.dataset.v;
+    render();
+    onChange({ ...state });
+  });
+  btn.addEventListener("click", (e) => { e.stopPropagation(); setOpen(pop.hidden); });
+  pop.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-p]");
+    if (!b) return;
+    setOpen(false);
+    if (b.dataset.p === state.province) return;
+    state.province = b.dataset.p;
+    render();
+    onChange({ ...state });
+  });
+  document.addEventListener("click", (e) => { if (!host.contains(e.target)) setOpen(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") setOpen(false); });
+  render();
+  return { set(next) { Object.assign(state, next); render(); } };
+}

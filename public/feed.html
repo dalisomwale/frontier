@@ -70,7 +70,7 @@
               <button type="button" class="sf-arrow" id="sf-next" aria-label="More products"><span data-icon="chevronRight"></span></button>
             </div>
           </div>
-          <div id="sf-depts" class="sf-chips" role="group" aria-label="Department"></div>
+          <div id="sf-depts" class="mb-6"></div>
           <div id="sf-products" class="sf-products"></div>
           <div class="sf-more-row"><button type="button" id="sf-more" class="sf-more" hidden>Load more</button></div>
         </section>
@@ -111,7 +111,7 @@
       // Landing (no type chosen): featured supplies, the types as tiles and
       // the products, by department (?dept=).
       const DEPTS = ["feed", "manure", "equipment"];
-      const sx = { dept: "", page: 1, pages: 1 };
+      const sx = { dept: "", province: "", page: 1, pages: 1, bar: null };
       const deptsShown = () => DEPTS.filter((k) => state.feedTypes.some((t) => t.kind === k));
 
       function renderCats() {
@@ -123,21 +123,28 @@
           .join("") || `<p class="sf-empty">Nothing listed yet. Please check back soon.</p>`;
       }
 
+      // Department chips and the province filter (same row as on the home page).
       function renderDeptChips() {
-        document.getElementById("sf-depts").innerHTML = [["", "All"], ...deptsShown().map((k) => [k, KIND_NAMES[k]])]
-          .map(([k, name]) => `<button type="button" class="sf-chip ${sx.dept === k ? "is-on" : ""}" data-dept="${k}" aria-pressed="${sx.dept === k}">${escapeHtml(name)}</button>`)
-          .join("");
+        if (sx.bar) return sx.bar.set({ value: sx.dept, province: sx.province });
+        sx.bar = sfFilterBar(document.getElementById("sf-depts"), {
+          label: "Department",
+          options: [["", "All"], ...deptsShown().map((k) => [k, KIND_NAMES[k]])],
+          value: sx.dept,
+          province: sx.province,
+          onChange: ({ value, province }) => { sx.province = province; setDept(value); },
+        });
       }
 
       async function loadProducts(append = false) {
         const box = document.getElementById("sf-products");
         if (!append) box.innerHTML = sfSkeletons(8);
         const params = new URLSearchParams({ kind: sx.dept || "supplies", page: sx.page, limit: 8 });
+        if (sx.province) params.set("location", sx.province);
         try {
           const res = await apiRequest(`/api/livestock?${params}`);
           sx.pages = res.pagination.total;
           const html = res.data.map(sfProductCard).join("");
-          if (!res.data.length && !append) box.innerHTML = `<p class="sf-empty">Nothing is listed here yet. Please check back soon.</p>`;
+          if (!res.data.length && !append) box.innerHTML = `<p class="sf-empty">${sx.province ? `Nothing listed in ${escapeHtml(sx.province)} yet.` : "Nothing is listed here yet. Please check back soon."}</p>`;
           else if (append) box.insertAdjacentHTML("beforeend", html);
           else box.innerHTML = html;
           sfBindProducts(box, res.data);
@@ -154,7 +161,10 @@
       function setDept(dept) {
         sx.dept = DEPTS.includes(dept) ? dept : "";
         sx.page = 1;
-        history.replaceState(null, "", `${location.pathname}${sx.dept ? `?dept=${sx.dept}` : ""}`);
+        const q = new URLSearchParams();
+        if (sx.dept) q.set("dept", sx.dept);
+        if (sx.province) q.set("province", sx.province);
+        history.replaceState(null, "", `${location.pathname}${q.toString() ? `?${q}` : ""}`);
         document.title = `${sx.dept ? KIND_NAMES[sx.dept] : "Farm Supplies"} - Frontier Marketplace`;
         document.getElementById("feed-title").innerHTML = heroTitleHtml(sx.dept ? KIND_NAMES[sx.dept] : "Farm Supplies");
         renderDeptChips();
@@ -164,6 +174,7 @@
 
       async function showTypes() {
         sx.dept = DEPTS.includes(getQueryParams().dept) ? getQueryParams().dept : "";
+        sx.province = ZAMBIA_PROVINCES.includes(getQueryParams().province) ? getQueryParams().province : "";
         document.getElementById("feed-types").hidden = true;
         document.getElementById("back-link").closest("nav").hidden = true;
         document.getElementById("supplies-home").hidden = false;
@@ -174,10 +185,6 @@
         if (sx.dept) document.getElementById("feed-title").innerHTML = heroTitleHtml(KIND_NAMES[sx.dept]);
       }
 
-      document.getElementById("sf-depts").addEventListener("click", (e) => {
-        const chip = e.target.closest("[data-dept]");
-        if (chip) setDept(chip.dataset.dept);
-      });
       document.getElementById("sf-prev").addEventListener("click", () => { if (sx.page > 1) { sx.page -= 1; loadProducts(); } });
       document.getElementById("sf-next").addEventListener("click", () => { if (sx.page < sx.pages) { sx.page += 1; loadProducts(); } });
       document.getElementById("sf-more").addEventListener("click", () => { if (sx.page < sx.pages) { sx.page += 1; loadProducts(true); } });

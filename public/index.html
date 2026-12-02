@@ -121,12 +121,13 @@
           <div class="sf-head">
             <div class="sf-head-text">
               <h2 id="feed-heading" class="sf-h2">Farm Supplies</h2>
-              <p class="sf-sub">Feed &amp; fodder, manure &amp; compost and farm equipment.</p>
+              <p class="sf-sub">The newest feed, manure and equipment on Frontier.</p>
             </div>
-            <a class="sf-head-link" href="/feed">View all</a>
+            <a class="sf-head-link" id="feed-all" href="/feed">View all</a>
           </div>
           <div id="feed-tiles" class="sf-cats"></div>
-          <div id="feed-products" class="sf-products mt-8"></div>
+          <div id="feed-bar" class="mt-8"></div>
+          <div id="feed-products" class="sf-products mt-6"></div>
         </section>
       </div>
     </main>
@@ -173,14 +174,30 @@
         // Only the types with something listed (all of them while nothing is).
         const listed = feedTypes.filter((t) => Number(t.livestock_count || 0) > 0);
         box.innerHTML = (listed.length ? listed : feedTypes).map((t) => sfCatTile({ href: feedUrl(t.id), name: t.name, photo: t.image_path || t.cover_image, count: t.livestock_count, title: t.description })).join("");
+        // Department chips and a province filter over the newest supplies.
+        const depts = ["feed", "manure", "equipment"].filter((k) => feedTypes.some((t) => t.kind === k));
+        sfFilterBar(document.getElementById("feed-bar"), {
+          label: "Department",
+          options: [["", "All"], ...depts.map((k) => [k, KIND_NAMES[k]])],
+          onChange: loadSupplyProducts,
+        });
+        loadSupplyProducts({ value: "", province: "" });
+      }
+
+      async function loadSupplyProducts({ value, province }) {
         const grid = document.getElementById("feed-products");
+        document.getElementById("feed-all").href = value ? `/feed?dept=${value}` : "/feed";
+        grid.innerHTML = sfSkeletons(4);
+        const params = new URLSearchParams({ kind: value || "supplies", limit: 8 });
+        if (province) params.set("location", province);
         try {
-          const res = await apiRequest("/api/livestock?kind=supplies&limit=4");
-          grid.innerHTML = res.data.map(sfProductCard).join("");
+          const res = await apiRequest(`/api/livestock?${params}`);
+          grid.innerHTML = res.data.length
+            ? res.data.map(sfProductCard).join("")
+            : `<p class="sf-empty">${province ? `Nothing listed in ${escapeHtml(province)} yet.` : "Nothing listed here yet. Please check back soon."}</p>`;
           sfBindProducts(grid, res.data);
-          grid.hidden = !res.data.length;
-        } catch {
-          grid.hidden = true;
+        } catch (error) {
+          grid.innerHTML = `<p class="sf-empty">The products could not be loaded. ${escapeHtml(error.message)}</p>`;
         }
       }
 
