@@ -208,9 +208,6 @@
       function addItem() {
         addToCart(listing.id, listing.price_unit === "lot" ? Number(listing.quantity) || 1 : buyQty);
         showCartToast(listing.title);
-        document.querySelectorAll("#cart-btn, [data-mobile-cart]").forEach((b) => { b.textContent = "Added to cart ✓"; });
-        clearTimeout(addItem.timer);
-        addItem.timer = setTimeout(() => document.querySelectorAll("#cart-btn, [data-mobile-cart]").forEach((b) => { b.textContent = "Add to cart"; }), 2500);
       }
 
       function renderBuyBox(item) {

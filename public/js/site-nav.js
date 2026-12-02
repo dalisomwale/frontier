@@ -192,6 +192,7 @@
     // announcement bar and a utility row above it.
     document.body.classList.add("sf");
     addTopBar(header);
+    blendHeader(header);
     const here = location.pathname.replace(/\/index(\.html)?$/, "/");
     slot.innerHTML = `
       <a class="snav-tab snav-link ${here === "/" ? "is-here" : ""}" href="/">Home</a>
@@ -246,6 +247,22 @@
     });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAll(); });
     return true;
+  }
+
+  // Over a hero or photo banner the header is see-through, so it blends into
+  // the picture; once the page scrolls it turns solid.
+  function blendHeader(header) {
+    if (!header || header.dataset.blend) return;
+    header.dataset.blend = "1";
+    const hasHero = () => Boolean(document.querySelector(".hero-x, .page-hero.is-bleed, .page-band"));
+    const update = () => {
+      const over = hasHero();
+      header.classList.toggle("sf-over", over);
+      header.classList.toggle("is-top", over && window.scrollY < 12);
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    setTimeout(update, 600);
   }
 
   // Above the header: a thin announcement bar and a row of small links.
@@ -321,6 +338,7 @@
     if (document.querySelector('link[href="/css/storefront.css"]')) {
       document.body.classList.add("sf");
       addTopBar(document.getElementById("page-topnav"));
+      blendHeader(document.getElementById("page-topnav"));
     }
     if (init()) return;
     const watch = new MutationObserver(() => { if (init()) watch.disconnect(); });

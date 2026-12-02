@@ -44,16 +44,16 @@ function sfProductCard(l) {
   const priced = hasPrice(l);
   const unit = l.price_unit === "lot" ? "for the lot" : perUnitLabel(l.animal_kind, l.price_unit, l.animal_name, true);
   const cond = l.animal_kind === "equipment" && l.item_condition ? conditionLabel(l.item_condition) : "";
-  const added = typeof inCart === "function" && inCart(l.id);
   return `<div class="sf-prod">
     <div class="sf-prod-media">
       <a class="sf-prod-img" href="${url}" tabindex="-1" aria-hidden="true">
         ${l.thumb_path ? `<img src="${escapeHtml(l.thumb_path)}" alt="" loading="lazy" decoding="async">` : `<span class="sf-prod-none">No photo</span>`}
       </a>
       ${cond ? `<span class="sf-prod-tag">${escapeHtml(cond)}</span>` : ""}
-      ${priced ? `<button type="button" class="sf-prod-add ${added ? "is-in" : ""}" data-sf-add="${l.id}">${added ? "In Cart" : "Add to Cart"}</button>` : ""}
+      ${l.verification === "verified" ? `<span class="sf-prod-verified">${uiIcon("check")}Verified</span>` : ""}
+      ${priced ? `<button type="button" class="sf-prod-add" data-sf-add="${l.id}">Add to Cart</button>` : ""}
     </div>
-    <span class="sf-prod-type">${escapeHtml([l.animal_name, l.category_name].filter(Boolean).join(" · "))}${l.verification === "verified" ? ` · <span class="sf-prod-verified">Verified</span>` : ""}</span>
+    <span class="sf-prod-type">${escapeHtml([l.animal_name, l.category_name].filter(Boolean).join(" · "))}</span>
     <a class="sf-prod-title" href="${url}">${escapeHtml(l.title)}</a>
     <span class="sf-prod-price">${priced ? `${kwacha(l.price)}<small>${escapeHtml(unit)}</small>` : `<small class="is-request">Price on request</small>`}</span>
     <span class="sf-prod-loc">${escapeHtml(l.location || "")}</span>
@@ -73,12 +73,13 @@ function sfBindProducts(container, items) {
     e.preventDefault();
     const l = container._sfItems.get(btn.dataset.sfAdd);
     if (!l) return;
-    if (inCart(l.id)) { window.location.href = "/cart"; return; }
-    addToCart(l.id, l.price_unit === "lot" ? Number(l.quantity) || 1 : 1);
+    // Already in the cart: one more (a lot is bought whole, so it stays as is).
+    const line = readCart().find((x) => Number(x.id) === Number(l.id));
+    const lot = l.price_unit === "lot";
+    const max = Number(l.quantity) || 1;
+    addToCart(l.id, lot ? max : Math.min(max, (line ? Number(line.qty) : 0) + 1));
     if (typeof updateCartBadges === "function") updateCartBadges();
     if (typeof showCartToast === "function") showCartToast(l.title);
-    btn.classList.add("is-in");
-    btn.textContent = "In Cart";
   });
 }
 
