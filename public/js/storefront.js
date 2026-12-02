@@ -29,14 +29,31 @@ function sfBindScrollArrows(root = document) {
   });
 }
 
-// A category tile: the photo uploaded in admin (if any) and the name, with
-// how many are listed.
-function sfCatTile({ href, name, photo, count, title, attrs = "", on = false }) {
+// A category tile: a photo with the name and how many are listed on it.
+// The photo is the one uploaded in admin, else one of our animal photos;
+// without either, the brand's dark gradient.
+const SF_PHOTOS = {
+  cattle: "/images/livestock/cattle-fallback.webp",
+  goat: "/images/livestock/goat.webp",
+  sheep: "/images/livestock/sheep.webp",
+  pig: "/images/livestock/pig.webp",
+  poultry: "/images/livestock/poultry.webp",
+  chicken: "/images/livestock/poultry.webp",
+  dairy: "/images/livestock/cattle-fallback.webp",
+  beef: "/images/livestock/cattle-fallback.webp",
+  cow: "/images/livestock/cattle-fallback.webp",
+};
+const sfPhotoFor = (name) => SF_PHOTOS[Object.keys(SF_PHOTOS).find((k) => String(name || "").toLowerCase().includes(k))] || "";
+
+function sfCatTile({ href, name, photo, count, title, attrs = "", on = false, fallback = true }) {
   const n = Number(count || 0);
-  return `<a class="sf-cat ${on ? "is-on" : ""} ${photo ? "" : "no-pic"}" href="${escapeHtml(href)}" title="${escapeHtml(title || name)}" ${attrs}>
-    ${photo ? `<span class="sf-cat-pic"><img src="${escapeHtml(photo)}" alt="" loading="lazy" decoding="async"></span>` : ""}
-    <span class="sf-cat-name">${escapeHtml(name)}</span>
-    ${count !== undefined ? `<span class="sf-cat-count">${n ? `${n.toLocaleString()} listed` : "None listed yet"}</span>` : ""}
+  const pic = photo || (fallback ? sfPhotoFor(name) : "");
+  return `<a class="sf-cat ${on ? "is-on" : ""} ${pic ? "" : "no-pic"}" href="${escapeHtml(href)}" title="${escapeHtml(title || name)}" ${attrs}>
+    ${pic ? `<img src="${escapeHtml(pic)}" alt="" loading="lazy" decoding="async">` : ""}
+    <span class="sf-cat-text">
+      <span class="sf-cat-name">${escapeHtml(name)}</span>
+      ${count !== undefined ? `<span class="sf-cat-count">${n ? `${n.toLocaleString()} listed` : "None listed yet"}</span>` : ""}
+    </span>
   </a>`;
 }
 
