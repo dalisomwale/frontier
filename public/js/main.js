@@ -599,9 +599,13 @@ function fitPageHero(again = true) {
   const b = box.getBoundingClientRect();
   const cs = getComputedStyle(box);
   const nav = document.getElementById("page-topnav");
+  // The storefront's top bar (announcement and small links) stays above the
+  // banner: the banner starts under it, behind the menu bar.
+  const bar = document.querySelector(".sf-topbar");
+  const barH = bar ? bar.getBoundingClientRect().bottom + window.scrollY : 0;
   const top = loose
     ? (nav ? nav.offsetHeight : 0)
-    : b.top + window.scrollY + parseFloat(cs.paddingTop);
+    : b.top + window.scrollY + parseFloat(cs.paddingTop) - barH;
   const left = b.left + parseFloat(cs.paddingLeft);
   const right = b.right - parseFloat(cs.paddingRight);
   const w = document.documentElement.clientWidth;

@@ -7,6 +7,7 @@
     <link rel="icon" href="/images/logo-icon.jpg" />
     <link rel="stylesheet" href="/css/tailwind.css" />
     <link rel="stylesheet" href="/css/style.css" />
+    <link rel="stylesheet" href="/css/storefront.css" />
     <script src="/js/main.js"></script>
     <script src="/js/site-nav.js"></script>
     <script src="/js/icons.js"></script>
@@ -15,6 +16,7 @@
     <script src="/js/inquiry.js"></script>
     <script src="/js/cart.js"></script>
     <script src="/js/buyer.js"></script>
+    <script src="/js/storefront.js"></script>
   </head>
   <body class="bg-gray-50">
     <nav id="page-topnav" class="site-topnav sticky top-0 z-50">
@@ -93,8 +95,9 @@
       </div>
 
       <section id="related-section" class="hidden mt-12 pt-8 border-t border-gray-200">
-        <h2 id="related-heading" class="text-xl sm:text-2xl font-bold text-gray-900 mb-4">More Like This</h2>
-        <div id="related-container" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6"></div>
+        <p class="sf-eyebrow"><span class="sf-eyebrow-ico">✨</span>You May Also Like</p>
+        <h2 id="related-heading" class="sf-h2 mb-6">More Like This</h2>
+        <div id="related-container" class="sf-products"></div>
       </section>
     </main>
 
@@ -325,8 +328,8 @@
           if (!res.data.length) return;
           document.getElementById("related-heading").textContent = `More ${listing.category_name} ${listing.animal_name}`;
           const container = document.getElementById("related-container");
-          container.innerHTML = res.data.map(renderLivestockCard).join("");
-          bindInquireButtons(container, res.data);
+          container.innerHTML = res.data.map(sfProductCard).join("");
+          sfBindProducts(container, res.data);
           document.getElementById("related-section").classList.remove("hidden");
         } catch {
         }

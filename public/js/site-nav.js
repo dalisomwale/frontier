@@ -199,9 +199,16 @@
     slot.dataset.ready = "1";
     header = slot.closest("nav") || document.getElementById("page-topnav");
     header.classList.add("has-site-nav");
+    // The storefront look (css/storefront.css): light header with a thin
+    // announcement bar and a utility row above it.
+    document.body.classList.add("sf");
+    addTopBar(header);
+    const here = location.pathname.replace(/\/index(\.html)?$/, "/");
     slot.innerHTML = `
+      <a class="snav-tab snav-link ${here === "/" ? "is-here" : ""}" href="/">Home</a>
       <button type="button" class="snav-tab" data-nav-tab="livestock" aria-haspopup="true" aria-expanded="false">Livestock <span class="snav-caret" aria-hidden="true">▾</span></button>
-      <button type="button" class="snav-tab" data-nav-tab="feed" aria-haspopup="true" aria-expanded="false">Farm Supplies <span class="snav-caret" aria-hidden="true">▾</span></button>`;
+      <button type="button" class="snav-tab ${here.startsWith("/feed") ? "is-here" : ""}" data-nav-tab="feed" aria-haspopup="true" aria-expanded="false">Farm Supplies <span class="snav-caret" aria-hidden="true">▾</span></button>
+      <a class="snav-tab snav-link ${here.startsWith("/contact") ? "is-here" : ""}" href="/contact">Contact</a>`;
     panel = document.createElement("div");
     panel.className = "snav-panel";
     panel.hidden = true;
@@ -250,6 +257,25 @@
     });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeAll(); });
     return true;
+  }
+
+  // Above the header: a thin announcement bar and a row of small links.
+  function addTopBar(header) {
+    if (document.querySelector(".sf-topbar") || !header) return;
+    const bar = document.createElement("div");
+    bar.className = "sf-topbar";
+    bar.innerHTML = `
+      <p class="sf-announce">Livestock &amp; farm supplies from verified sellers across Zambia <a href="/feed">Shop Farm Supplies</a></p>
+      <div class="sf-util">
+        <span class="sf-util-left"><span>Zambia</span><span>Kwacha (K)</span></span>
+        <span class="sf-util-right"><a href="/contact">Help</a><a href="/seller/register">Sell on Frontier</a><a href="/account/" data-sf-account>Sign In</a></span>
+      </div>`;
+    header.before(bar);
+    // Signed in (buyer.js puts the account chip in the header): "My Account".
+    const link = bar.querySelector("[data-sf-account]");
+    const sync = () => { link.textContent = header.querySelector(".buyer-chip") ? "My Account" : "Sign In"; };
+    sync();
+    new MutationObserver(sync).observe(header, { childList: true, subtree: true });
   }
 
   // Phones: Log in / Register become one person icon with a small menu, and
@@ -302,6 +328,12 @@
 
   // Some pages (the account pages) draw their header after loading.
   document.addEventListener("DOMContentLoaded", () => {
+    // Public pages with the storefront look but a header of their own
+    // (sign in, register...): the same light theme and top bar.
+    if (document.querySelector('link[href="/css/storefront.css"]')) {
+      document.body.classList.add("sf");
+      addTopBar(document.getElementById("page-topnav"));
+    }
     if (init()) return;
     const watch = new MutationObserver(() => { if (init()) watch.disconnect(); });
     watch.observe(document.body, { childList: true, subtree: true });

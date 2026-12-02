@@ -8,6 +8,7 @@
     <link rel="icon" href="/images/logo-icon.jpg" />
     <link rel="stylesheet" href="/css/tailwind.css" />
     <link rel="stylesheet" href="/css/style.css" />
+    <link rel="stylesheet" href="/css/storefront.css" />
     <script src="/js/main.js"></script>
     <script src="/js/site-nav.js"></script>
     <script src="/js/icons.js"></script>
@@ -15,6 +16,7 @@
     <script src="/js/inquiry.js"></script>
     <script src="/js/cart.js"></script>
     <script src="/js/buyer.js"></script>
+    <script src="/js/storefront.js"></script>
   </head>
   <body class="bg-gray-50">
     <nav id="page-topnav" class="site-topnav sticky top-0 z-50">
@@ -49,83 +51,44 @@
 
       <div id="feed-types" class="feed-bento"></div>
 
-      <!-- Landing (no type chosen): a marketplace front. Search in the
-           banner, departments, trust points, categories, then the shop
-           (filters beside the products) and a band for sellers. -->
-      <div id="supplies-home" class="mk" hidden>
-        <section class="mk-depts" id="mk-depts" aria-label="Departments"></section>
-
-        <ul class="mk-trust" aria-label="Why buy on Frontier">
-          <li><span class="mk-trust-ico" data-icon="shield"></span><span><b>Verified sellers</b><small>Every seller and listing is reviewed</small></span></li>
-          <li><span class="mk-trust-ico" data-icon="wallet"></span><span><b>Pay your way</b><small>Airtel Money, MTN MoMo or card</small></span></li>
-          <li><span class="mk-trust-ico" data-icon="truck"></span><span><b>Delivered to your farm</b><small>Vehicles sized to your load</small></span></li>
-          <li><span class="mk-trust-ico" data-icon="users"></span><span><b>Managed by Frontier</b><small>Help from order to handover</small></span></li>
-        </ul>
-
-        <section class="mk-section" aria-labelledby="mk-cats-h">
-          <div class="mk-head">
-            <h2 id="mk-cats-h" class="mk-h2">Shop by Category</h2>
-            <div class="mk-arrows">
-              <button type="button" class="mk-arrow" data-scroll-cats="-1" aria-label="Previous categories"><span data-icon="chevronLeft"></span></button>
-              <button type="button" class="mk-arrow" data-scroll-cats="1" aria-label="More categories"><span data-icon="chevronRight"></span></button>
-            </div>
-          </div>
-          <div id="mk-cats" class="mk-cats"></div>
+      <!-- Landing (no type chosen), like the home page: sliding featured
+           products, categories, a promo band and the products. -->
+      <div id="supplies-home" hidden>
+        <section class="sf-section" aria-labelledby="cats-heading">
+          <div id="cats-head"></div>
+          <div id="sf-cats" class="sf-cats"></div>
         </section>
 
-        <section class="mk-section mk-shop" id="mk-shop" aria-labelledby="mk-shop-h">
-          <aside class="mk-filters" id="mk-filters" aria-label="Filters">
-            <div class="mk-filters-head">
-              <h2 class="mk-filters-title">Filters</h2>
-              <button type="button" class="mk-filters-close" id="mk-filters-close" aria-label="Close filters"><span data-icon="close"></span></button>
+        <section class="sf-promo" id="sf-promo" aria-labelledby="promo-heading">
+          <div>
+            <p class="sf-eyebrow is-rose"><span class="sf-eyebrow-ico">🚚</span>Don't Miss</p>
+            <h2 id="promo-heading" class="sf-promo-title">Bulk Fodder &amp; Manure, Delivered to Your Farm</h2>
+            <div class="sf-bubbles" aria-label="Sold by">
+              <span class="sf-bubble"><b>🛍️</b><small>Bags</small></span>
+              <span class="sf-bubble"><b>🌾</b><small>Bales</small></span>
+              <span class="sf-bubble"><b>⚖️</b><small>Tonnes</small></span>
+              <span class="sf-bubble"><b>🚛</b><small>Loads</small></span>
             </div>
-            <div class="mk-fgroup">
-              <h3 class="mk-fgroup-h">Department</h3>
-              <div id="mk-f-dept" class="mk-flist"></div>
-            </div>
-            <div class="mk-fgroup" id="mk-f-cond-group" hidden>
-              <h3 class="mk-fgroup-h">Condition</h3>
-              <div id="mk-f-cond" class="mk-flist"></div>
-            </div>
-            <div class="mk-fgroup">
-              <h3 class="mk-fgroup-h"><label for="mk-f-prov">Province</label></h3>
-              <select id="mk-f-prov" class="mk-select is-block"></select>
-            </div>
-            <button type="button" id="mk-clear" class="mk-clear" hidden>Clear all filters</button>
-            <button type="button" id="mk-apply" class="btn-grad mk-apply">Show results</button>
-          </aside>
-          <div class="mk-results">
-            <div class="mk-toolbar">
-              <div>
-                <h2 id="mk-shop-h" class="mk-h2">All Farm Supplies</h2>
-                <p id="mk-count" class="mk-count" aria-live="polite"></p>
-              </div>
-              <div class="mk-tools">
-                <button type="button" id="mk-filters-btn" class="mk-filters-btn"><span data-icon="filter"></span>Filters<span id="mk-fcount" class="mk-fcount" hidden></span></button>
-                <label class="mk-sort"><span>Sort by</span>
-                  <select id="mk-sort" class="mk-select">
-                    <option value="newest">Newest</option>
-                    <option value="price_asc">Price: low to high</option>
-                    <option value="price_desc">Price: high to low</option>
-                  </select>
-                </label>
-              </div>
-            </div>
-            <div id="mk-active" class="mk-active"></div>
-            <div id="mk-grid" class="mk-grid"></div>
-            <div class="mk-more-row"><button type="button" id="mk-more" class="mk-more" hidden>Load more products</button></div>
+            <a href="/feed?dept=manure" class="sf-promo-btn" data-dept-link="manure">Check it Out!</a>
           </div>
+          <div class="sf-promo-art" aria-hidden="true"><span class="sf-promo-ring"></span><span class="sf-promo-emoji">🚜</span></div>
         </section>
 
-        <section class="mk-sell" aria-labelledby="mk-sell-h">
-          <span class="mk-sell-art" aria-hidden="true">🌾🚜</span>
-          <div class="mk-sell-copy">
-            <h2 id="mk-sell-h" class="mk-sell-title">Have feed, manure or equipment to sell?</h2>
-            <p class="mk-sell-sub">List it on Frontier Marketplace and reach buyers across Zambia. We handle payment and delivery.</p>
+        <section class="sf-section" id="sf-shop" aria-labelledby="prod-heading">
+          <div class="sf-head">
+            <div>
+              <p class="sf-eyebrow"><span class="sf-eyebrow-ico" data-icon="cart"></span>Our Products</p>
+              <h2 id="prod-heading" class="sf-h2">Explore our Products</h2>
+            </div>
+            <div class="sf-arrows">
+              <button type="button" class="sf-arrow" id="sf-prev" aria-label="Previous products"><span data-icon="chevronLeft"></span></button>
+              <button type="button" class="sf-arrow" id="sf-next" aria-label="More products"><span data-icon="chevronRight"></span></button>
+            </div>
           </div>
-          <a href="/seller/register" class="btn-grad mk-sell-btn">Start Selling</a>
+          <div id="sf-depts" class="sf-chips" role="group" aria-label="Department"></div>
+          <div id="sf-products" class="sf-products"></div>
+          <div class="sf-more-row"><button type="button" id="sf-more" class="sf-more" hidden>View All Products</button></div>
         </section>
-        <div class="mk-backdrop" id="mk-backdrop" hidden></div>
       </div>
 
       <div id="feed-listings" hidden>
@@ -138,7 +101,7 @@
             <div id="province-pop" class="lv-prov-pop" hidden></div>
           </div>
         </div>
-        <div id="listings-container" class="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-6 mb-6"></div>
+        <div id="listings-container" class="sf-products mb-10"></div>
         <div id="pagination-container"></div>
       </div>
     </main>
@@ -160,291 +123,97 @@
         history.replaceState(null, "", `${location.pathname}${params.toString() ? `?${params}` : ""}`);
       }
 
-      // Landing (no type chosen): a marketplace front. The banner has the
-      // search; then the departments, trust points, categories, and the shop
-      // with filters (department, condition, province), sorting and paging.
-      // Everything is kept in the address (?dept=&q=&province=&condition=&sort=).
+      // Landing (no type chosen): sliding featured supplies, the types as
+      // tiles, a promo band and the products, by department (?dept=).
       const DEPTS = ["feed", "manure", "equipment"];
-      const DEPT_ART = {
-        feed: { emoji: "🌾", blurb: "Animal feed, hay and fodder by the bag, bale or tonne." },
-        manure: { emoji: "🌱", blurb: "Manure and compost by the bag, tonne or truck load." },
-        equipment: { emoji: "🚜", blurb: "New and used machines, pumps and implements." },
-      };
-      const SORTS = ["newest", "price_asc", "price_desc"];
-      const mk = { dept: "", q: "", province: "", condition: "", sort: "newest", page: 1, pages: 1, total: 0, items: new Map() };
-
-      function readMk() {
-        const q = getQueryParams();
-        mk.dept = DEPTS.includes(q.dept) ? q.dept : "";
-        mk.q = String(q.q || "").trim().slice(0, 100);
-        mk.province = ZAMBIA_PROVINCES.includes(q.province) ? q.province : "";
-        mk.condition = mk.dept === "equipment" && ["new", "used"].includes(q.condition) ? q.condition : "";
-        mk.sort = SORTS.includes(q.sort) ? q.sort : "newest";
-      }
-      function writeMk() {
-        const p = new URLSearchParams();
-        if (mk.dept) p.set("dept", mk.dept);
-        if (mk.q) p.set("q", mk.q);
-        if (mk.province) p.set("province", mk.province);
-        if (mk.condition) p.set("condition", mk.condition);
-        if (mk.sort !== "newest") p.set("sort", mk.sort);
-        history.replaceState(null, "", `${location.pathname}${p.toString() ? `?${p}` : ""}`);
-      }
-      const countOf = (kind) => state.feedTypes.filter((t) => !kind || t.kind === kind).reduce((n, t) => n + Number(t.livestock_count || 0), 0);
+      const sx = { dept: "", page: 1, pages: 1 };
       const deptsShown = () => DEPTS.filter((k) => state.feedTypes.some((t) => t.kind === k));
-
-      // The banner: headline, search (with a department choice) and popular types.
-      function useMarketHero() {
-        const hero = document.querySelector("main > .page-hero");
-        if (!hero || hero.classList.contains("mk-hero")) return;
-        hero.classList.add("mk-hero");
-        hero.querySelector(".page-hero-copy").innerHTML = `
-          <p class="mk-kicker">Frontier Farm Supplies</p>
-          <h1 class="page-hero-title mk-hero-title" id="feed-title">Everything your farm needs, <span class="page-hero-accent">in one place</span></h1>
-          <p class="page-hero-sub mk-hero-sub" id="feed-subtitle">Feed &amp; fodder, manure &amp; compost and farm equipment from verified sellers across Zambia.</p>
-          <form class="mk-search" id="mk-search" role="search">
-            <span class="mk-search-ico" data-icon="search"></span>
-            <input id="mk-q" type="search" placeholder="Search hay, chicken manure, water pumps…" aria-label="Search farm supplies" maxlength="100" autocomplete="off">
-            <select id="mk-q-dept" class="mk-search-dept" aria-label="Department"><option value="">All departments</option></select>
-            <button type="submit" class="btn-grad mk-search-btn">Search</button>
-          </form>
-          <p class="mk-popular" id="mk-popular" hidden></p>`;
-        hero.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = uiIcon(el.dataset.icon)));
-        document.getElementById("back-link").closest("nav").hidden = true;
-        if (typeof fitPageHero === "function") fitPageHero();
-      }
-
-      function renderHeroExtras() {
-        const sel = document.getElementById("mk-q-dept");
-        sel.innerHTML = `<option value="">All departments</option>` + deptsShown().map((k) => `<option value="${k}">${escapeHtml(KIND_NAMES[k])}</option>`).join("");
-        sel.value = mk.dept;
-        document.getElementById("mk-q").value = mk.q;
-        const popular = [...state.feedTypes].sort((a, b) => Number(b.livestock_count || 0) - Number(a.livestock_count || 0)).slice(0, 5);
-        const box = document.getElementById("mk-popular");
-        box.hidden = !popular.length;
-        box.innerHTML = `<span>Popular:</span>` + popular.map((t) => `<a href="${feedUrl(t.id)}">${escapeHtml(t.name)}</a>`).join("");
-        document.getElementById("mk-search").addEventListener("submit", (e) => {
-          e.preventDefault();
-          mk.q = document.getElementById("mk-q").value.trim().slice(0, 100);
-          setDept(sel.value, false);
-          applyFilters(true);
-        });
-      }
-
-      function renderDepts() {
-        document.getElementById("mk-depts").innerHTML = deptsShown().map((k) => {
-          const n = countOf(k);
-          return `<a class="mk-dept is-${k}" href="/feed?dept=${k}" data-dept="${k}">
-            <span class="mk-dept-copy">
-              <span class="mk-dept-name">${escapeHtml(KIND_NAMES[k])}</span>
-              <span class="mk-dept-blurb">${escapeHtml(DEPT_ART[k].blurb)}</span>
-              <span class="mk-dept-cta">${n ? `${n.toLocaleString()} product${n === 1 ? "" : "s"}` : "Shop now"} <span data-icon="chevronRight"></span></span>
-            </span>
-            <span class="mk-dept-art" aria-hidden="true">${DEPT_ART[k].emoji}</span>
-          </a>`;
-        }).join("");
-        document.querySelectorAll("#mk-depts [data-icon]").forEach((el) => (el.innerHTML = uiIcon(el.dataset.icon)));
-        document.querySelectorAll("#mk-depts [data-dept]").forEach((a) => a.addEventListener("click", (e) => {
-          e.preventDefault();
-          setDept(a.dataset.dept);
-          applyFilters(true);
-        }));
-      }
 
       function renderCats() {
         const types = state.feedTypes
-          .filter((t) => !mk.dept || t.kind === mk.dept)
+          .filter((t) => !sx.dept || t.kind === sx.dept)
           .sort((a, b) => DEPTS.indexOf(a.kind) - DEPTS.indexOf(b.kind));
-        document.getElementById("mk-cats").innerHTML = types.map((t) => {
-          const photo = t.image_path || t.cover_image;
-          const n = Number(t.livestock_count || 0);
-          return `<a class="mk-cat" href="${feedUrl(t.id)}" title="${escapeHtml(t.description || t.name)}">
-            <span class="mk-cat-ico is-${t.kind}">${photo ? `<img src="${escapeHtml(photo)}" alt="" loading="lazy" decoding="async">` : feedIcon(t.name)}</span>
-            <span class="mk-cat-name">${escapeHtml(t.name)}</span>
-            ${n ? `<span class="mk-cat-count">${n} item${n === 1 ? "" : "s"}</span>` : ""}
-          </a>`;
-        }).join("") || `<p class="mk-empty-line">Nothing listed yet.</p>`;
+        document.getElementById("sf-cats").innerHTML = types
+          .map((t) => sfCatTile({ href: feedUrl(t.id), name: t.name, photo: t.image_path || t.cover_image, emoji: feedIcon(t.name), title: t.description }))
+          .join("") || `<p class="sf-empty">Nothing listed yet. Please check back soon.</p>`;
       }
 
-      function setDept(dept, refresh = true) {
-        mk.dept = DEPTS.includes(dept) ? dept : "";
-        if (mk.dept !== "equipment") mk.condition = "";
-        if (refresh) {
-          const sel = document.getElementById("mk-q-dept");
-          if (sel) sel.value = mk.dept;
-        }
-      }
-
-      function renderFilters() {
-        const opt = (attr, value, label, count, on) => `<button type="button" class="mk-fopt ${on ? "is-on" : ""}" ${attr}="${value}" aria-pressed="${on}">
-          <span class="mk-fradio" aria-hidden="true"></span><span class="mk-fopt-label">${escapeHtml(label)}</span>${count !== null ? `<span class="mk-fopt-count">${count}</span>` : ""}</button>`;
-        document.getElementById("mk-f-dept").innerHTML = opt("data-f-dept", "", "All departments", countOf(""), !mk.dept)
-          + deptsShown().map((k) => opt("data-f-dept", k, KIND_NAMES[k], countOf(k), mk.dept === k)).join("");
-        document.getElementById("mk-f-cond-group").hidden = mk.dept !== "equipment";
-        document.getElementById("mk-f-cond").innerHTML = [["", "Any condition"], ["new", "New"], ["used", "Used"]]
-          .map(([v, l]) => opt("data-f-cond", v, l, null, mk.condition === v)).join("");
-        const prov = document.getElementById("mk-f-prov");
-        prov.innerHTML = `<option value="">All provinces</option>` + ZAMBIA_PROVINCES.map((p) => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
-        prov.value = mk.province;
-        document.getElementById("mk-sort").value = mk.sort;
-        const active = [mk.dept, mk.q, mk.province, mk.condition].filter(Boolean).length;
-        document.getElementById("mk-clear").hidden = !active;
-        const badge = document.getElementById("mk-fcount");
-        badge.hidden = !active;
-        badge.textContent = active;
-        // What's applied, as chips that remove themselves.
-        const chip = (key, label) => `<button type="button" class="mk-chip" data-unset="${key}">${escapeHtml(label)}<span data-icon="close"></span></button>`;
-        document.getElementById("mk-active").innerHTML = [
-          mk.q && chip("q", `“${mk.q}”`),
-          mk.dept && chip("dept", KIND_NAMES[mk.dept]),
-          mk.condition && chip("condition", mk.condition === "new" ? "New" : "Used"),
-          mk.province && chip("province", mk.province),
-        ].filter(Boolean).join("");
-        document.querySelectorAll("#mk-active [data-icon]").forEach((el) => (el.innerHTML = uiIcon(el.dataset.icon)));
-      }
-
-      function productCard(l) {
-        const url = listingUrl(l.id);
-        const priced = hasPrice(l);
-        const unit = l.price_unit === "lot" ? "for the lot" : perUnitLabel(l.animal_kind, l.price_unit, l.animal_name, true);
-        const cond = l.animal_kind === "equipment" ? conditionLabel(l.item_condition) : null;
-        const added = inCart(l.id);
-        return `<article class="mk-card">
-          <a class="mk-card-media" href="${url}" tabindex="-1" aria-hidden="true">
-            ${l.thumb_path ? `<img src="${escapeHtml(l.thumb_path)}" alt="" loading="lazy" decoding="async">` : `<span class="mk-card-emoji">${feedIcon(l.animal_name || "")}</span>`}
-            ${l.verification === "verified" ? `<span class="mk-badge is-verified">${uiIcon("check")}Verified</span>` : ""}
-            ${cond ? `<span class="mk-badge is-cond">${escapeHtml(cond)}</span>` : ""}
-          </a>
-          <div class="mk-card-body">
-            <p class="mk-card-type">${escapeHtml([l.animal_name, l.category_name].filter(Boolean).join(" · "))}</p>
-            <h3 class="mk-card-title"><a href="${url}">${escapeHtml(l.title)}</a></h3>
-            <p class="mk-card-loc">${uiIcon("location")}${escapeHtml(l.location || "")}</p>
-            <div class="mk-card-foot">
-              ${priced ? `<span class="mk-price">${kwacha(l.price)}<small>${escapeHtml(unit)}</small></span>` : `<span class="mk-price is-request">Price on request</span>`}
-              ${priced
-                ? `<button type="button" class="mk-add ${added ? "is-in" : ""}" data-add="${l.id}" aria-label="${added ? "In your cart" : `Add ${escapeHtml(l.title)} to cart`}">${uiIcon(added ? "check" : "cart")}</button>`
-                : `<a class="mk-add is-view" href="${url}" aria-label="View ${escapeHtml(l.title)}">${uiIcon("eye")}</a>`}
-            </div>
-          </div>
-        </article>`;
+      function renderDeptChips() {
+        document.getElementById("sf-depts").innerHTML = [["", "All"], ...deptsShown().map((k) => [k, KIND_NAMES[k]])]
+          .map(([k, name]) => `<button type="button" class="sf-chip ${sx.dept === k ? "is-on" : ""}" data-dept="${k}" aria-pressed="${sx.dept === k}">${escapeHtml(name)}</button>`)
+          .join("");
       }
 
       async function loadProducts(append = false) {
-        const grid = document.getElementById("mk-grid");
-        if (!append) grid.innerHTML = Array.from({ length: 6 }, () => `<div class="mk-card is-skel"><span class="mk-card-media"></span><span class="mk-skel"></span><span class="mk-skel is-short"></span></div>`).join("");
-        const params = new URLSearchParams({ kind: mk.dept || "supplies", page: mk.page, limit: 12, sort: mk.sort });
-        if (mk.q) params.set("q", mk.q);
-        if (mk.province) params.set("location", mk.province);
-        if (mk.condition) params.set("condition", mk.condition);
-        document.getElementById("mk-shop-h").textContent = mk.q ? `Results for “${mk.q}”` : mk.dept ? KIND_NAMES[mk.dept] : "All Farm Supplies";
-        const more = document.getElementById("mk-more");
-        more.disabled = true;
+        const box = document.getElementById("sf-products");
+        if (!append) box.innerHTML = sfSkeletons(8);
+        const params = new URLSearchParams({ kind: sx.dept || "supplies", page: sx.page, limit: 8 });
         try {
           const res = await apiRequest(`/api/livestock?${params}`);
-          mk.pages = res.pagination.total;
-          mk.total = Number(res.pagination.totalItems || 0);
-          res.data.forEach((l) => mk.items.set(String(l.id), l));
-          document.getElementById("mk-count").textContent = `${mk.total.toLocaleString()} product${mk.total === 1 ? "" : "s"}`;
-          if (!res.data.length && !append) {
-            const filtered = mk.q || mk.province || mk.condition;
-            grid.innerHTML = `<div class="mk-empty">
-              <span class="mk-empty-ico">${uiIcon(filtered ? "search" : "layers")}</span>
-              <b>${filtered ? "Nothing matches your search" : "Nothing listed here yet"}</b>
-              <small>${filtered ? "Try other words or remove a filter." : "New supplies are added often. Please check back soon."}</small>
-              ${filtered ? `<button type="button" class="mk-more" data-clear-all>Clear filters</button>` : ""}
-            </div>`;
-          } else {
-            const html = res.data.map(productCard).join("");
-            if (append) grid.insertAdjacentHTML("beforeend", html); else grid.innerHTML = html;
-          }
-          more.hidden = mk.page >= mk.pages;
+          sx.pages = res.pagination.total;
+          const html = res.data.map(sfProductCard).join("");
+          if (!res.data.length && !append) box.innerHTML = `<p class="sf-empty">Nothing is listed here yet. Please check back soon.</p>`;
+          else if (append) box.insertAdjacentHTML("beforeend", html);
+          else box.innerHTML = html;
+          sfBindProducts(box, res.data);
+          document.getElementById("sf-prev").disabled = sx.page <= 1;
+          document.getElementById("sf-next").disabled = sx.page >= sx.pages;
+          document.getElementById("sf-more").hidden = sx.page >= sx.pages;
+          return res;
         } catch (error) {
-          grid.innerHTML = `<div class="mk-empty"><span class="mk-empty-ico">${uiIcon("alert")}</span><b>Products could not be loaded</b><small>${escapeHtml(error.message)}</small></div>`;
-          more.hidden = true;
+          box.innerHTML = `<p class="sf-empty">The products could not be loaded. ${escapeHtml(error.message)}</p>`;
+          return null;
         }
-        more.disabled = false;
       }
 
-      // After any filter change: address, filter panel, categories, products.
-      function applyFilters(scroll = false) {
-        mk.page = 1;
-        writeMk();
-        renderFilters();
+      function setDept(dept) {
+        sx.dept = DEPTS.includes(dept) ? dept : "";
+        sx.page = 1;
+        history.replaceState(null, "", `${location.pathname}${sx.dept ? `?dept=${sx.dept}` : ""}`);
+        document.title = `${sx.dept ? KIND_NAMES[sx.dept] : "Farm Supplies"} - Frontier Marketplace`;
+        document.getElementById("sf-promo").hidden = sx.dept === "equipment";
+        renderDeptChips();
         renderCats();
         loadProducts();
-        if (scroll) document.getElementById("mk-shop").scrollIntoView({ behavior: "smooth", block: "start" });
       }
 
-      function setSheet(open) {
-        document.getElementById("mk-filters").classList.toggle("is-open", open);
-        document.getElementById("mk-backdrop").hidden = !open;
-        document.body.classList.toggle("mk-sheet-open", open);
-      }
-
-      function bindShop() {
-        const filters = document.getElementById("mk-filters");
-        filters.addEventListener("click", (e) => {
-          const d = e.target.closest("[data-f-dept]");
-          const c = e.target.closest("[data-f-cond]");
-          if (d) { setDept(d.dataset.fDept); applyFilters(); }
-          if (c) { mk.condition = c.dataset.fCond; applyFilters(); }
-        });
-        document.getElementById("mk-f-prov").addEventListener("change", (e) => { mk.province = e.target.value; applyFilters(); });
-        document.getElementById("mk-sort").addEventListener("change", (e) => { mk.sort = e.target.value; applyFilters(); });
-        const clearAll = () => { mk.q = ""; mk.province = ""; mk.condition = ""; setDept(""); document.getElementById("mk-q").value = ""; applyFilters(); };
-        document.getElementById("mk-clear").addEventListener("click", clearAll);
-        document.getElementById("mk-active").addEventListener("click", (e) => {
-          const chip = e.target.closest("[data-unset]");
-          if (!chip) return;
-          const key = chip.dataset.unset;
-          if (key === "dept") setDept(""); else mk[key] = "";
-          if (key === "q") document.getElementById("mk-q").value = "";
-          applyFilters();
-        });
-        document.getElementById("mk-more").addEventListener("click", () => {
-          if (mk.page >= mk.pages) return;
-          mk.page += 1;
-          loadProducts(true);
-        });
-        document.getElementById("mk-grid").addEventListener("click", (e) => {
-          if (e.target.closest("[data-clear-all]")) return clearAll();
-          const btn = e.target.closest("[data-add]");
-          if (!btn) return;
-          const l = mk.items.get(btn.dataset.add);
-          if (!l) return;
-          if (inCart(l.id)) { window.location.href = "/cart"; return; }
-          addToCart(l.id, l.price_unit === "lot" ? Number(l.quantity) || 1 : 1);
-          updateCartBadges();
-          showCartToast(l.title);
-          btn.classList.add("is-in");
-          btn.innerHTML = uiIcon("check");
-          btn.setAttribute("aria-label", "In your cart");
-        });
-        document.querySelectorAll("[data-scroll-cats]").forEach((b) => b.addEventListener("click", () => {
-          const row = document.getElementById("mk-cats");
-          row.scrollBy({ left: Number(b.dataset.scrollCats) * Math.max(240, row.clientWidth * 0.8), behavior: "smooth" });
-        }));
-        document.getElementById("mk-filters-btn").addEventListener("click", () => setSheet(true));
-        document.getElementById("mk-filters-close").addEventListener("click", () => setSheet(false));
-        document.getElementById("mk-apply").addEventListener("click", () => setSheet(false));
-        document.getElementById("mk-backdrop").addEventListener("click", () => setSheet(false));
-        document.addEventListener("keydown", (e) => { if (e.key === "Escape") setSheet(false); });
-      }
-
-      function showTypes() {
-        readMk();
-        useMarketHero();
+      async function showTypes() {
+        sx.dept = DEPTS.includes(getQueryParams().dept) ? getQueryParams().dept : "";
         document.getElementById("feed-types").hidden = true;
+        document.getElementById("back-link").closest("nav").hidden = true;
         document.getElementById("supplies-home").hidden = false;
-        renderHeroExtras();
-        renderDepts();
-        bindShop();
-        renderFilters();
-        renderCats();
-        loadProducts();
+        document.getElementById("cats-head").innerHTML = sfHead({ icon: "layers", label: "Categories", title: "Browse by Category", id: "cats-heading", arrows: "sf-cats" });
+        sfBindScrollArrows(document.getElementById("cats-head"));
+        setDept(sx.dept);
+        // The banner: the newest supplies with photos.
+        let latest = { data: [], pagination: {} };
+        try { latest = await apiRequest(`/api/livestock?kind=${sx.dept || "supplies"}&limit=8`); } catch { /* falls back */ }
+        sfHero(document.querySelector("main > .page-hero"), {
+          listings: latest.data,
+          count: Number(latest.pagination.totalItems || 0),
+          faces: ["🌾", "🌱", "🚜"],
+          tag: "New in Farm Supplies",
+          fallback: {
+            title: sx.dept ? KIND_NAMES[sx.dept] : "Everything Your Farm Needs",
+            sub: "Feed & fodder, manure & compost and farm equipment from farmers across Zambia.",
+            emoji: sx.dept === "equipment" ? "🚜" : sx.dept === "manure" ? "🌱" : "🌾",
+            href: "#sf-shop",
+          },
+        });
       }
 
-      if (!getQueryParams().type) useMarketHero();
+      document.getElementById("sf-depts").addEventListener("click", (e) => {
+        const chip = e.target.closest("[data-dept]");
+        if (chip) setDept(chip.dataset.dept);
+      });
+      document.querySelector("[data-dept-link]").addEventListener("click", (e) => {
+        e.preventDefault();
+        setDept(e.currentTarget.dataset.deptLink);
+        document.getElementById("sf-shop").scrollIntoView({ behavior: "smooth" });
+      });
+      document.getElementById("sf-prev").addEventListener("click", () => { if (sx.page > 1) { sx.page -= 1; loadProducts(); } });
+      document.getElementById("sf-next").addEventListener("click", () => { if (sx.page < sx.pages) { sx.page += 1; loadProducts(); } });
+      document.getElementById("sf-more").addEventListener("click", () => { if (sx.page < sx.pages) { sx.page += 1; loadProducts(true); } });
 
       async function loadStages() {
         const res = await apiRequest(`/api/livestock/filters?animal_id=${encodeURIComponent(state.type.id)}${state.stage ? `&category_id=${encodeURIComponent(state.stage)}` : ""}`);
@@ -495,7 +264,7 @@
         updateUrl();
         const container = document.getElementById("listings-container");
         const pagination = document.getElementById("pagination-container");
-        renderSkeletonCards(container, 6);
+        container.innerHTML = sfSkeletons(8);
         const params = new URLSearchParams({ animal_id: state.type.id, page: state.page, limit: PAGE_SIZE });
         if (state.stage) params.set("category_id", state.stage);
         if (state.province) params.set("location", state.province);
@@ -510,8 +279,8 @@
               icon: filtered ? "search" : "layers",
             });
           }
-          container.innerHTML = res.data.map(renderLivestockCard).join("");
-          bindInquireButtons(container, res.data);
+          container.innerHTML = res.data.map(sfProductCard).join("");
+          sfBindProducts(container, res.data);
           if (res.pagination.total > 1) {
             pagination.appendChild(createPagination(res.pagination.current, res.pagination.total, (page) => {
               state.page = page;
