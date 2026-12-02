@@ -383,7 +383,11 @@ async function trPointPicker(holder, opts = {}) {
         return bar;
       },
     });
-    map.addControl(new Locate());
+    // Above the + / − buttons (first in the top-left corner).
+    const locateCtl = new Locate();
+    map.addControl(locateCtl);
+    const box = locateCtl.getContainer();
+    if (box && box.parentNode) box.parentNode.prepend(box);
   }
   // "Use my location": listens for a few seconds and keeps the device's most
   // accurate fix (phones improve as GPS locks on), shows how accurate it is,

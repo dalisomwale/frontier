@@ -197,8 +197,7 @@
     slot.innerHTML = `
       <a class="snav-tab snav-link ${here === "/" ? "is-here" : ""}" href="/">Home</a>
       <button type="button" class="snav-tab" data-nav-tab="livestock" aria-haspopup="true" aria-expanded="false">Livestock <span class="snav-caret" aria-hidden="true">▾</span></button>
-      <button type="button" class="snav-tab ${here.startsWith("/feed") ? "is-here" : ""}" data-nav-tab="feed" aria-haspopup="true" aria-expanded="false">Farm Supplies <span class="snav-caret" aria-hidden="true">▾</span></button>
-      <a class="snav-tab snav-link ${here.startsWith("/contact") ? "is-here" : ""}" href="/contact">Contact</a>`;
+      <button type="button" class="snav-tab ${here.startsWith("/feed") ? "is-here" : ""}" data-nav-tab="feed" aria-haspopup="true" aria-expanded="false">Farm Supplies <span class="snav-caret" aria-hidden="true">▾</span></button>`;
     panel = document.createElement("div");
     panel.className = "snav-panel";
     panel.hidden = true;
