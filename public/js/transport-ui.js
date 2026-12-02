@@ -376,8 +376,9 @@ async function trPointPicker(holder, opts = {}) {
     const Locate = L.Control.extend({
       options: { position: "topleft" },
       onAdd() {
-        const bar = L.DomUtil.create("div", "leaflet-bar tr-locate");
-        bar.innerHTML = `<button type="button" data-locate title="Go to my current location" aria-label="Go to my current location">${uiIcon("location")}</button>`;
+        // A big labelled button: all of it can be tapped (no frame around it).
+        const bar = L.DomUtil.create("div", "tr-locate");
+        bar.innerHTML = `<button type="button" data-locate title="Go to my current location" aria-label="Go to my current location">${uiIcon("location")}<span>My location</span></button>`;
         L.DomEvent.disableClickPropagation(bar);
         return bar;
       },
@@ -431,7 +432,7 @@ async function trPointPicker(holder, opts = {}) {
     const label = btn.innerHTML;
     btn.disabled = true;
     const wide = "locateBtn" in btn.dataset;
-    btn.innerHTML = wide ? `<span class="btn-spinner"></span><span>Finding Your Location…</span>` : `<span class="btn-spinner"></span>`;
+    btn.innerHTML = wide ? `<span class="btn-spinner"></span><span>Finding Your Location…</span>` : `<span class="btn-spinner"></span><span>Locating…</span>`;
     if (!wide) btn.setAttribute("aria-label", "Finding your location…");
     const fixes = [];
     let unavailable = false;
