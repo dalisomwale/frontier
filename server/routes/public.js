@@ -12,6 +12,12 @@ const { positiveInt, text, notFound, PROVINCES, isAllBreedsPurpose } = require("
 
 const router = express.Router();
 const MAX_PAGE_SIZE = 48;
+// Listing order (?sort=). Prices: listings without one go last.
+const SORTS = {
+  newest: "l.created_at DESC, l.id DESC",
+  price_asc: "(l.price IS NULL OR l.price <= 0) ASC, l.price ASC, l.id DESC",
+  price_desc: "(l.price IS NULL OR l.price <= 0) ASC, l.price DESC, l.id DESC",
+};
 
 // Visibility rule shared by every public query.
 const VISIBLE = `l.status = 'published' AND c.status = 'active' AND a.status = 'active'
@@ -46,6 +52,7 @@ function readFilters(query) {
     breed: positiveInt(query.breed_id),
     location: text(query.location, 150) || null,
     q: text(query.q, 100) || null,
+    condition: ["new", "used"].includes(query.condition) ? query.condition : null,
   };
 }
 
@@ -89,6 +96,10 @@ function buildWhere(filters, upTo = "location") {
   if (active("location") && filters.location) {
     where.push("l.location = ?");
     params.push(filters.location);
+  }
+  if (filters.condition) {
+    where.push("l.item_condition = ?");
+    params.push(filters.condition);
   }
   searchWords(filters.q).forEach((word) => {
     const like = `%${word.replace(/[\\%_]/g, "\\$&")}%`;
@@ -274,7 +285,7 @@ router.get("/livestock", async (req, res, next) => {
          SELECT li.id FROM livestock_images li WHERE li.livestock_id = l.id
          ORDER BY li.sort_order ASC, li.id ASC LIMIT 1)
        WHERE ${where.sql}
-       ORDER BY l.created_at DESC, l.id DESC
+       ORDER BY ${SORTS[req.query.sort] || SORTS.newest}
        LIMIT ? OFFSET ?`,
       [...where.params, limit, offset],
     );
