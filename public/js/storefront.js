@@ -1,70 +1,7 @@
 // Storefront pieces shared by the home page and Farm Supplies
-// (css/storefront.css): the featured banner, section headings, category
-// tiles and product cards with add to cart. Plain and minimal: text and
+// (css/storefront.css): section headings, category tiles and product cards
+// with add to cart. Plain and minimal: text and
 // photos, no decoration. Needs main.js, icons.js, livestock.js, cart.js.
-
-// The banner: fills `host` (the page's first .page-hero). Slides through
-// the newest `listings` with a photo; without any, shows `fallback`
-// ({ title, sub, image, href }).
-function sfHero(host, { listings = [], fallback, label = "New on Frontier", home = false } = {}) {
-  host.className = `page-hero is-bleed sf-hero${home ? " is-home" : ""}`;
-  host.setAttribute("aria-roledescription", "carousel");
-  host.setAttribute("aria-label", "Featured");
-  host.removeAttribute("style");
-  host.innerHTML = `
-    <div class="sf-hero-inner">
-      <div class="sf-hero-copy" data-copy>
-        <p class="sf-label" data-label>${escapeHtml(label)}</p>
-        <h1 class="sf-hero-title" data-title></h1>
-        <p class="sf-hero-sub" data-sub></p>
-        <p class="sf-hero-price" data-price hidden></p>
-        <a class="sf-btn" data-btn href="#">Shop Now</a>
-      </div>
-      <a class="sf-hero-pic" data-pic href="#"></a>
-    </div>
-    <div class="sf-dots" data-dots></div>`;
-  const $ = (k) => host.querySelector(`[data-${k}]`);
-  const slides = listings.filter((l) => l.thumb_path).slice(0, 4);
-  let index = 0;
-  let timer = null;
-
-  function show(i) {
-    index = (i + slides.length) % slides.length;
-    const l = slides[index];
-    $("copy").classList.remove("is-in"); void $("copy").offsetWidth; $("copy").classList.add("is-in");
-    $("label").textContent = isSupply(l.animal_kind) ? `New in ${KIND_NAMES[l.animal_kind] || "Farm Supplies"}` : label;
-    $("title").textContent = l.title;
-    $("sub").textContent = [l.animal_name, l.category_name, l.location].filter(Boolean).join(" · ");
-    const priced = hasPrice(l);
-    $("price").hidden = !priced;
-    $("price").innerHTML = priced
-      ? `${kwacha(l.price)} <span>${escapeHtml(l.price_unit === "lot" ? "for the lot" : perUnitLabel(l.animal_kind, l.price_unit, l.animal_name))}</span>`
-      : "";
-    $("btn").href = listingUrl(l.id);
-    $("pic").href = listingUrl(l.id);
-    $("pic").innerHTML = `<img src="${escapeHtml(l.image_path || l.thumb_path)}" alt="${escapeHtml(l.title)}" decoding="async">`;
-    host.querySelectorAll("[data-dots] button").forEach((d, k) => { d.classList.toggle("is-active", k === index); d.setAttribute("aria-current", String(k === index)); });
-  }
-  function restart() {
-    clearInterval(timer);
-    if (slides.length > 1 && !matchMedia("(prefers-reduced-motion: reduce)").matches) timer = setInterval(() => show(index + 1), 6000);
-  }
-
-  if (slides.length) {
-    $("dots").innerHTML = slides.length > 1 ? slides.map((_, k) => `<button type="button" aria-label="Show item ${k + 1}"></button>`).join("") : "";
-    $("dots").querySelectorAll("button").forEach((d, k) => d.addEventListener("click", () => { show(k); restart(); }));
-    show(0);
-    restart();
-  } else if (fallback) {
-    $("title").textContent = fallback.title || "";
-    $("sub").textContent = fallback.sub || "";
-    $("btn").href = fallback.href || "#";
-    $("pic").href = fallback.href || "#";
-    if (fallback.image) $("pic").innerHTML = `<img src="${escapeHtml(fallback.image)}" alt="" decoding="async">`;
-    else host.classList.add("no-pic");
-  }
-  if (typeof fitPageHero === "function") fitPageHero();
-}
 
 // A section heading: title, and arrows when `arrows` names a row to scroll
 // (or "page" arrows the page handles itself, given ids).

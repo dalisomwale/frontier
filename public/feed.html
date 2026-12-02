@@ -153,6 +153,7 @@
         sx.page = 1;
         history.replaceState(null, "", `${location.pathname}${sx.dept ? `?dept=${sx.dept}` : ""}`);
         document.title = `${sx.dept ? KIND_NAMES[sx.dept] : "Farm Supplies"} - Frontier Marketplace`;
+        document.getElementById("feed-title").innerHTML = heroTitleHtml(sx.dept ? KIND_NAMES[sx.dept] : "Farm Supplies");
         renderDeptChips();
         renderCats();
         loadProducts();
@@ -166,18 +167,8 @@
         document.getElementById("cats-head").innerHTML = sfHead({ title: "Browse by Category", id: "cats-heading", arrows: "sf-cats" });
         sfBindScrollArrows(document.getElementById("cats-head"));
         setDept(sx.dept);
-        // The banner: the newest supplies with photos.
-        let latest = { data: [], pagination: {} };
-        try { latest = await apiRequest(`/api/livestock?kind=${sx.dept || "supplies"}&limit=8`); } catch { /* falls back */ }
-        sfHero(document.querySelector("main > .page-hero"), {
-          listings: latest.data,
-          label: "New in Farm Supplies",
-          fallback: {
-            title: sx.dept ? KIND_NAMES[sx.dept] : "Farm Supplies",
-            sub: "Feed & fodder, manure & compost and farm equipment from farmers across Zambia.",
-            href: "#sf-shop",
-          },
-        });
+        // The banner keeps its photo; with a department chosen, its name.
+        if (sx.dept) document.getElementById("feed-title").innerHTML = heroTitleHtml(KIND_NAMES[sx.dept]);
       }
 
       document.getElementById("sf-depts").addEventListener("click", (e) => {
