@@ -88,10 +88,6 @@
               <h2 id="livestock-heading" class="sf-h2">Livestock</h2>
             </div>
             <a class="sf-head-link" id="livestock-all" href="/#listings">View all</a>
-            <div class="sf-arrows">
-              <button type="button" class="sf-arrow" id="page-prev" aria-label="Previous page"><span data-icon="chevronLeft"></span></button>
-              <button type="button" class="sf-arrow" id="page-next" aria-label="Next page"><span data-icon="chevronRight"></span></button>
-            </div>
           </div>
 
           <div id="livestock-tiles" class="sf-cats mb-8"></div>
@@ -151,7 +147,6 @@
       let feedTypes = [];
       let currentPage = 1;
       let optionsRequest = 0;
-      let lastPagination = { current: 1, total: 1 };
 
       function initHeader() {
         const nav = document.getElementById("page-topnav");
@@ -523,9 +518,7 @@
             sfBindProducts(container, res.data);
           }
           renderPagination(res.pagination);
-          lastPagination = res.pagination;
-          document.getElementById("page-prev").disabled = res.pagination.current <= 1;
-          document.getElementById("page-next").disabled = res.pagination.current >= res.pagination.total;
+
         } catch (error) {
           renderEmptyState(container, { title: "Listings could not be loaded", message: error.message, icon: "alert" });
           document.getElementById("pagination-container").innerHTML = "";
@@ -857,14 +850,6 @@
         applyFilters({ scroll: false });
       }
 
-      // The arrows by "Explore our Livestock": previous / next page.
-      ["page-prev", "page-next"].forEach((id, k) => document.getElementById(id).addEventListener("click", () => {
-        const page = lastPagination.current + (k ? 1 : -1);
-        if (page < 1 || page > lastPagination.total) return;
-        currentPage = page;
-        setPageInUrl(page);
-        loadListings(page);
-      }));
 
       document.addEventListener("DOMContentLoaded", async () => {
         initHeader();
