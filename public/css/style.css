@@ -8136,22 +8136,12 @@ body:has(#checkout-form) { background: #f7f6f0; }
   background: linear-gradient(#f8fbef, #f8fbef) padding-box, var(--btn-grad) border-box !important;
 }
 
-/* Checkout: the left card as numbered steps. Section titles are the largest
-   text in it, each with a short line of help; option names, sub-headings
-   (Choose Vehicle Type) and field labels sit below them. */
-.co-sec-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
-.co-sec-head h2 { margin: 0 !important; font-size: 18px !important; font-weight: 700; color: #111827; letter-spacing: -.01em; line-height: 1.25; }
-.co-sec-head p { margin-top: 3px; font-size: 13.5px; color: #6b7280; }
-.co-step { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; background: var(--btn-grad); color: var(--btn-ink); font-size: 13.5px; font-weight: 800; }
+/* Checkout: the left card's headings look like "Your Order" on the right. */
+.co-sec-head { margin-bottom: 14px; }
+.co-sec-head h2 { margin: 0 !important; }
 #checkout-form .co-card > .checkout-section { padding: 22px 22px 24px; }
-#checkout-form .co-card .co-who { margin-left: 40px; }
-.checkout-section h2.co-vt-head { font-size: 15px !important; font-weight: 700; color: #374151; margin-top: 22px; }
-.cart-summary h2 { font-size: 18px !important; letter-spacing: -.01em; }
-@media (max-width: 640px) {
-  #checkout-form .co-card > .checkout-section { padding: 18px 16px 20px; }
-  #checkout-form .co-card .co-who { margin-left: 0; }
-  .co-sec-head h2 { font-size: 17px !important; }
-}
+.checkout-section h2.co-vt-head { margin-top: 22px; }
+@media (max-width: 640px) { #checkout-form .co-card > .checkout-section { padding: 18px 16px 20px; } }
 
 /* "My location" on the maps: one big button, all of it tappable. */
 .tr-locate { margin-top: 10px !important; }
