@@ -110,7 +110,7 @@
               <div id="co-alert" class="hidden alert alert-error text-sm" role="alert"></div>
               <div class="co-card">
               <section class="checkout-section">
-                <div class="co-sec-head"><span class="co-step">1</span><div><h2>Your Details</h2><p>We'll contact you on this number about your order.</p></div></div>
+                <div class="co-sec-head"><span class="co-step">1</span><div><h2>Your Details</h2></div></div>
                 <div class="co-who">
                   <span class="acc-av">${escapeHtml(buyerInitials(buyer.full_name))}</span>
                   <div class="min-w-0 flex-1">
@@ -131,12 +131,12 @@
               </section>
 
               <section class="checkout-section co-delivery">
-                <div class="co-sec-head"><span class="co-step">2</span><div><h2>Mode Of Collection</h2><p>Collect it yourself, or have it delivered to you.</p></div></div>
+                <div class="co-sec-head"><span class="co-step">2</span><div><h2>Mode Of Collection</h2></div></div>
                 <div class="co-opts co-seg co-seg-collect" role="radiogroup" aria-label="Mode of collection">
-                  <label class="co-opt"><input type="radio" name="delivery_option" value="collect" checked>
-                    <span class="co-opt-body"><span class="co-opt-art">${trCollectArt()}</span><span class="co-opt-name">Self-Collection</span></span></label>
                   <label class="co-opt${transportOn ? "" : " is-off"}"${transportOn ? "" : ` title="${escapeHtml(quote.transport.reason || "Not available right now")}"`}><input type="radio" name="delivery_option" value="transport" ${transportOn ? "" : "disabled"}>
                     <span class="co-opt-body"><span class="co-opt-art">${trVehicleArt("small")}</span><span class="co-opt-name">Book Delivery${transportOn ? "" : `<small class="co-off">${escapeHtml(quote.transport.reason || "Not available right now")}</small>`}</span></span></label>
+                  <label class="co-opt"><input type="radio" name="delivery_option" value="collect" checked>
+                    <span class="co-opt-body"><span class="co-opt-art">${trCollectArt()}</span><span class="co-opt-name">Self-Collection</span></span></label>
                 </div>
                 <p class="field-error hidden" data-error-for="delivery_option"></p>
                 <div class="co-delivery-panel" data-transport-panel hidden>
@@ -177,7 +177,7 @@
               </section>
 
               <section class="checkout-section">
-                <div class="co-sec-head"><span class="co-step">3</span><div><h2>Choose Payment Method</h2><p>${methods.length ? "Pay securely with mobile money or card." : "How you'll pay for your order."}</p></div></div>
+                <div class="co-sec-head"><span class="co-step">3</span><div><h2>Choose Payment Method</h2></div></div>
                 ${methods.length ? `
                 <div class="co-opts co-pay-opts co-seg co-seg-pay" data-logo-group role="radiogroup" aria-label="Payment method">
                   ${payTiles().map(([key, name]) => `<label class="co-opt op-${key}" title="${escapeHtml(name)}"><input type="radio" name="mobile_operator" value="${key}">
