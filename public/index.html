@@ -71,8 +71,24 @@
             <h1 id="hero-heading" class="hero-x-title text-3xl sm:text-4xl lg:text-[44px] font-bold text-balance">
               Trade on Zambia's Number&nbsp;1 <span class="hero-accent">Livestock Marketplace</span>
             </h1>
-            <p class="hero-x-text">Find all kinds of livestock from farmers across Zambia.</p>
+            <p class="hero-x-text">Find all kinds of livestock and farm supplies from farmers across Zambia.</p>
+            <div class="hero-cta">
+              <a href="/seller/register" class="btn-grad hero-cta-btn">Sell on Frontier</a>
+              <a href="#listings" class="hero-cta-btn hero-cta-ghost" data-browse>Browse Listings</a>
+            </div>
+            <div class="hero-nav" data-hero-nav>
+              <a class="hero-cat" data-hero-cat href="#listings"><span class="hero-cat-label">Now showing</span><b data-hero-cat-name>Cattle</b><span aria-hidden="true">→</span></a>
+              <div class="hero-dots" data-hero-dots role="tablist" aria-label="Categories"></div>
+            </div>
           </div>
+        </div>
+      </section>
+
+      <!-- Our partners: logos from PARTNERS below (hidden while the list is empty). -->
+      <section id="partners" class="sf-partners" aria-labelledby="partners-heading" hidden>
+        <div class="sf-wrap">
+          <h2 id="partners-heading" class="sf-partners-title">Our Partners</h2>
+          <div class="sf-partner-row" data-partners></div>
         </div>
       </section>
 
@@ -156,6 +172,22 @@
         window.addEventListener("scroll", onScroll, { passive: true });
       }
 
+      // Partners shown under the hero. Add one per line: the logo goes in
+      // /images/partners/ (PNG or SVG, transparent background is best).
+      //   { name: "Partner name", logo: "/images/partners/name.png", url: "https://..." },
+      const PARTNERS = [
+      ];
+      function renderPartners() {
+        const box = document.querySelector("[data-partners]");
+        document.getElementById("partners").hidden = !PARTNERS.length;
+        box.innerHTML = PARTNERS.map((p) => {
+          const img = `<img src="${escapeHtml(p.logo)}" alt="${escapeHtml(p.name)}" loading="lazy" decoding="async">`;
+          return p.url
+            ? `<a class="sf-partner" href="${escapeHtml(p.url)}" target="_blank" rel="noopener" title="${escapeHtml(p.name)}">${img}</a>`
+            : `<span class="sf-partner" title="${escapeHtml(p.name)}">${img}</span>`;
+        }).join("");
+      }
+
       // Farm Supplies on the home page: the types as tiles and the newest products.
       async function loadFeedTypes() {
         const box = document.getElementById("feed-tiles");
@@ -195,20 +227,82 @@
         }
       }
 
-      // The hero: one video (cattle grazing) on a loop. Its first frame shows
-      // while it loads; with reduced motion, only that still photo.
+      // The hero: a slideshow of the site's categories (HERO_SLIDES in
+      // livestock.js), starting with the cattle video. The caption names the
+      // category on screen and links to it; the dots jump between slides.
+      // With reduced motion: the first photo only, no autoplay.
+      const HERO_PHOTO_MS = 6000;
+      const HERO_VIDEO_MS = 9000;
+      function heroHref(slide) {
+        if (slide.dept) return `/feed?dept=${slide.dept}`;
+        const a = animals.find((x) => x.name.toLowerCase().includes(slide.animal));
+        return a ? `/?animal_id=${a.id}#listings` : "#listings";
+      }
       function initHero() {
         const host = document.getElementById("hero-slides");
-        const p = HERO_PHOTOS[0];
-        const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches || !p.video;
-        host.innerHTML = `<div class="hero-slide active ${still ? "" : "hero-slide-video"}" role="img" aria-label="${escapeHtml(p.alt)}" style="background-image:url('${p.src}')">
-          ${still ? "" : `<video muted playsinline loop autoplay preload="auto" poster="${p.src}"><source src="${p.video}" type="video/mp4"><source src="${p.video.replace(/\.mp4$/, ".webm")}" type="video/webm"></video>`}
-        </div>`;
-        const video = host.querySelector("video");
-        if (video) {
-          const playing = video.play();
-          if (playing && playing.catch) playing.catch(() => {});
-        }
+        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        host.innerHTML = HERO_SLIDES.map((sl, i) => {
+          const video = sl.video && !reduce && i === 0;
+          return `<div class="hero-slide ${video ? "hero-slide-video" : ""}" role="img" aria-label="${escapeHtml(sl.alt)}" ${i === 0 ? `style="background-image:url('${sl.src}')"` : ""}>
+            ${video ? `<video muted playsinline preload="auto" poster="${sl.src}"><source src="${sl.video}" type="video/mp4"><source src="${sl.video.replace(/\.mp4$/, ".webm")}" type="video/webm"></video>` : ""}
+          </div>`;
+        }).join("");
+        const slides = [...host.querySelectorAll(".hero-slide")];
+        const dots = document.querySelector("[data-hero-dots]");
+        dots.innerHTML = HERO_SLIDES.map((sl, i) => `<button type="button" role="tab" aria-label="${escapeHtml(sl.label)}" data-hero-go="${i}"></button>`).join("");
+        const cat = document.querySelector("[data-hero-cat]");
+        let index = -1;
+        let timer = null;
+        // Photos load only when their slide is next (the first one at once).
+        const load = (i) => {
+          const el = slides[i];
+          if (!el || el.dataset.loaded) return;
+          el.dataset.loaded = "1";
+          if (el.querySelector("video")) return;
+          const img = new Image();
+          img.onload = () => { el.style.backgroundImage = `url("${HERO_SLIDES[i].src}")`; };
+          img.src = HERO_SLIDES[i].src;
+        };
+        const show = (i) => {
+          clearTimeout(timer);
+          index = (i + slides.length) % slides.length;
+          load(index);
+          load((index + 1) % slides.length);
+          slides.forEach((el, k) => {
+            el.classList.toggle("active", k === index);
+            const v = el.querySelector("video");
+            if (v && k !== index) v.pause();
+          });
+          const sl = HERO_SLIDES[index];
+          document.querySelector("[data-hero-cat-name]").textContent = sl.label;
+          cat.href = heroHref(sl);
+          dots.querySelectorAll("button").forEach((d, k) => { d.classList.toggle("is-on", k === index); d.setAttribute("aria-selected", String(k === index)); });
+          const v = slides[index].querySelector("video");
+          if (v) {
+            v.currentTime = 0;
+            const playing = v.play();
+            if (playing && playing.catch) playing.catch(() => {});
+          }
+          if (!reduce) timer = setTimeout(() => show(index + 1), v ? HERO_VIDEO_MS : HERO_PHOTO_MS);
+        };
+        dots.addEventListener("click", (e) => {
+          const b = e.target.closest("[data-hero-go]");
+          if (b) show(Number(b.dataset.heroGo));
+        });
+        // Livestock captions filter the listings below instead of reloading.
+        cat.addEventListener("click", (e) => {
+          const sl = HERO_SLIDES[index];
+          if (sl.dept) return;
+          const a = animals.find((x) => x.name.toLowerCase().includes(sl.animal));
+          if (!a || typeof window.siteNavPick !== "function") return;
+          e.preventDefault();
+          window.siteNavPick(a.id, null);
+        });
+        document.querySelector("[data-browse]").addEventListener("click", (e) => {
+          e.preventDefault();
+          document.getElementById("listings").scrollIntoView({ behavior: "smooth" });
+        });
+        show(0);
       }
 
       function renderCategoryTiles() {
@@ -829,6 +923,7 @@
       document.addEventListener("DOMContentLoaded", async () => {
         initHeader();
         initHero();
+        renderPartners();
         await loadAnimals();
 
         const q = getQueryParams();

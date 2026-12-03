@@ -1,6 +1,16 @@
-
-const HERO_PHOTOS = [
-  { video: "/images/hero/hero-reel-1.mp4", src: "/images/hero/hero-reel-1.webp", alt: "Video of cattle grazing in a meadow in the evening light", label: "Cattle grazing" },
+// The home page hero: the grazing-cattle video, then a photo for each
+// category on the site. `animal` (a livestock name) or `dept` (a farm
+// supplies department) says where the caption links. Photos: Unsplash
+// (free to use under the Unsplash License), saved in /images/hero/.
+const HERO_SLIDES = [
+  { label: "Cattle", animal: "cattle", video: "/images/hero/hero-reel-1.mp4", src: "/images/hero/hero-reel-1.webp", alt: "Video of cattle grazing in a meadow in the evening light" },
+  { label: "Goats", animal: "goat", src: "/images/hero/slide-goats.webp", alt: "Goats in a paddock looking at the camera" },
+  { label: "Sheep", animal: "sheep", src: "/images/hero/slide-sheep.webp", alt: "Sheep grazing on a green hillside" },
+  { label: "Pigs", animal: "pig", src: "/images/hero/slide-pigs.webp", alt: "Two pigs looking over a pen fence" },
+  { label: "Poultry", animal: "poultry", src: "/images/hero/slide-poultry.webp", alt: "A brown hen beside a feeder" },
+  { label: "Feed & Fodder", dept: "feed", src: "/images/hero/slide-feed.webp", alt: "Round hay bales in a harvested field at sunset" },
+  { label: "Manure & Compost", dept: "manure", src: "/images/hero/slide-manure.webp", alt: "Hands sorting compost in a wooden bin" },
+  { label: "Farm Equipment", dept: "equipment", src: "/images/hero/slide-equipment.webp", alt: "A red tractor ploughing a field" },
 ];
 
 const ANIMAL_PHOTOS = {

@@ -1,12 +1,13 @@
-// Top bar menus on the public pages: Livestock ▾ and Feed ▾ (big panels on
-// desktop); on phones a ☰ button opens a full-screen menu
-// with Livestock / Feed tabs. Any header with [data-site-nav] gets it.
+// Top bar menus on the public pages: Livestock ▾, Feed & Fodder ▾,
+// Manure & Compost ▾ and Farm Equipment ▾ (big panels on desktop); on phones
+// a ☰ button opens a full-screen menu with the same four as tabs. Any header
+// with [data-site-nav] gets it.
 //
-// Both panels list every animal / feed type with its purposes / stages
-// underneath.
+// Each panel lists its types (animals, or the department's supply types)
+// with their purposes / kinds underneath.
 //
 // Picking a livestock purpose filters the listings on the home page (or goes
-// there from other pages); feed links open the Feed page.
+// there from other pages); supply links open the Farm Supplies page.
 (function () {
   const NAV_PHOTOS = {
     cattle: "/images/livestock/cattle-fallback.webp",
@@ -64,19 +65,20 @@
     }).join("")}</div>`;
   }
 
-  // One column per department, listing its types.
-  async function feedPanel() {
-    const list = await feeds();
-    if (!list.length) return `<p class="snav-empty">No farm supplies yet.</p>`;
-    return `<div class="snav-feed">${DEPTS.map(([k, name], i) => {
-      const types = list.filter((f) => f.kind === k);
-      if (!types.length) return "";
-      return `
+  // One department (feed, manure or equipment): its types, each with its
+  // kinds (stages) underneath, like the Livestock panel.
+  async function deptPanel(kind) {
+    const list = (await feeds()).filter((f) => f.kind === kind);
+    const name = (DEPTS.find(([k]) => k === kind) || [kind, "Farm Supplies"])[1];
+    if (!list.length) return `<p class="snav-empty">No ${esc(name.toLowerCase())} yet.</p>`;
+    const all = await Promise.all(list.map((f) => purposes(f.id).catch(() => [])));
+    return `<div class="snav-feed">${list.map((f, i) => `
       <div class="snav-feed-col">
-        <a class="snav-feed-head" href="/feed?dept=${k}">${esc(name)}</a>
-        <ul>${types.map((f) => `<li><a href="${feedHref(f.id)}">${esc(f.name)}</a></li>`).join("")}</ul>
-      </div>`;
-    }).join("")}</div>`;
+        <a class="snav-feed-head" href="${feedHref(f.id)}">${photoOf(f) ? `<i class="snav-head-photo" style="background-image:url('${esc(photoOf(f))}')"></i>` : ""}${esc(f.name)}</a>
+        <ul>${all[i].map((p) => `<li><a href="${feedHref(f.id, p.id)}">${esc(p.name)}</a></li>`).join("")}</ul>
+      </div>`).join("")}
+      <div class="snav-feed-col"><a class="snav-feed-head" href="/feed?dept=${esc(kind)}">All ${esc(name)} →</a></div>
+    </div>`;
   }
 
   async function showPanel(tab, activeIndex = 0) {
@@ -90,7 +92,7 @@
     if (!panel.innerHTML || panel.dataset.tab !== tab) panel.innerHTML = `<div class="snav-loading">Loading…</div>`;
     panel.dataset.tab = tab;
     try {
-      const html = tab === "feed" ? await feedPanel() : await livestockPanel();
+      const html = tab === "livestock" ? await livestockPanel() : await deptPanel(tab);
       if (openTab === tab) panel.innerHTML = html;
     } catch {
       if (openTab === tab) panel.innerHTML = `<p class="snav-empty">Could not load. Please try again.</p>`;
@@ -104,20 +106,21 @@
     body.innerHTML = `<div class="snav-loading">Loading…</div>`;
     try {
       if (drill) {
-        const list = tab === "feed" ? await feeds() : await animals();
+        const supply = tab !== "livestock";
+        const list = supply ? await feeds() : await animals();
         const item = list.find((x) => String(x.id) === String(drill));
         const ps = await purposes(drill);
         body.innerHTML = `<div class="snav-drill">
-          <button type="button" class="snav-back" data-sheet-back>‹ ${tab === "feed" ? "Farm Supplies" : "Livestock"}</button>
+          <button type="button" class="snav-back" data-sheet-back>‹ ${supply ? (DEPTS.find(([k]) => k === tab) || [, "Farm Supplies"])[1] : "Livestock"}</button>
           <h3>${esc(item ? item.name : "")}</h3>
-          <div class="snav-pgrid snav-pgrid-1">${ps.map((p) => tab === "feed"
+          <div class="snav-pgrid snav-pgrid-1">${ps.map((p) => supply
             ? `<a href="${feedHref(drill, p.id)}">${esc(p.name)}<span aria-hidden="true">›</span></a>`
             : `<a href="${listHref(drill, p.id)}" data-animal="${drill}" data-purpose="${p.id}">${esc(p.name)}<span aria-hidden="true">›</span></a>`).join("")}</div>
-          <a class="snav-all" href="${tab === "feed" ? feedHref(drill) : listHref(drill)}" ${tab === "feed" ? "" : `data-animal="${drill}"`}>All ${esc(item ? item.name.toLowerCase() : "")} →</a>
+          <a class="snav-all" href="${supply ? feedHref(drill) : listHref(drill)}" ${supply ? "" : `data-animal="${drill}"`}>All ${esc(item ? item.name.toLowerCase() : "")} →</a>
         </div>`;
         return;
       }
-      const list = tab === "feed" ? await feeds() : await animals();
+      const list = tab === "livestock" ? await animals() : (await feeds()).filter((f) => f.kind === tab);
       body.innerHTML = `<div class="snav-list">${list.map((x, i) => `
         <button type="button" class="snav-row" data-sheet-drill="${x.id}">
           ${photoOf(x) ? `<span class="snav-ph" style="background-image:url('${esc(photoOf(x))}')"></span>` : ""}
@@ -141,7 +144,7 @@
         <button type="button" class="snav-x" data-sheet-close aria-label="Close menu">✕</button>
       </div>
       <form class="snav-search" action="/" role="search"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><input name="q" type="search" placeholder="Search livestock, feed, provinces" aria-label="Search"></form>
-      <div class="snav-seg"><button type="button" data-sheet-tab="livestock" class="is-on">Livestock</button><button type="button" data-sheet-tab="feed">Farm Supplies</button></div>
+      <div class="snav-seg"><button type="button" data-sheet-tab="livestock" class="is-on">Livestock</button><button type="button" data-sheet-tab="feed">Feed</button><button type="button" data-sheet-tab="manure">Manure</button><button type="button" data-sheet-tab="equipment">Equipment</button></div>
       <div class="snav-sheet-body" data-sheet-body></div>
       <div class="snav-sheet-foot">
         <span data-sheet-auth></span>
@@ -194,10 +197,11 @@
     addTopBar(header);
     blendHeader(header);
     const here = location.pathname.replace(/\/index(\.html)?$/, "/");
+    const hereDept = new URLSearchParams(location.search).get("dept") || "";
     slot.innerHTML = `
       <a class="snav-tab snav-link ${here === "/" ? "is-here" : ""}" href="/">Home</a>
       <button type="button" class="snav-tab" data-nav-tab="livestock" aria-haspopup="true" aria-expanded="false">Livestock <span class="snav-caret" aria-hidden="true">▾</span></button>
-      <button type="button" class="snav-tab ${here.startsWith("/feed") ? "is-here" : ""}" data-nav-tab="feed" aria-haspopup="true" aria-expanded="false">Farm Supplies <span class="snav-caret" aria-hidden="true">▾</span></button>`;
+      ${DEPTS.map(([k, name]) => `<button type="button" class="snav-tab ${here.startsWith("/feed") && hereDept === k ? "is-here" : ""}" data-nav-tab="${k}" aria-haspopup="true" aria-expanded="false">${name} <span class="snav-caret" aria-hidden="true">▾</span></button>`).join("")}`;
     panel = document.createElement("div");
     panel.className = "snav-panel";
     panel.hidden = true;

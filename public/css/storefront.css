@@ -232,3 +232,52 @@ body.sf .site-footer-logo small { font-size: 13px; }
 body.sf .site-footer-col h2 { font-size: 13.5px; }
 body.sf .site-footer-col a, body.sf .site-footer-contact p, body.sf .site-footer-brand p { font-size: 15px; }
 body.sf .site-footer-bottom, body.sf .site-footer-bottom p { font-size: 14px; }
+
+/* ---------- home hero: buttons, category caption and dots ---------- */
+.hero-cta { margin-top: 28px; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.hero-cta-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 180px; padding: 14px 28px; border-radius: 999px; font-size: 16px; font-weight: 700; transition: background .2s, filter .2s, transform .15s; }
+.hero-cta-btn:active { transform: scale(.98); }
+.hero-cta-ghost { color: #fff; border: 1.5px solid rgba(255, 255, 255, .7); background: rgba(255, 255, 255, .08); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.hero-cta-ghost:hover { background: rgba(255, 255, 255, .18); }
+.hero-nav { margin-top: 26px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.hero-cat { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: rgba(0, 0, 0, .3); color: #fff; font-size: 15px; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); transition: background .2s; }
+.hero-cat:hover { background: rgba(0, 0, 0, .45); }
+.hero-cat-label { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: rgba(255, 255, 255, .7); }
+.hero-cat b { font-weight: 700; background: var(--sf-grad-bright); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: #fde047; }
+.hero-dots { display: flex; gap: 7px; }
+.hero-dots button { width: 8px; height: 8px; padding: 0; border-radius: 999px; background: rgba(255, 255, 255, .45); transition: width .25s, background .25s; }
+.hero-dots button:hover { background: rgba(255, 255, 255, .75); }
+.hero-dots button.is-on { width: 26px; background: var(--sf-grad-bright); }
+@media (max-width: 640px) {
+  .hero-cta { margin-top: 22px; gap: 10px; }
+  .hero-cta-btn { flex: 1 1 140px; min-width: 0; padding: 13px 16px; font-size: 15px; }
+  .hero-nav { margin-top: 20px; }
+}
+
+/* ---------- partners strip under the hero ---------- */
+.sf-partners { padding: 36px 0 8px; border-bottom: 1px solid var(--sf-line); }
+.sf-partners-title { text-align: center; font-size: 13.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--sf-muted); }
+.sf-partner-row { margin-top: 20px; padding-bottom: 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 28px 48px; }
+.sf-partner { display: grid; place-items: center; height: 56px; }
+.sf-partner img { max-height: 56px; max-width: 160px; width: auto; object-fit: contain; filter: grayscale(1); opacity: .7; transition: filter .2s, opacity .2s; }
+.sf-partner:hover img { filter: none; opacity: 1; }
+@media (max-width: 640px) { .sf-partner-row { gap: 22px 32px; } .sf-partner, .sf-partner img { height: auto; max-height: 44px; max-width: 120px; } }
+
+/* Header with five tabs: the search box gives way first, then the name
+   beside the logo on mid-size screens, so cart and account always fit. */
+@media (min-width: 1024px) {
+  body.sf .site-header-home.has-site-nav .site-search,
+  body.sf .has-site-nav .snav-barsearch { flex: 0 1 260px !important; width: auto !important; min-width: 150px !important; margin-left: 12px !important; }
+  body.sf .has-site-nav .snav-tab { padding: 8px 10px !important; }
+  body.sf .has-site-nav .site-nav { flex: 0 0 auto; }
+}
+@media (min-width: 1024px) and (max-width: 1399px) {
+  body.sf .has-site-nav .site-topnav-name, body.sf .has-site-nav .site-brand-name { display: none !important; }
+}
+@media (min-width: 1024px) and (max-width: 1150px) {
+  body.sf .has-site-nav .snav-tab { padding: 8px 7px !important; font-size: 14.5px !important; }
+}
+body.sf .hero-cta .hero-cta-btn { font-size: 16px !important; padding: 14px 28px !important; }
+@media (max-width: 640px) { body.sf .hero-cta .hero-cta-btn { font-size: 15px !important; padding: 13px 16px !important; } }
+/* Menu panels: a type without a photo has its list under its name, not indented. */
+body.sf .snav-feed-col:not(:has(.snav-head-photo)) ul a { padding-left: 0 !important; }
