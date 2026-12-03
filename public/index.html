@@ -77,7 +77,6 @@
               <a href="#listings" class="hero-cta-btn hero-cta-ghost" data-browse>Browse Listings</a>
             </div>
             <div class="hero-nav" data-hero-nav>
-              <a class="hero-cat" data-hero-cat href="#listings"><span class="hero-cat-label">Now showing</span><b data-hero-cat-name>Cattle</b><span aria-hidden="true">→</span></a>
               <div class="hero-dots" data-hero-dots role="tablist" aria-label="Categories"></div>
             </div>
           </div>
@@ -228,16 +227,11 @@
       }
 
       // The hero: a slideshow of the site's categories (HERO_SLIDES in
-      // livestock.js), starting with the cattle video. The caption names the
-      // category on screen and links to it; the dots jump between slides.
+      // livestock.js), starting with the cattle video; the dots jump between
+      // slides.
       // With reduced motion: the first photo only, no autoplay.
       const HERO_PHOTO_MS = 6000;
       const HERO_VIDEO_MS = 9000;
-      function heroHref(slide) {
-        if (slide.dept) return `/feed?dept=${slide.dept}`;
-        const a = animals.find((x) => x.name.toLowerCase().includes(slide.animal));
-        return a ? `/?animal_id=${a.id}#listings` : "#listings";
-      }
       function initHero() {
         const host = document.getElementById("hero-slides");
         const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -250,7 +244,6 @@
         const slides = [...host.querySelectorAll(".hero-slide")];
         const dots = document.querySelector("[data-hero-dots]");
         dots.innerHTML = HERO_SLIDES.map((sl, i) => `<button type="button" role="tab" aria-label="${escapeHtml(sl.label)}" data-hero-go="${i}"></button>`).join("");
-        const cat = document.querySelector("[data-hero-cat]");
         let index = -1;
         let timer = null;
         // Photos load only when their slide is next (the first one at once).
@@ -273,9 +266,6 @@
             const v = el.querySelector("video");
             if (v && k !== index) v.pause();
           });
-          const sl = HERO_SLIDES[index];
-          document.querySelector("[data-hero-cat-name]").textContent = sl.label;
-          cat.href = heroHref(sl);
           dots.querySelectorAll("button").forEach((d, k) => { d.classList.toggle("is-on", k === index); d.setAttribute("aria-selected", String(k === index)); });
           const v = slides[index].querySelector("video");
           if (v) {
@@ -288,15 +278,6 @@
         dots.addEventListener("click", (e) => {
           const b = e.target.closest("[data-hero-go]");
           if (b) show(Number(b.dataset.heroGo));
-        });
-        // Livestock captions filter the listings below instead of reloading.
-        cat.addEventListener("click", (e) => {
-          const sl = HERO_SLIDES[index];
-          if (sl.dept) return;
-          const a = animals.find((x) => x.name.toLowerCase().includes(sl.animal));
-          if (!a || typeof window.siteNavPick !== "function") return;
-          e.preventDefault();
-          window.siteNavPick(a.id, null);
         });
         document.querySelector("[data-browse]").addEventListener("click", (e) => {
           e.preventDefault();

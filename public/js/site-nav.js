@@ -199,7 +199,6 @@
     const here = location.pathname.replace(/\/index(\.html)?$/, "/");
     const hereDept = new URLSearchParams(location.search).get("dept") || "";
     slot.innerHTML = `
-      <a class="snav-tab snav-link ${here === "/" ? "is-here" : ""}" href="/">Home</a>
       <button type="button" class="snav-tab" data-nav-tab="livestock" aria-haspopup="true" aria-expanded="false">Livestock <span class="snav-caret" aria-hidden="true">▾</span></button>
       ${DEPTS.map(([k, name]) => `<button type="button" class="snav-tab ${here.startsWith("/feed") && hereDept === k ? "is-here" : ""}" data-nav-tab="${k}" aria-haspopup="true" aria-expanded="false">${name} <span class="snav-caret" aria-hidden="true">▾</span></button>`).join("")}`;
     panel = document.createElement("div");

@@ -233,17 +233,13 @@ body.sf .site-footer-col h2 { font-size: 13.5px; }
 body.sf .site-footer-col a, body.sf .site-footer-contact p, body.sf .site-footer-brand p { font-size: 15px; }
 body.sf .site-footer-bottom, body.sf .site-footer-bottom p { font-size: 14px; }
 
-/* ---------- home hero: buttons, category caption and dots ---------- */
+/* ---------- home hero: buttons and dots ---------- */
 .hero-cta { margin-top: 28px; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
 .hero-cta-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 180px; padding: 14px 28px; border-radius: 999px; font-size: 16px; font-weight: 700; transition: background .2s, filter .2s, transform .15s; }
 .hero-cta-btn:active { transform: scale(.98); }
 .hero-cta-ghost { color: #fff; border: 1.5px solid rgba(255, 255, 255, .7); background: rgba(255, 255, 255, .08); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .hero-cta-ghost:hover { background: rgba(255, 255, 255, .18); }
 .hero-nav { margin-top: 26px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.hero-cat { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: rgba(0, 0, 0, .3); color: #fff; font-size: 15px; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); transition: background .2s; }
-.hero-cat:hover { background: rgba(0, 0, 0, .45); }
-.hero-cat-label { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: rgba(255, 255, 255, .7); }
-.hero-cat b { font-weight: 700; background: var(--sf-grad-bright); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: #fde047; }
 .hero-dots { display: flex; gap: 7px; }
 .hero-dots button { width: 8px; height: 8px; padding: 0; border-radius: 999px; background: rgba(255, 255, 255, .45); transition: width .25s, background .25s; }
 .hero-dots button:hover { background: rgba(255, 255, 255, .75); }
@@ -281,3 +277,13 @@ body.sf .hero-cta .hero-cta-btn { font-size: 16px !important; padding: 14px 28px
 @media (max-width: 640px) { body.sf .hero-cta .hero-cta-btn { font-size: 15px !important; padding: 13px 16px !important; } }
 /* Menu panels: a type without a photo has its list under its name, not indented. */
 body.sf .snav-feed-col:not(:has(.snav-head-photo)) ul a { padding-left: 0 !important; }
+
+/* Home hero: about two-thirds of the screen (it was nearly all of it). */
+body.sf .hero-x { min-height: clamp(460px, 66vh, 620px); }
+body.sf .hero-x-inner { padding-bottom: 40px; }
+body.sf .hero-cta { margin-top: 22px; }
+body.sf .hero-nav { margin-top: 18px; gap: 10px; }
+@media (max-width: 639px) {
+  body.sf .hero-x { min-height: 0; }
+  body.sf .hero-x-inner { padding-top: calc(var(--header-h, 60px) + 40px); padding-bottom: 28px; }
+}
