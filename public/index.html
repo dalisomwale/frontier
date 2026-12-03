@@ -175,12 +175,17 @@
       // /images/partners/ (PNG or SVG, transparent background is best).
       //   { name: "Partner name", logo: "/images/partners/name.png", url: "https://..." },
       const PARTNERS = [
+        { name: "Indo Zambia Bank", logo: "/images/partners/izb.png" },
+        { name: "Citizens Economic Empowerment Commission", logo: "/images/partners/ceec.png" },
+        { name: "Dairy Association of Zambia", logo: "/images/partners/daz.png" },
+        { name: "Cattle for Africa", logo: "/images/partners/cattle-for-africa.png" },
       ];
       function renderPartners() {
         const box = document.querySelector("[data-partners]");
         document.getElementById("partners").hidden = !PARTNERS.length;
         box.innerHTML = PARTNERS.map((p) => {
-          const img = `<img src="${escapeHtml(p.logo)}" alt="${escapeHtml(p.name)}" loading="lazy" decoding="async">`;
+          // Square-ish logos get more height than wide ones, so they look the same size.
+          const img = `<img src="${escapeHtml(p.logo)}" alt="${escapeHtml(p.name)}" loading="lazy" decoding="async" onload="this.parentElement.classList.toggle('is-square', this.naturalWidth < this.naturalHeight * 1.4)">`;
           return p.url
             ? `<a class="sf-partner" href="${escapeHtml(p.url)}" target="_blank" rel="noopener" title="${escapeHtml(p.name)}">${img}</a>`
             : `<span class="sf-partner" title="${escapeHtml(p.name)}">${img}</span>`;
