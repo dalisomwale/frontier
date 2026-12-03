@@ -28,7 +28,7 @@ body.sf .bg-gray-50 { background-color: #fff; }
 
 /* ---------- small links row above the header ---------- */
 .sf-topbar { position: relative; z-index: 51; background: #0b1a10; }
-.sf-util { max-width: 80rem; margin: 0 auto; padding: 7px 32px; display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; color: rgba(255, 255, 255, .6); }
+.sf-util { max-width: 80rem; margin: 0 auto; padding: 7px 32px; display: flex; justify-content: space-between; gap: 12px; font-size: 14.5px; color: rgba(255, 255, 255, .6); }
 .sf-util-left, .sf-util-right { display: flex; gap: 18px; }
 .sf-util a { color: rgba(255, 255, 255, .72); transition: color .15s; }
 .sf-util a:hover { color: #fde047; }
@@ -53,7 +53,7 @@ body.sf .has-site-nav .site-topnav-name,
 body.sf .has-site-nav .site-brand-name { color: #fff !important; font-weight: 700; }
 body.sf .has-site-nav .brand-mark-full { border-color: rgba(255, 255, 255, .35) !important; }
 body.sf .has-site-nav .site-nav { margin-left: auto !important; margin-right: auto !important; }
-body.sf .has-site-nav .snav-tab { position: relative; color: rgba(255, 255, 255, .82) !important; font-weight: 500; font-size: 15.5px; background: transparent !important; }
+body.sf .has-site-nav .snav-tab { position: relative; color: rgba(255, 255, 255, .88) !important; font-weight: 600; font-size: 17px !important; background: transparent !important; }
 body.sf .has-site-nav .snav-tab:hover,
 body.sf .has-site-nav .snav-tab.is-open,
 body.sf .has-site-nav .snav-tab.is-here { color: #fff !important; }
@@ -271,7 +271,7 @@ body.sf .site-footer-bottom, body.sf .site-footer-bottom p { font-size: 14px; }
   body.sf .has-site-nav .site-topnav-name, body.sf .has-site-nav .site-brand-name { display: none !important; }
 }
 @media (min-width: 1024px) and (max-width: 1150px) {
-  body.sf .has-site-nav .snav-tab { padding: 8px 7px !important; font-size: 14.5px !important; }
+  body.sf .has-site-nav .snav-tab { padding: 8px 7px !important; font-size: 15.5px !important; }
 }
 body.sf .hero-cta .hero-cta-btn { font-size: 16px !important; padding: 14px 28px !important; }
 @media (max-width: 640px) { body.sf .hero-cta .hero-cta-btn { font-size: 15px !important; padding: 13px 16px !important; } }
@@ -287,3 +287,11 @@ body.sf .hero-nav { margin-top: 18px; gap: 10px; }
   body.sf .hero-x { min-height: 0; }
   body.sf .hero-x-inner { padding-top: calc(var(--header-h, 60px) + 40px); padding-bottom: 28px; }
 }
+
+/* Header text: larger tabs, search, name and icons. */
+body.sf .has-site-nav .snav-barsearch input,
+body.sf .site-header-home.has-site-nav .site-search input { font-size: 15.5px !important; }
+body.sf .has-site-nav .site-topnav-name, body.sf .has-site-nav .site-brand-name { font-size: 18px; }
+body.sf .has-site-nav .header-cart svg { width: 24px; height: 24px; }
+body.sf .has-site-nav .snav-acct-btn svg { width: 25px; height: 25px; }
+body.sf .has-site-nav .snav-caret { font-size: 12px; }
