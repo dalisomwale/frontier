@@ -302,3 +302,7 @@ body.sf .has-site-nav .site-topnav-name, body.sf .has-site-nav .site-brand-name 
 body.sf .has-site-nav .header-cart svg { width: 24px; height: 24px; }
 body.sf .has-site-nav .snav-acct-btn svg { width: 25px; height: 25px; }
 body.sf .has-site-nav .snav-caret { font-size: 12px; }
+/* Hero words change with each category slide: a soft fade in. */
+.hero-words.is-in { animation: hero-words-in .6s ease both; }
+@keyframes hero-words-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .hero-words.is-in { animation: none; } }

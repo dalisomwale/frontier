@@ -1,15 +1,9 @@
-// The home page hero: the grazing-cattle video, then a photo for each
-// category on the site (`label` names the slide's dot). Photos: Unsplash
-// (free to use under the Unsplash License), saved in /images/hero/.
+// The home page hero: the grazing-cattle video, then Frontier's own photos
+// (`label` names the slide's dot). Saved in /images/hero/.
 const HERO_SLIDES = [
-  { label: "Cattle", video: "/images/hero/hero-reel-1.mp4", src: "/images/hero/hero-reel-1.webp", alt: "Video of cattle grazing in a meadow in the evening light" },
-  { label: "Goats", src: "/images/hero/slide-goats.webp", alt: "Goats in a paddock looking at the camera" },
-  { label: "Sheep", src: "/images/hero/slide-sheep.webp", alt: "Sheep grazing on a green hillside" },
-  { label: "Pigs", src: "/images/hero/slide-pigs.webp", alt: "Two pigs looking over a pen fence" },
-  { label: "Poultry", src: "/images/hero/slide-poultry.webp", alt: "A brown hen beside a feeder" },
-  { label: "Feed & Fodder", src: "/images/hero/slide-feed.webp", alt: "Round hay bales in a harvested field at sunset" },
-  { label: "Manure & Compost", src: "/images/hero/slide-manure.webp", alt: "Hands sorting compost in a wooden bin" },
-  { label: "Farm Equipment", src: "/images/hero/slide-equipment.webp", alt: "A red tractor ploughing a field" },
+  { label: "Cattle grazing", video: "/images/hero/hero-reel-1.mp4", src: "/images/hero/hero-reel-1.webp", alt: "Video of cattle grazing in a meadow in the evening light" },
+  { label: "Jersey heifer", src: "/images/hero/slide-jersey-heifer.webp", alt: "A Jersey heifer with an ear tag grazing beside a wooden fence" },
+  { label: "Jersey herd", src: "/images/hero/slide-jersey-herd.webp", alt: "A herd of Jersey heifers on green pasture" },
 ];
 
 const ANIMAL_PHOTOS = {

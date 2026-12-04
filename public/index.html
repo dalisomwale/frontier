@@ -68,12 +68,14 @@
 
         <div class="hero-x-inner max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
           <div class="hero-x-copy max-w-2xl mx-auto text-center">
-            <h1 id="hero-heading" class="hero-x-title text-3xl sm:text-4xl lg:text-[44px] font-bold text-balance">
-              Trade on Zambia's Number&nbsp;1 <span class="hero-accent">Livestock Marketplace</span>
-            </h1>
-            <p class="hero-x-text">Find all kinds of livestock and farm supplies from farmers across Zambia.</p>
+            <div class="hero-words" data-hero-words>
+              <h1 id="hero-heading" class="hero-x-title text-3xl sm:text-4xl lg:text-[44px] font-bold text-balance" data-hero-title>
+                Trade on Zambia's Number&nbsp;1 <span class="hero-accent">Livestock Marketplace</span>
+              </h1>
+              <p class="hero-x-text" data-hero-sub>Find all kinds of livestock and farm supplies from farmers across Zambia.</p>
+            </div>
             <div class="hero-cta">
-              <a href="/seller/register" class="btn-grad hero-cta-btn">Sell on Frontier</a>
+              <a href="/seller/register" class="btn-grad hero-cta-btn" data-hero-sell>Sell on Frontier</a>
               <a href="#listings" class="hero-cta-btn hero-cta-ghost" data-browse>Browse Listings</a>
             </div>
             <div class="hero-nav" data-hero-nav>
@@ -231,64 +233,156 @@
         }
       }
 
-      // The hero: a slideshow of the site's categories (HERO_SLIDES in
-      // livestock.js), starting with the cattle video; the dots jump between
-      // slides.
-      // With reduced motion: the first photo only, no autoplay.
+      // The hero: one slide per category on the site. First the whole
+      // marketplace (the cattle video), then each livestock type and each
+      // farm supplies department, from the same lists admin manages. Each
+      // slide has its own title, line, Sell and Browse buttons and picture:
+      // the category's photo from admin, else one from its listings, else
+      // one of Frontier's own photos (HERO_SLIDES in livestock.js).
+      // With reduced motion: no autoplay; the dots still change slides.
       const HERO_PHOTO_MS = 6000;
       const HERO_VIDEO_MS = 9000;
-      function initHero() {
-        const host = document.getElementById("hero-slides");
-        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        host.innerHTML = HERO_SLIDES.map((sl, i) => {
-          const video = sl.video && !reduce && i === 0;
-          return `<div class="hero-slide ${video ? "hero-slide-video" : ""}" role="img" aria-label="${escapeHtml(sl.alt)}" ${i === 0 ? `style="background-image:url('${sl.src}')"` : ""}>
-            ${video ? `<video muted playsinline preload="auto" poster="${sl.src}"><source src="${sl.video}" type="video/mp4"><source src="${sl.video.replace(/\.mp4$/, ".webm")}" type="video/webm"></video>` : ""}
-          </div>`;
-        }).join("");
-        const slides = [...host.querySelectorAll(".hero-slide")];
+      const HERO_DEPT_LINES = {
+        feed: "Animal feed, hay and fodder by the bag, bale or tonne.",
+        manure: "Manure and compost by the bag, tonne or truck load.",
+        equipment: "New and used machines, pumps and implements for your farm.",
+      };
+      const hero = { slides: [], els: [], index: 0, timer: null, reduce: false };
+
+      function heroSlideEl(sl, first) {
+        const el = document.createElement("div");
+        el.className = `hero-slide ${sl.video ? "hero-slide-video" : ""}`;
+        el.setAttribute("role", "img");
+        el.setAttribute("aria-label", sl.alt || "");
+        if (first) el.style.backgroundImage = `url('${sl.src}')`;
+        if (sl.video) el.innerHTML = `<video muted playsinline preload="auto" poster="${escapeHtml(sl.src)}"><source src="${escapeHtml(sl.video)}" type="video/mp4"><source src="${escapeHtml(sl.video.replace(/\.mp4$/, ".webm"))}" type="video/webm"></video>`;
+        return el;
+      }
+
+      function heroPaintDots() {
         const dots = document.querySelector("[data-hero-dots]");
-        dots.innerHTML = HERO_SLIDES.map((sl, i) => `<button type="button" role="tab" aria-label="${escapeHtml(sl.label)}" data-hero-go="${i}"></button>`).join("");
-        let index = -1;
-        let timer = null;
-        // Photos load only when their slide is next (the first one at once).
-        const load = (i) => {
-          const el = slides[i];
-          if (!el || el.dataset.loaded) return;
-          el.dataset.loaded = "1";
-          if (el.querySelector("video")) return;
-          const img = new Image();
-          img.onload = () => { el.style.backgroundImage = `url("${HERO_SLIDES[i].src}")`; };
-          img.src = HERO_SLIDES[i].src;
-        };
-        const show = (i) => {
-          clearTimeout(timer);
-          index = (i + slides.length) % slides.length;
-          load(index);
-          load((index + 1) % slides.length);
-          slides.forEach((el, k) => {
-            el.classList.toggle("active", k === index);
-            const v = el.querySelector("video");
-            if (v && k !== index) v.pause();
-          });
-          dots.querySelectorAll("button").forEach((d, k) => { d.classList.toggle("is-on", k === index); d.setAttribute("aria-selected", String(k === index)); });
-          const v = slides[index].querySelector("video");
-          if (v) {
-            v.currentTime = 0;
-            const playing = v.play();
-            if (playing && playing.catch) playing.catch(() => {});
-          }
-          if (!reduce) timer = setTimeout(() => show(index + 1), v ? HERO_VIDEO_MS : HERO_PHOTO_MS);
-        };
-        dots.addEventListener("click", (e) => {
-          const b = e.target.closest("[data-hero-go]");
-          if (b) show(Number(b.dataset.heroGo));
+        dots.innerHTML = hero.slides.map((sl, i) => `<button type="button" role="tab" aria-label="${escapeHtml(sl.label)}" data-hero-go="${i}" class="${i === hero.index ? "is-on" : ""}" aria-selected="${i === hero.index}"></button>`).join("");
+        dots.hidden = hero.slides.length < 2;
+      }
+
+      // Photos load only when their slide is next (the first one at once).
+      function heroLoad(i) {
+        const el = hero.els[i];
+        if (!el || el.dataset.loaded) return;
+        el.dataset.loaded = "1";
+        if (el.querySelector("video")) return;
+        const img = new Image();
+        img.onload = () => { el.style.backgroundImage = `url("${hero.slides[i].src}")`; };
+        img.src = hero.slides[i].src;
+      }
+
+      function heroShow(i) {
+        clearTimeout(hero.timer);
+        hero.index = (i + hero.slides.length) % hero.slides.length;
+        heroLoad(hero.index);
+        heroLoad((hero.index + 1) % hero.slides.length);
+        hero.els.forEach((el, k) => {
+          el.classList.toggle("active", k === hero.index);
+          const v = el.querySelector("video");
+          if (v && k !== hero.index) v.pause();
         });
+        const sl = hero.slides[hero.index];
+        const words = document.querySelector("[data-hero-words]");
+        words.classList.remove("is-in"); void words.offsetWidth; words.classList.add("is-in");
+        document.querySelector("[data-hero-title]").innerHTML = sl.titleHtml;
+        document.querySelector("[data-hero-sub]").textContent = sl.sub;
+        const sell = document.querySelector("[data-hero-sell]");
+        sell.textContent = sl.sell;
+        const browse = document.querySelector("[data-browse]");
+        browse.textContent = sl.browse;
+        browse.href = sl.browseHref;
+        document.querySelectorAll("[data-hero-dots] button").forEach((d, k) => { d.classList.toggle("is-on", k === hero.index); d.setAttribute("aria-selected", String(k === hero.index)); });
+        const v = hero.els[hero.index].querySelector("video");
+        if (v) {
+          v.currentTime = 0;
+          const playing = v.play();
+          if (playing && playing.catch) playing.catch(() => {});
+        }
+        if (!hero.reduce && hero.slides.length > 1) hero.timer = setTimeout(() => heroShow(hero.index + 1), v ? HERO_VIDEO_MS : HERO_PHOTO_MS);
+      }
+
+      function initHero() {
+        hero.reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const intro = HERO_SLIDES[0];
+        hero.slides = [{
+          label: "Livestock marketplace",
+          titleHtml: `Trade on Zambia's Number&nbsp;1 <span class="hero-accent">Livestock Marketplace</span>`,
+          sub: "Find all kinds of livestock and farm supplies from farmers across Zambia.",
+          sell: "Sell on Frontier",
+          browse: "Browse Listings",
+          browseHref: "#listings",
+          video: hero.reduce ? null : intro.video,
+          src: intro.src,
+          alt: intro.alt,
+        }];
+        const host = document.getElementById("hero-slides");
+        host.innerHTML = "";
+        hero.els = hero.slides.map((sl, i) => host.appendChild(heroSlideEl(sl, i === 0)));
+        heroPaintDots();
+        document.querySelector("[data-hero-dots]").addEventListener("click", (e) => {
+          const b = e.target.closest("[data-hero-go]");
+          if (b) heroShow(Number(b.dataset.heroGo));
+        });
+        // Browse: livestock filters the listings below; supplies open their page.
         document.querySelector("[data-browse]").addEventListener("click", (e) => {
+          const sl = hero.slides[hero.index];
+          if (sl.dept) return;
           e.preventDefault();
+          if (sl.animalId && typeof window.siteNavPick === "function") window.siteNavPick(sl.animalId, null);
           document.getElementById("listings").scrollIntoView({ behavior: "smooth" });
         });
-        show(0);
+        heroShow(0);
+      }
+
+      // Once the categories are loaded: a slide for each.
+      function heroAddCategories() {
+        const own = HERO_SLIDES.filter((s) => !s.video);
+        let next = 0;
+        const photoFor = (photo) => photo || (own.length ? own[next++ % own.length].src : HERO_SLIDES[0].src);
+        const added = [];
+        animals.forEach((a) => added.push({
+          label: a.name,
+          titleHtml: `Buy &amp; Sell <span class="hero-accent">${escapeHtml(a.name)}</span>`,
+          sub: a.description || `${a.name} from farmers across Zambia.`,
+          sell: `Sell ${a.name}`,
+          browse: `Browse ${a.name}`,
+          browseHref: `/?animal_id=${a.id}#listings`,
+          animalId: a.id,
+          src: photoFor(a.image_path || a.cover_image),
+          alt: a.name,
+        }));
+        ["feed", "manure", "equipment"].forEach((k) => {
+          const types = feedTypes.filter((t) => t.kind === k);
+          if (!types.length) return;
+          const pic = (types.find((t) => t.image_path) || {}).image_path || (types.find((t) => t.cover_image) || {}).cover_image;
+          added.push({
+            label: KIND_NAMES[k],
+            titleHtml: `Shop <span class="hero-accent">${escapeHtml(KIND_NAMES[k])}</span>`,
+            sub: HERO_DEPT_LINES[k],
+            sell: `Sell ${KIND_NAMES[k]}`,
+            browse: `Browse ${KIND_NAMES[k]}`,
+            browseHref: `/feed?dept=${k}`,
+            dept: k,
+            src: photoFor(pic),
+            alt: KIND_NAMES[k],
+          });
+        });
+        if (!added.length) return;
+        const host = document.getElementById("hero-slides");
+        added.forEach((sl) => { hero.slides.push(sl); hero.els.push(host.appendChild(heroSlideEl(sl, false))); });
+        heroPaintDots();
+        heroLoad((hero.index + 1) % hero.slides.length);
+        // Now there's somewhere to go: start (or restart) the timer, without
+        // restarting the video that's playing.
+        if (!hero.reduce) {
+          clearTimeout(hero.timer);
+          hero.timer = setTimeout(() => heroShow(hero.index + 1), hero.els[hero.index].querySelector("video") ? HERO_VIDEO_MS : HERO_PHOTO_MS);
+        }
       }
 
       function renderCategoryTiles() {
@@ -321,8 +415,9 @@
         applyFilters({ scroll: true });
       });
 
+      let feedTypesReady = Promise.resolve();
       async function loadAnimals() {
-        loadFeedTypes();
+        feedTypesReady = loadFeedTypes();
         try {
           animals = (await apiRequest("/api/animals")).data;
         } catch (error) {
@@ -911,6 +1006,7 @@
         initHero();
         renderPartners();
         await loadAnimals();
+        feedTypesReady.then(heroAddCategories);
 
         const q = getQueryParams();
         if (q.animal_id) els.animal.value = q.animal_id;
