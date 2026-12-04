@@ -281,7 +281,7 @@ body.sf .site-footer-bottom, body.sf .site-footer-bottom p { font-size: 14px; }
   body.sf .has-site-nav .snav-tab { padding: 8px 10px !important; }
   body.sf .has-site-nav .site-nav { flex: 0 0 auto; }
 }
-@media (min-width: 1024px) and (max-width: 1399px) {
+@media (min-width: 1024px) and (max-width: 1239px) {
   body.sf .has-site-nav .site-topnav-name, body.sf .has-site-nav .site-brand-name { display: none !important; }
 }
 @media (min-width: 1024px) and (max-width: 1150px) {
@@ -313,3 +313,13 @@ body.sf .has-site-nav .snav-caret { font-size: 12px; }
 .hero-words.is-in { animation: hero-words-in .6s ease both; }
 @keyframes hero-words-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .hero-words.is-in { animation: none; } }
+
+/* The name beside the logo, in the brand gradient (forest to lime green, so
+   it reads on the white header). */
+body.sf .has-site-nav .site-topnav-name,
+body.sf .has-site-nav .site-brand-name,
+body.sf .snav-sheet-brand b {
+  background: linear-gradient(90deg, #14532d 0%, #166534 35%, #65a30d 100%);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  color: #166534 !important; font-weight: 800; letter-spacing: -.01em;
+}
