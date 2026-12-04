@@ -260,17 +260,17 @@ body.sf .site-footer-bottom, body.sf .site-footer-bottom p { font-size: 14px; }
 /* ---------- partners strip under the hero ---------- */
 .sf-partners { padding: 40px 0 12px; border-bottom: 1px solid var(--sf-line); }
 .sf-partners-title { text-align: center; font-size: 14px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--sf-muted); }
-.sf-partner-row { margin-top: 24px; padding-bottom: 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 28px 64px; }
-.sf-partner { display: grid; place-items: center; height: 84px; transition: transform .2s; }
+.sf-partner-row { margin-top: 20px; padding-bottom: 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 24px 56px; }
+.sf-partner { display: grid; place-items: center; height: 56px; transition: transform .2s; }
 .sf-partner:hover { transform: translateY(-2px); }
-.sf-partner img { max-height: 84px; max-width: 190px; width: auto; height: auto; object-fit: contain; }
-.sf-partner.is-square, .sf-partner.is-square img { height: 104px; max-height: 104px; }
+.sf-partner img { max-height: 56px; max-width: 130px; width: auto; height: auto; object-fit: contain; }
+.sf-partner.is-square, .sf-partner.is-square img { height: 70px; max-height: 70px; }
 @media (max-width: 640px) {
   .sf-partners { padding-top: 32px; }
   .sf-partner-row { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 16px; justify-items: center; }
-  .sf-partner { height: 64px; }
-  .sf-partner img { max-height: 64px; max-width: 140px; }
-  .sf-partner.is-square, .sf-partner.is-square img { height: 80px; max-height: 80px; }
+  .sf-partner { height: 44px; }
+  .sf-partner img { max-height: 44px; max-width: 110px; }
+  .sf-partner.is-square, .sf-partner.is-square img { height: 56px; max-height: 56px; }
 }
 
 /* Header with five tabs: the search box gives way first, then the name
