@@ -1,10 +1,24 @@
-// The home page hero: the grazing-cattle video, then Frontier's own photos
-// (`label` names the slide's dot). Saved in /images/hero/.
-const HERO_SLIDES = [
-  { label: "Cattle grazing", video: "/images/hero/hero-reel-1.mp4", src: "/images/hero/hero-reel-1.webp", alt: "Video of cattle grazing in a meadow in the evening light" },
-  { label: "Jersey heifer", src: "/images/hero/slide-jersey-heifer.webp", alt: "A Jersey heifer with an ear tag grazing beside a wooden fence" },
-  { label: "Jersey herd", src: "/images/hero/slide-jersey-herd.webp", alt: "A herd of Jersey heifers on green pasture" },
-];
+// The home page hero. It opens with the grazing-cattle video; then each
+// category below that has photos gets its own slide (with its own headline
+// and buttons, in index.html). A category with several photos shows the
+// next one each time its slide comes round. Add photos to
+// /images/hero/ and list them here; a category with none is left out.
+const HERO_VIDEO = { video: "/images/hero/hero-reel-1.mp4", src: "/images/hero/hero-reel-1.webp", alt: "Video of cattle grazing in a meadow in the evening light" };
+const HERO_CATEGORY_PHOTOS = {
+  cattle: [
+    { src: "/images/hero/slide-jersey-heifer.webp", alt: "A Jersey heifer with an ear tag grazing beside a wooden fence" },
+    { src: "/images/hero/slide-jersey-herd.webp", alt: "A herd of Jersey heifers on green pasture" },
+  ],
+  // The photos below are from Unsplash (free to use under the Unsplash License).
+  goats: [{ src: "/images/hero/slide-goats.webp", alt: "Goats resting in a farmyard" }],
+  sheep: [{ src: "/images/hero/slide-sheep.webp", alt: "Sheep grazing on a green hillside" }],
+  pigs: [{ src: "/images/hero/slide-pigs.webp", alt: "Two pigs looking over a pen fence" }],
+  poultry: [{ src: "/images/hero/slide-poultry.webp", alt: "Brown hens on green grass" }],
+  pets: [{ src: "/images/hero/slide-pets.webp", alt: "A young dog sitting outside a fenced yard" }],
+  feed: [{ src: "/images/hero/slide-feed.webp", alt: "Round hay bales in a harvested field at sunset" }],
+  manure: [{ src: "/images/hero/slide-manure.webp", alt: "Hands sorting compost in a wooden bin" }],
+  equipment: [{ src: "/images/hero/slide-equipment.webp", alt: "A red tractor ploughing a field" }],
+};
 
 const ANIMAL_PHOTOS = {
   cattle: { src: () => unsplashUrl("photo-1735837844277-e1206881f9c9", 900, 675), alt: "A herd of cattle beside water" },

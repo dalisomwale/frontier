@@ -236,29 +236,28 @@
       // The hero: one slide per category on the site. First the whole
       // marketplace (the cattle video), then each livestock type and each
       // farm supplies department, from the same lists admin manages. Each
-      // slide has its own title, line, Sell and Browse buttons and picture:
-      // the category's photo from admin, else one from its listings, else
-      // one of Frontier's own photos (HERO_SLIDES in livestock.js).
+      // slide has its own title, line, Sell and Browse buttons and its own
+      // photos (HERO_CATEGORY_PHOTOS in livestock.js).
       // With reduced motion: no autoplay; the dots still change slides.
       const HERO_PHOTO_MS = 6000;
       const HERO_VIDEO_MS = 9000;
-      // Each category's headline (the [accent] part is highlighted) and line,
-      // matched by name; a category added later in admin gets the default.
+      // Each category's slide: headline (the [accent] part is highlighted)
+      // and line, action-led; a category added later gets the default.
       const HERO_COPY = [
-        [/cattle|cow|dairy|beef/i, ["Dairy & Beef Cattle from [Trusted Farmers]", "Heifers, cows, steers and bulls from verified sellers across Zambia, ready for your farm."]],
-        [/goat/i, ["Hardy Goats That [Grow Your Herd]", "Meat, dairy and breeding goats from verified farmers, ready to thrive in Zambian conditions."]],
-        [/sheep|lamb/i, ["Quality Sheep for [Meat, Wool & Breeding]", "Ewes, rams and lambs from verified farmers across Zambia."]],
-        [/pig|swine/i, ["Fast-Growing Pigs from [Proven Breeders]", "Weaners, growers and breeding stock from verified pig farmers near you."]],
-        [/poultry|chicken|hen/i, ["Layers, Broilers & Chicks [Ready to Thrive]", "Day-old chicks, point-of-lay hens and broilers from trusted poultry farmers."]],
-        [/pet|dog|cat/i, ["Find a Loyal [New Companion]", "Dogs, cats, rabbits and more, from caring owners and breeders."]],
-        [/^feed$/, ["Feed That Keeps Your [Animals Thriving]", "Quality feed, hay and fodder by the bag, bale or tonne, delivered to your farm."]],
-        [/^manure$/, ["Rich Manure & Compost for [Healthier Soil]", "Bagged or bulk manure and compost, delivered by the tonne or truck load."]],
-        [/^equipment$/, ["Tools & Machines That [Work as Hard as You]", "New and used tractors, pumps and implements from sellers you can trust."]],
+        ["cattle", /cattle|cow|dairy|beef/i, ["Buy and Sell Cattle [the Easy Way]", "Pay with Airtel Money, MTN MoMo or card, and get your cattle delivered to your farm."]],
+        ["goats", /goat/i, ["Buy Goats Today, [Delivered to Your Farm]", "Order from verified farmers, pay safely online, and we arrange the transport."]],
+        ["sheep", /sheep|lamb/i, ["Sell Your Sheep to [Buyers Nationwide]", "List in minutes, reach buyers in all 10 provinces, and get paid safely through Frontier."]],
+        ["pigs", /pig|swine/i, ["Buy and Sell Pigs [Without the Hassle]", "Weaners, growers and breeding stock, paid for safely and delivered to your farm."]],
+        ["poultry", /poultry|chicken|hen/i, ["Order Poultry [in a Few Clicks]", "Chicks, layers and broilers from verified farmers, paid with mobile money or card."]],
+        ["pets", /pet|dog|cat/i, ["Find Your Next Pet [in a Few Clicks]", "Browse dogs, cats and more, pay safely online, and collect or have them delivered."]],
+        ["feed", /^feed$/, ["Order Feed & Fodder [Straight to Your Farm]", "Buy by the bag, bale or tonne, pay with mobile money or card, and we deliver."]],
+        ["manure", /^manure$/, ["Get Manure & Compost [Delivered by the Load]", "Order bags or truck loads, pay safely online, and we bring it to your field."]],
+        ["equipment", /^equipment$/, ["Buy and Sell Farm Equipment [with Confidence]", "New and used machines from verified sellers, with safe payment and delivery arranged."]],
       ];
-      const heroCopy = (key, name, line) => {
-        const hit = HERO_COPY.find(([re]) => re.test(key));
-        const [title, sub] = hit ? hit[1] : [`Quality ${name} from [Farmers Across Zambia]`, line || `${name} from verified sellers across Zambia.`];
-        return { titleHtml: escapeHtml(title).replace(/\[(.+)\]/, '<span class="hero-accent">$1</span>'), sub };
+      const heroCopy = (key, name) => {
+        const hit = HERO_COPY.find(([, re]) => re.test(key));
+        const [title, sub] = hit ? hit[2] : [`Buy and Sell ${name} [the Easy Way]`, "Pay with mobile money or card, and get it delivered to your farm."];
+        return { photoKey: hit ? hit[0] : null, titleHtml: escapeHtml(title).replace(/\[(.+)\]/, '<span class="hero-accent">$1</span>'), sub };
       };
       const hero = { slides: [], els: [], index: 0, timer: null, reduce: false };
 
@@ -292,6 +291,14 @@
       function heroShow(i) {
         clearTimeout(hero.timer);
         hero.index = (i + hero.slides.length) % hero.slides.length;
+        const cur = hero.slides[hero.index];
+        if (cur.photos && cur.photos.length > 1 && cur.shown) {
+          cur.turn = (cur.turn + 1) % cur.photos.length;
+          cur.src = cur.photos[cur.turn].src;
+          hero.els[hero.index].setAttribute("aria-label", cur.photos[cur.turn].alt);
+          delete hero.els[hero.index].dataset.loaded;
+        }
+        cur.shown = true;
         heroLoad(hero.index);
         heroLoad((hero.index + 1) % hero.slides.length);
         hero.els.forEach((el, k) => {
@@ -321,7 +328,7 @@
 
       function initHero() {
         hero.reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        const intro = HERO_SLIDES[0];
+        const intro = HERO_VIDEO;
         hero.slides = [{
           label: "Livestock marketplace",
           titleHtml: `Trade on Zambia's Number&nbsp;1 <span class="hero-accent">Livestock Marketplace</span>`,
@@ -352,35 +359,29 @@
         heroShow(0);
       }
 
-      // Once the categories are loaded: a slide for each.
+      // Once the categories are loaded: a slide for each category that has
+      // photos (HERO_CATEGORY_PHOTOS in livestock.js), with its headline.
       function heroAddCategories() {
-        const own = HERO_SLIDES.filter((s) => !s.video);
-        let next = 0;
-        const photoFor = (photo) => photo || (own.length ? own[next++ % own.length].src : HERO_SLIDES[0].src);
         const added = [];
-        animals.forEach((a) => added.push({
-          label: a.name,
-          ...heroCopy(a.name, a.name, a.description),
+        const slideFor = (key, name, extra) => {
+          const copy = heroCopy(key, name);
+          const photos = (copy.photoKey && HERO_CATEGORY_PHOTOS[copy.photoKey]) || [];
+          if (!photos.length) return;
+          added.push({ label: name, ...copy, photos, turn: 0, src: photos[0].src, alt: photos[0].alt, ...extra });
+        };
+        animals.forEach((a) => slideFor(a.name, a.name, {
           sell: `Sell Your ${a.name}`,
           browse: `Shop ${a.name}`,
           browseHref: `/?animal_id=${a.id}#listings`,
           animalId: a.id,
-          src: photoFor(a.image_path || a.cover_image),
-          alt: a.name,
         }));
         ["feed", "manure", "equipment"].forEach((k) => {
-          const types = feedTypes.filter((t) => t.kind === k);
-          if (!types.length) return;
-          const pic = (types.find((t) => t.image_path) || {}).image_path || (types.find((t) => t.cover_image) || {}).cover_image;
-          added.push({
-            label: KIND_NAMES[k],
-            ...heroCopy(k, KIND_NAMES[k]),
+          if (!feedTypes.some((t) => t.kind === k)) return;
+          slideFor(k, KIND_NAMES[k], {
             sell: `Sell ${KIND_NAMES[k]}`,
             browse: `Shop ${KIND_NAMES[k]}`,
             browseHref: `/feed?dept=${k}`,
             dept: k,
-            src: photoFor(pic),
-            alt: KIND_NAMES[k],
           });
         });
         if (!added.length) return;
