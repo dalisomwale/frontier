@@ -10,13 +10,10 @@ const HERO_CATEGORY_PHOTOS = {
     { src: "/images/hero/slide-jersey-herd.webp", alt: "A herd of Jersey heifers on green pasture" },
   ],
   // The photos below are from Unsplash (free to use under the Unsplash License).
-  goats: [{ src: "/images/hero/slide-goats.webp", alt: "A brown, black and white goat looking at the camera in a farmyard" }],
-  sheep: [{ src: "/images/hero/slide-sheep.webp", alt: "A flock of sheep in a green field facing the camera" }],
   pigs: [{ src: "/images/hero/slide-pigs.webp", alt: "Two pigs looking over a pen fence" }],
   poultry: [{ src: "/images/hero/slide-poultry.webp", alt: "Brown hens on green grass" }],
   pets: [{ src: "/images/hero/slide-pets.webp", alt: "A young dog sitting outside a fenced yard" }],
   feed: [{ src: "/images/hero/slide-feed.webp", alt: "Round hay bales in a harvested field at sunset" }],
-  manure: [{ src: "/images/hero/slide-manure.webp", alt: "Hands holding rich, dark compost" }],
   equipment: [{ src: "/images/hero/slide-equipment.webp", alt: "A green tractor in a ploughed field at dusk" }],
 };
 
