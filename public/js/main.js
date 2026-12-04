@@ -603,9 +603,12 @@ function fitPageHero(again = true) {
   // banner: the banner starts under it, behind the menu bar.
   const bar = document.querySelector(".sf-topbar");
   const barH = bar ? bar.getBoundingClientRect().bottom + window.scrollY : 0;
+  // On the public site the header is a solid white bar: the banner starts at
+  // its bottom edge instead of behind it.
+  const under = document.querySelector('link[href="/css/storefront.css"]') && nav ? nav.offsetHeight : 0;
   const top = loose
-    ? (nav ? nav.offsetHeight : 0)
-    : b.top + window.scrollY + parseFloat(cs.paddingTop) - barH;
+    ? (nav ? nav.offsetHeight : 0) - under
+    : b.top + window.scrollY + parseFloat(cs.paddingTop) - barH - under;
   const left = b.left + parseFloat(cs.paddingLeft);
   const right = b.right - parseFloat(cs.paddingRight);
   const w = document.documentElement.clientWidth;
