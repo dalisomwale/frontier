@@ -242,10 +242,23 @@
       // With reduced motion: no autoplay; the dots still change slides.
       const HERO_PHOTO_MS = 6000;
       const HERO_VIDEO_MS = 9000;
-      const HERO_DEPT_LINES = {
-        feed: "Animal feed, hay and fodder by the bag, bale or tonne.",
-        manure: "Manure and compost by the bag, tonne or truck load.",
-        equipment: "New and used machines, pumps and implements for your farm.",
+      // Each category's headline (the [accent] part is highlighted) and line,
+      // matched by name; a category added later in admin gets the default.
+      const HERO_COPY = [
+        [/cattle|cow|dairy|beef/i, ["Dairy & Beef Cattle from [Trusted Farmers]", "Heifers, cows, steers and bulls from verified sellers across Zambia, ready for your farm."]],
+        [/goat/i, ["Hardy Goats That [Grow Your Herd]", "Meat, dairy and breeding goats from verified farmers, ready to thrive in Zambian conditions."]],
+        [/sheep|lamb/i, ["Quality Sheep for [Meat, Wool & Breeding]", "Ewes, rams and lambs from verified farmers across Zambia."]],
+        [/pig|swine/i, ["Fast-Growing Pigs from [Proven Breeders]", "Weaners, growers and breeding stock from verified pig farmers near you."]],
+        [/poultry|chicken|hen/i, ["Layers, Broilers & Chicks [Ready to Thrive]", "Day-old chicks, point-of-lay hens and broilers from trusted poultry farmers."]],
+        [/pet|dog|cat/i, ["Find a Loyal [New Companion]", "Dogs, cats, rabbits and more, from caring owners and breeders."]],
+        [/^feed$/, ["Feed That Keeps Your [Animals Thriving]", "Quality feed, hay and fodder by the bag, bale or tonne, delivered to your farm."]],
+        [/^manure$/, ["Rich Manure & Compost for [Healthier Soil]", "Bagged or bulk manure and compost, delivered by the tonne or truck load."]],
+        [/^equipment$/, ["Tools & Machines That [Work as Hard as You]", "New and used tractors, pumps and implements from sellers you can trust."]],
+      ];
+      const heroCopy = (key, name, line) => {
+        const hit = HERO_COPY.find(([re]) => re.test(key));
+        const [title, sub] = hit ? hit[1] : [`Quality ${name} from [Farmers Across Zambia]`, line || `${name} from verified sellers across Zambia.`];
+        return { titleHtml: escapeHtml(title).replace(/\[(.+)\]/, '<span class="hero-accent">$1</span>'), sub };
       };
       const hero = { slides: [], els: [], index: 0, timer: null, reduce: false };
 
@@ -347,10 +360,9 @@
         const added = [];
         animals.forEach((a) => added.push({
           label: a.name,
-          titleHtml: `Buy &amp; Sell <span class="hero-accent">${escapeHtml(a.name)}</span>`,
-          sub: a.description || `${a.name} from farmers across Zambia.`,
-          sell: `Sell ${a.name}`,
-          browse: `Browse ${a.name}`,
+          ...heroCopy(a.name, a.name, a.description),
+          sell: `Sell Your ${a.name}`,
+          browse: `Shop ${a.name}`,
           browseHref: `/?animal_id=${a.id}#listings`,
           animalId: a.id,
           src: photoFor(a.image_path || a.cover_image),
@@ -362,10 +374,9 @@
           const pic = (types.find((t) => t.image_path) || {}).image_path || (types.find((t) => t.cover_image) || {}).cover_image;
           added.push({
             label: KIND_NAMES[k],
-            titleHtml: `Shop <span class="hero-accent">${escapeHtml(KIND_NAMES[k])}</span>`,
-            sub: HERO_DEPT_LINES[k],
+            ...heroCopy(k, KIND_NAMES[k]),
             sell: `Sell ${KIND_NAMES[k]}`,
-            browse: `Browse ${KIND_NAMES[k]}`,
+            browse: `Shop ${KIND_NAMES[k]}`,
             browseHref: `/feed?dept=${k}`,
             dept: k,
             src: photoFor(pic),
