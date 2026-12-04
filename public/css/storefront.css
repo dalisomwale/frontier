@@ -281,9 +281,7 @@ body.sf .site-footer-bottom, body.sf .site-footer-bottom p { font-size: 14px; }
   body.sf .has-site-nav .snav-tab { padding: 8px 10px !important; }
   body.sf .has-site-nav .site-nav { flex: 0 0 auto; }
 }
-@media (min-width: 1024px) and (max-width: 1239px) {
-  body.sf .has-site-nav .site-topnav-name, body.sf .has-site-nav .site-brand-name { display: none !important; }
-}
+
 @media (min-width: 1024px) and (max-width: 1150px) {
   body.sf .has-site-nav .snav-tab { padding: 8px 7px !important; font-size: 15.5px !important; }
 }
@@ -322,4 +320,30 @@ body.sf .snav-sheet-brand b {
   background: linear-gradient(90deg, #14532d 0%, #166534 35%, #65a30d 100%);
   -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
   color: #166534 !important; font-weight: 800; letter-spacing: -.01em;
+}
+
+/* No round logo in the header: the gradient name is the brand, on every
+   screen size. */
+body.sf .has-site-nav .brand-mark-full { display: none !important; }
+body.sf .has-site-nav .site-topnav-name,
+body.sf .has-site-nav .site-brand-name { display: block !important; white-space: nowrap; font-size: 20px; }
+@media (min-width: 1024px) and (max-width: 1150px) {
+  body.sf .has-site-nav .site-topnav-name, body.sf .has-site-nav .site-brand-name { font-size: 16.5px; }
+  body.sf .has-site-nav .snav-tab { padding: 8px 6px !important; font-size: 15px !important; }
+  body.sf .site-header-home.has-site-nav .site-search,
+  body.sf .has-site-nav .snav-barsearch { min-width: 110px !important; flex-basis: 170px !important; margin-left: 8px !important; }
+  body.sf .has-site-nav > div:first-child { padding-left: 20px !important; padding-right: 20px !important; }
+}
+@media (max-width: 1023px) {
+  body.sf .has-site-nav .site-topnav-name, body.sf .has-site-nav .site-brand-name { font-size: 17px; }
+}
+@media (max-width: 420px) {
+  body.sf .has-site-nav .site-topnav-name, body.sf .has-site-nav .site-brand-name { font-size: 15.5px; }
+}
+/* Narrow phones: the name takes the place of the search box (search is at
+   the top of the ☰ menu). */
+@media (max-width: 480px) {
+  body.sf .has-site-nav .snav-barsearch,
+  body.sf .site-header-home.has-site-nav .site-search { display: none !important; }
+  body.sf .has-site-nav .header-auth, body.sf .has-site-nav .header-auth-acc { margin-left: auto !important; }
 }
