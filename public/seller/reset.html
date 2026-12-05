@@ -59,6 +59,14 @@
         } catch (error) {
           alertBox.textContent = error.message;
           alertBox.classList.remove("hidden");
+          // An old or replaced link: offer a new one straight away.
+          if (/invalid or has expired/i.test(error.message)) {
+            const again = document.createElement("a");
+            again.href = "/seller/forgot";
+            again.className = "reset-again";
+            again.textContent = "Send me a new link";
+            alertBox.append(" ", again);
+          }
         }
       });
     </script>

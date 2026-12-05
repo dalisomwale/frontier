@@ -14,7 +14,6 @@ const HERO_CATEGORY_PHOTOS = {
   poultry: [{ src: "/images/hero/slide-poultry.webp", alt: "Brown hens on green grass" }],
   pets: [{ src: "/images/hero/slide-pets.webp", alt: "A young dog sitting outside a fenced yard" }],
   feed: [{ src: "/images/hero/slide-feed.webp", alt: "Round hay bales in a harvested field at sunset" }],
-  equipment: [{ src: "/images/hero/slide-equipment.webp", alt: "A green tractor in a ploughed field at dusk" }],
 };
 
 const ANIMAL_PHOTOS = {

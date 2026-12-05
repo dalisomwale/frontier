@@ -8177,3 +8177,9 @@ body:has(#checkout-form) { background: #f7f6f0; }
 #checkout-form .cart-summary .co-terms-box a { color: #d9f99d !important; }
 #checkout-form .cart-summary .co-terms-box input { accent-color: #bef264; }
 #checkout-form .cart-summary .field-error { color: #fecaca; }
+
+/* "Send me a new link" under an expired password link message */
+.reset-again { display: inline-block; margin-left: 4px; font-weight: 700; color: #166534; text-decoration: underline; text-underline-offset: 3px; }
+/* The confirm-email banner hides once the email is confirmed (its flex
+   layout must not override [hidden]). */
+#verify-banner[hidden] { display: none !important; }

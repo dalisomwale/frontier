@@ -25,7 +25,8 @@ const passwordRules = require("../../public/js/password-rules");
 const router = express.Router();
 const DUMMY_HASH = bcrypt.hashSync("frontier-buyer-timing-guard", 12);
 const REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
-const RESET_HOURS = 1;
+// Reset links last a day, so an email opened later still works.
+const RESET_HOURS = 24;
 const VERIFY_DAYS = 7;
 const BUYER_FIELDS = "id, full_name, email, phone, status, email_verified_at, created_at";
 
@@ -100,7 +101,12 @@ async function emailTaken(email, exceptId = 0) {
 async function newToken(buyerId, purpose, hours) {
   const token = crypto.randomBytes(32).toString("hex");
   const hash = crypto.createHash("sha256").update(token).digest("hex");
-  await pool.query("DELETE FROM buyer_tokens WHERE (buyer_id = ? AND purpose = ?) OR expires_at < NOW()", [buyerId, purpose]);
+  // Password links: earlier ones stay valid until they expire (or the
+  // password is changed), so asking twice and opening the first email still
+  // works. Email-confirmation links: only the newest counts (the address may
+  // have changed since the earlier one was sent).
+  if (purpose === "reset") await pool.query("DELETE FROM buyer_tokens WHERE expires_at < NOW()");
+  else await pool.query("DELETE FROM buyer_tokens WHERE (buyer_id = ? AND purpose = ?) OR expires_at < NOW()", [buyerId, purpose]);
   await pool.query(
     "INSERT INTO buyer_tokens (buyer_id, purpose, token_hash, expires_at) VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL ? HOUR))",
     [buyerId, purpose, hash, hours],
@@ -212,7 +218,7 @@ router.post("/auth/forgot", async (req, res, next) => {
         heading: "Reset your password",
         paragraphs: [
           `Hi ${String(buyer.full_name).split(/\s+/)[0]},`,
-          `Use the button below to choose a new password. The link works for ${RESET_HOURS} hour.`,
+          `Use the button below to choose a new password. The link works for ${RESET_HOURS} hours.`,
           "If you didn't ask for this, you can ignore this email.",
         ],
         button: { label: "Choose a new password", url: appUrl(`/account/reset?token=${token}`) },

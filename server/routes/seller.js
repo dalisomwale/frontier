@@ -28,7 +28,8 @@ const DUMMY_HASH = bcrypt.hashSync("frontier-seller-timing-guard", 12);
 const passwordRules = require("../../public/js/password-rules");
 // "Keep me signed in": 30 days on that device; otherwise until the browser closes.
 const REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
-const RESET_HOURS = 1;
+// Reset links last a day, so an email opened later still works.
+const RESET_HOURS = 24;
 
 const SELLER_FIELDS = `id, name, business_name, phone, email, province, address, status,
   account_status, account_note, approved_at, created_at, pickup_district, pickup_address, pickup_lat, pickup_lng`;
@@ -237,7 +238,8 @@ router.post("/auth/forgot", async (req, res, next) => {
     if (seller) {
       const token = crypto.randomBytes(32).toString("hex");
       const hash = crypto.createHash("sha256").update(token).digest("hex");
-      await pool.query("DELETE FROM seller_password_resets WHERE seller_id = ? OR expires_at < NOW()", [seller.id]);
+      // Earlier links stay valid until they expire or the password is changed.
+      await pool.query("DELETE FROM seller_password_resets WHERE expires_at < NOW()");
       await pool.query(
         `INSERT INTO seller_password_resets (seller_id, token_hash, expires_at)
          VALUES (?, ?, DATE_ADD(NOW(), INTERVAL ${RESET_HOURS} HOUR))`,
@@ -249,7 +251,7 @@ router.post("/auth/forgot", async (req, res, next) => {
         heading: "Reset your password",
         paragraphs: [
           `Hi ${seller.name},`,
-          `Use the button below to choose a new password. The link works for ${RESET_HOURS} hour.`,
+          `Use the button below to choose a new password. The link works for ${RESET_HOURS} hours.`,
           "If you didn't ask for this, you can ignore this email.",
         ],
         button: { label: "Choose a new password", url: appUrl(`/seller/reset?token=${token}`) },

@@ -29,7 +29,8 @@ const zambiaDistricts = require("../../public/js/zambia-districts");
 const router = express.Router();
 const DUMMY_HASH = bcrypt.hashSync("frontier-transport-timing-guard", 12);
 const REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
-const RESET_HOURS = 1;
+// Reset links last a day, so an email opened later still works.
+const RESET_HOURS = 24;
 // Registration asks for the NRC and driver's licence (required) and a
 // passport (if any). The rest can be added later from the dashboard.
 const DOC_TYPES = { nrc: "NRC", drivers_licence: "Driver's licence", passport: "Passport", permit: "Transport permit", registration: "Business registration", insurance: "Insurance", licence: "Driving / transport licence", id: "National ID / passport", other: "Other" };
@@ -406,13 +407,14 @@ router.post("/auth/forgot", async (req, res, next) => {
     if (p) {
       const token = crypto.randomBytes(32).toString("hex");
       const hash = crypto.createHash("sha256").update(token).digest("hex");
-      await pool.query("DELETE FROM transport_provider_resets WHERE provider_id = ? OR expires_at < NOW()", [p.id]);
+      // Earlier links stay valid until they expire or the password is changed.
+      await pool.query("DELETE FROM transport_provider_resets WHERE expires_at < NOW()");
       await pool.query("INSERT INTO transport_provider_resets (provider_id, token_hash, expires_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL ? HOUR))", [p.id, hash, RESET_HOURS]);
       const mail = await sendEmail({
         to: p.email,
         subject: "Reset your Frontier transport password",
         heading: "Reset your password",
-        paragraphs: [`Hi ${String(p.contact_person || p.name).split(/\s+/)[0]},`, `Use the button below to choose a new password. The link works for ${RESET_HOURS} hour.`, "If you didn't ask for this, you can ignore this email."],
+        paragraphs: [`Hi ${String(p.contact_person || p.name).split(/\s+/)[0]},`, `Use the button below to choose a new password. The link works for ${RESET_HOURS} hours.`, "If you didn't ask for this, you can ignore this email."],
         button: { label: "Choose a new password", url: appUrl(`/transport/reset?token=${token}`) },
       });
       const failed = resetEmailFailed(mail);
@@ -1251,7 +1253,7 @@ router.get("/events", requireProvider, (req, res) => notifications.subscribeProv
 async function passwordLink(providerId, hours = 72) {
   const token = crypto.randomBytes(32).toString("hex");
   const hash = crypto.createHash("sha256").update(token).digest("hex");
-  await pool.query("DELETE FROM transport_provider_resets WHERE provider_id = ? OR expires_at < NOW()", [providerId]);
+  await pool.query("DELETE FROM transport_provider_resets WHERE expires_at < NOW()");
   await pool.query("INSERT INTO transport_provider_resets (provider_id, token_hash, expires_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL ? HOUR))", [providerId, hash, hours]);
   return appUrl(`/transport/reset?token=${token}`);
 }
