@@ -62,7 +62,9 @@ app.use(
         "script-src-attr": ["'unsafe-inline'"],
         "style-src": ["'self'", "'unsafe-inline'"],
         "img-src": ["'self'", "data:", "blob:", "https://images.unsplash.com", MAP_TILE_ORIGIN, ...(GOOGLE_BROWSER_KEY ? [GOOGLE_TILES] : [])],
-        "connect-src": ["'self'", ...(GOOGLE_BROWSER_KEY ? [GOOGLE_TILES] : [])],
+        // Google: map tiles, and the Geolocation API (an approximate position
+        // when the device can't give one).
+        "connect-src": ["'self'", ...(GOOGLE_BROWSER_KEY ? [GOOGLE_TILES, "https://www.googleapis.com"] : [])],
         // Lipila's secure card form can be shown inside the checkout page.
         "frame-src": ["'self'", "https:", ...(isProduction ? [] : ["http://127.0.0.1:*"])],
         "upgrade-insecure-requests": isProduction ? [] : null,

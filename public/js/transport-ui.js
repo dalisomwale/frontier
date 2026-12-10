@@ -52,6 +52,34 @@ async function trMapConfig() {
   }
   return trMapCfg;
 }
+// Google Geolocation API: an approximate position (from the internet
+// connection and the Wi-Fi networks Google knows), for when the device
+// can't give one (location refused, switched off, or no fix in time).
+// Uses the browser map key, which needs "Geolocation API" allowed on it in
+// Google Cloud. Only a position inside Zambia is used. -> { lat, lng, acc } or null.
+const TR_ZAMBIA_BOUNDS = { south: -18.2, north: -8.1, west: 21.9, east: 33.8 };
+async function trApproxLocation() {
+  const cfg = await trMapConfig();
+  const key = cfg.google && cfg.google.key;
+  if (!key) return null;
+  try {
+    const r = await fetch(`https://www.googleapis.com/geolocation/v1/geolocate?key=${encodeURIComponent(key)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ considerIp: true }),
+    });
+    if (!r.ok) return null;
+    const d = await r.json();
+    const lat = d && d.location && Number(d.location.lat);
+    const lng = d && d.location && Number(d.location.lng);
+    const b = TR_ZAMBIA_BOUNDS;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < b.south || lat > b.north || lng < b.west || lng > b.east) return null;
+    return { lat, lng, acc: Math.max(Number(d.accuracy) || 5000, 100), n: 1, approx: true };
+  } catch {
+    return null;
+  }
+}
+
 const ZAMBIA_CENTER = [-13.4, 27.8];
 const TR_START_CENTER = [-15.4167, 28.2833]; // Lusaka
 
@@ -430,9 +458,21 @@ async function trPointPicker(holder, opts = {}) {
     good.forEach((f) => { const k = 1 / (f.acc * f.acc); w += k; lat += f.lat * k; lng += f.lng * k; });
     return { lat: lat / w, lng: lng / w, acc: best, n: good.length };
   };
+  // No position from the device: put the pin in the approximate area from
+  // Google (if it can tell), else explain why.
+  const fallBack = async (why) => {
+    const approx = await trApproxLocation();
+    if (approx && !["drag", "tap"].includes(placedBy)) {
+      lastZoomTier = null;
+      showFix(approx, true);
+      showNotification("We couldn't get your exact position, so the pin is in your approximate area. Drag it to the exact spot.", "warning");
+      return;
+    }
+    showNotification(why, "error");
+  };
   const locate = (btn) => {
-    if (!window.isSecureContext) return showNotification("Your location can only be used on the secure (https) address of the site. Place the pin on the map instead.", "error");
-    if (!navigator.geolocation) return showNotification("This browser can't share your location. Place the pin on the map instead.", "error");
+    if (!window.isSecureContext) return fallBack("Your location can only be used on the secure (https) address of the site. Place the pin on the map instead.");
+    if (!navigator.geolocation) return fallBack("This browser can't share your location. Place the pin on the map instead.");
     const label = btn.innerHTML;
     btn.disabled = true;
     const wide = "locateBtn" in btn.dataset;
@@ -494,15 +534,15 @@ async function trPointPicker(holder, opts = {}) {
           2: "Your device couldn't work out where it is. Turn on location (GPS) in your phone's settings, or place the pin on the map.",
           3: "Finding your location took too long. Step outside or near a window and try again, or place the pin on the map.",
         }[err.code] || "We couldn't get your location. Place the pin on the map instead.";
-        showNotification(why, "error");
+        fallBack(why);
       },
       { enableHighAccuracy: true, maximumAge: 0, timeout: 45000 },
     );
     const noFix = () => {
       finish();
-      showNotification(phone
+      fallBack(phone
         ? "Your phone couldn't work out where it is. Turn on location (GPS) and Precise Location for your browser, then try again, or place the pin on the map."
-        : "This device couldn't work out where it is. Use your phone, or place the pin on the map.", "error");
+        : "This device couldn't work out where it is. Use your phone, or place the pin on the map.");
     };
     // Nothing at all after 15 s with the device saying it can't tell: stop.
     setTimeout(() => { if (!done && !fixes.length && unavailable) noFix(); }, 15000);
