@@ -15,7 +15,7 @@ const show = (rows) => (rows.length ? rows.slice(0, 4).map((r) => `    ${r.label
 (async () => {
   const name = routing.geocoderName();
   console.log(`Searching: "${q}"\n`);
-  console.log(`Main geocoder: ${name === "photon" || !name ? "none set up (ROUTING_PROVIDER ors/google, or NOMINATIM_URL)" : name}`);
+  console.log(`Main geocoder: ${name === "photon" || !name ? "none set up (GOOGLE_MAPS_API_KEY, GEOCODER, ROUTING_PROVIDER ors/google, or NOMINATIM_URL)" : name}`);
   if (name && name !== "photon") {
     const saved = process.env.PLACE_SEARCH_FALLBACK;
     process.env.PLACE_SEARCH_FALLBACK = "off";

@@ -407,20 +407,36 @@ const plain = (s) => String(s || "").replace(/\s+(province|district)$/i, "").tri
 const provinceOfName = (s) => zambia.province(plain(s));
 const districtIn = (province, s) => (province ? zambia.match(province, plain(s)) : null);
 
-function geocoderName() {
-  if (process.env.NOMINATIM_URL) return "nominatim";
+// Which service finds the places people type. Its own choice, separate from
+// what works out road routes (ROUTING_PROVIDER):
+//   GEOCODER=google|ors|nominatim   use that one (if its key / URL is set);
+//   otherwise Google whenever its server key is set (it knows Zambian
+//   suburbs, farms and landmarks best, reads plus codes and forgives
+//   misspellings), else NOMINATIM_URL, else the routing provider's search.
+function chosenGeocoder() {
+  const want = String(process.env.GEOCODER || "").trim().toLowerCase();
+  const has = {
+    google: Boolean(String(process.env.GOOGLE_MAPS_API_KEY || "").trim()),
+    ors: Boolean(String(process.env.ORS_API_KEY || "").trim()),
+    nominatim: Boolean(String(process.env.NOMINATIM_URL || "").trim()),
+  };
+  if (has[want]) return want;
+  if (has.google) return "google";
+  if (has.nominatim) return "nominatim";
   const name = provider();
-  if (name === "ors" || name === "google") return name;
-  return fallbackOn() ? "photon" : null;
+  return name === "ors" || name === "google" ? name : null;
 }
-// The OpenStreetMap backup. Off by default with Google (everything on the
-// maps then comes from Google, as its terms expect); PLACE_SEARCH_FALLBACK=on
-// turns it on anyway, =off turns it off for the others.
+function geocoderName() {
+  return chosenGeocoder() || (fallbackOn() ? "photon" : null);
+}
+// The OpenStreetMap backup. Off by default with Google search (everything on
+// the maps then comes from Google, as its terms expect); PLACE_SEARCH_FALLBACK
+// =on turns it on anyway, =off turns it off for the others.
 function fallbackOn() {
   const v = String(process.env.PLACE_SEARCH_FALLBACK || "").trim();
   if (/^(off|0|false|no)$/i.test(v)) return false;
   if (/^(on|1|true|yes)$/i.test(v)) return true;
-  return provider() !== "google";
+  return chosenGeocoder() !== "google";
 }
 
 // The main geocoder's last failure, logged at most every 10 minutes so the
