@@ -1,205 +1,129 @@
-// Admin dashboard insights: headline numbers and charts (Chart.js, self-hosted
-// in /vendor). Data: GET /api/admin/dashboard/insights?range=7d|30d|90d|12m
+// Admin > Dashboard: what needs doing, headline numbers against the period
+// before, sales over time, top businesses and the breakdowns.
+// Data: GET /api/admin/dashboard and /api/admin/dashboard/insights?range=
 (function () {
-  const C = {
-    leaf: "#166534",
-    green: "#4d7c0f",
-    lime: "#a3e635",
-    amber: "#f59e0b",
-    gold: "#facc15",
-    violet: "#8b5cf6",
-    red: "#ef4444",
-    teal: "#14b8a6",
-    slate: "#94a3b8",
-    grid: "#eef1ee",
-    ink: "#374151",
-    muted: "#6b7280",
-  };
-  // Chart colours must tell categories apart, so they go beyond the brand greens.
-  const PALETTE = [C.leaf, C.gold, C.teal, C.violet, C.amber, C.green, C.red, C.slate, "#d97706", "#0f1f12"];
-  const STATUS = {
-    new: ["New", C.teal],
-    confirmed: ["Awaiting payment", C.amber],
-    paid: ["Paid", C.green],
-    completed: ["Completed", C.leaf],
-    cancelled: ["Cancelled", C.slate],
-  };
-  const PAY = {
-    airtel: ["Airtel Money", "#dc2626"],
-    mtn: ["MTN MoMo", "#eab308"],
-    zamtel: ["Zamtel Kwacha", "#16a34a"],
-    card: ["Visa / Mastercard", C.violet],
-    bank_transfer: ["Bank transfer", C.slate],
-    mobile: ["Mobile money", C.teal],
-  };
+  const STATUS = { new: "New", confirmed: "Awaiting payment", paid: "Paid", completed: "Completed", cancelled: "Cancelled" };
+  const PAY = { airtel: "Airtel Money", mtn: "MTN MoMo", zamtel: "Zamtel Kwacha", card: "Visa / Mastercard", bank_transfer: "Bank transfer", mobile: "Mobile money" };
+  let range = "30d";
+  let owed = null;
+  let stats = null;
 
-  const money = (n) => `K ${Math.round(Number(n) || 0).toLocaleString("en-US")}`;
-  const compactMoney = (n) => {
-    const v = Number(n) || 0;
-    if (v >= 1e6) return `K ${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}M`;
-    if (v >= 1e3) return `K ${(v / 1e3).toFixed(v >= 1e4 ? 0 : 1)}k`;
-    return `K ${v}`;
-  };
-  const charts = {};
-
-  function setDefaults() {
-    if (!window.Chart) return false;
-    Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
-    Chart.defaults.font.size = 12;
-    Chart.defaults.color = C.muted;
-    Chart.defaults.plugins.legend.labels.boxWidth = 10;
-    Chart.defaults.plugins.legend.labels.boxHeight = 10;
-    Chart.defaults.plugins.legend.labels.usePointStyle = true;
-    Chart.defaults.plugins.tooltip.backgroundColor = "#10231a";
-    Chart.defaults.plugins.tooltip.padding = 10;
-    Chart.defaults.plugins.tooltip.cornerRadius = 8;
-    Chart.defaults.maintainAspectRatio = false;
-    return true;
+  function renderTasks() {
+    if (!stats) return;
+    const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+    const tasks = [
+      stats.pending_sellers && { href: "/admin/sellers?account=pending", n: stats.pending_sellers, title: plural(stats.pending_sellers, "seller to approve", "sellers to approve"), sub: "Registered online", hot: true },
+      stats.pending_listings && { href: "/admin/livestock?review=pending", n: stats.pending_listings, title: plural(stats.pending_listings, "listing to review", "listings to review"), sub: "Sent in by sellers", hot: true },
+      stats.new_orders && { href: "/admin/orders", n: stats.new_orders, title: plural(stats.new_orders, "new order", "new orders"), sub: "Check and confirm", hot: true },
+      stats.new_inquiries && { href: "/admin/inquiries?status=new", n: stats.new_inquiries, title: plural(stats.new_inquiries, "new inquiry", "new inquiries"), sub: "Waiting for a reply", hot: true },
+      owed && owed.amount > 0 && { href: "/admin/payouts", n: owed.sellers, title: `${AN.compact(owed.amount)} to pay out`, sub: plural(owed.sellers, "seller waiting", "sellers waiting"), money: true },
+      stats.failed_emails && { href: "/admin/inquiries", n: stats.failed_emails, title: plural(stats.failed_emails, "email failed", "emails failed"), sub: "Resend from Inquiries" },
+    ].filter(Boolean);
+    document.getElementById("tasks").innerHTML = tasks.length
+      ? `<div class="an-tasks">${tasks.map((t) => `<a href="${t.href}" class="an-task${t.hot ? " is-hot" : ""}${t.money ? " is-money" : ""}">
+          <span class="an-task-n">${t.n}</span><span class="min-w-0"><b>${escapeHtml(t.title)}</b><small>${escapeHtml(t.sub)}</small></span></a>`).join("")}</div>`
+      : `<div class="an-all-clear">${uiIcon("check")}All caught up: nothing is waiting for you.</div>`;
   }
 
-  function draw(id, config) {
-    const canvas = document.getElementById(id);
-    if (!canvas) return;
-    if (charts[id]) charts[id].destroy();
-    charts[id] = new Chart(canvas, config);
-  }
-
-  function emptyNote(id, show, text = "Nothing to show for this period yet.") {
-    const holder = document.getElementById(id)?.closest(".ins-chart");
-    if (!holder) return;
-    let note = holder.querySelector(".ins-empty");
-    if (show && !note) {
-      note = document.createElement("p");
-      note.className = "ins-empty";
-      holder.appendChild(note);
-    }
-    if (note) {
-      note.textContent = text;
-      note.hidden = !show;
-    }
-    holder.querySelector("canvas").style.visibility = show ? "hidden" : "visible";
-  }
-
-  // --- Headline numbers ------------------------------------------------------
   function renderKpis(d) {
     const c = d.current;
-    const kpis = [
-      { label: "Sales (paid)", value: c.sales >= 1e6 ? compactMoney(c.sales) : money(c.sales), title: money(c.sales), hint: `${c.sold} paid order${c.sold === 1 ? "" : "s"}` },
-      { label: "Orders", value: c.orders.toLocaleString(), hint: "" },
-      { label: "Inquiries", value: c.inquiries.toLocaleString(), hint: "" },
-      { label: "Average order", value: c.avg_order >= 1e6 ? compactMoney(c.avg_order) : money(c.avg_order), title: money(c.avg_order), hint: "" },
-    ];
-    document.getElementById("ins-kpis").innerHTML = kpis.map((k) => {
-      return `<div class="ins-kpi">
-        <p class="ins-kpi-label">${k.label}</p>
-        <p class="ins-kpi-value" title="${k.title || k.value}">${k.value}</p>
-        <p class="ins-kpi-foot"><span class="ins-kpi-hint">${k.hint}</span></p>
-      </div>`;
-    }).join("");
+    const p = d.previous;
+    const r = d.range;
+    document.getElementById("kpis").innerHTML = [
+      AN.kpi({ label: "Sales (paid)", value: AN.compact(c.revenue), title: AN.money(c.revenue), hero: true, foot: AN.delta(c.revenue, p.revenue, r, { money: true }) }),
+      AN.kpi({ label: "Paid orders", value: AN.int(c.paid_orders), foot: AN.delta(c.paid_orders, p.paid_orders, r) }),
+      AN.kpi({ label: "Average order", value: AN.compact(c.avg_order), title: AN.money(c.avg_order), foot: AN.delta(c.avg_order, p.avg_order, r, { money: true }) }),
+      AN.kpi({ label: "Listing visitors", value: AN.int(c.visitors), foot: AN.delta(c.visitors, p.visitors, r) }),
+      AN.kpi({ label: "Inquiries", value: AN.int(c.inquiries), foot: AN.delta(c.inquiries, p.inquiries, r) }),
+      AN.kpi({ label: "Visitors who bought", value: AN.pct(c.conversion), foot: `<span>${AN.int(c.buyers)} buyer${c.buyers === 1 ? "" : "s"}, ${AN.int(c.repeat_buyers)} came back</span>` }),
+    ].join("");
   }
 
-  // --- Charts -------------------------------------------------------------
-  const axis = (extra = {}) => ({ grid: { color: C.grid, drawTicks: false }, border: { display: false }, ticks: { padding: 6 }, ...extra });
-  const noGrid = (extra = {}) => ({ grid: { display: false }, border: { display: false }, ticks: { padding: 4, autoSkip: true, maxRotation: 0 }, ...extra });
+  function render(d) {
+    renderKpis(d);
+    owed = d.owed;
+    renderTasks();
 
-  function doughnut(id, rows, map, centerLabel) {
-    const data = rows.filter((r) => r.value > 0);
-    const total = data.reduce((s, r) => s + r.value, 0);
-    emptyNote(id, !total);
-    const label = (r) => (map[r.label] ? map[r.label][0] : r.label);
-    draw(id, {
-      type: "doughnut",
-      data: {
-        labels: data.map(label),
-        datasets: [{ data: data.map((r) => r.value), backgroundColor: data.map((r, i) => (map[r.label] ? map[r.label][1] : PALETTE[i % PALETTE.length])), borderColor: "#fff", borderWidth: 2, hoverOffset: 4 }],
-      },
-      options: {
-        cutout: "68%",
-        plugins: {
-          legend: { position: "bottom", labels: { padding: 12 } },
-          tooltip: { callbacks: { label: (ctx) => ` ${ctx.label}: ${ctx.parsed} (${Math.round((ctx.parsed / total) * 100)}%)` } },
-        },
-      },
-      plugins: [{
-        id: "center",
-        afterDraw(chart) {
-          if (!total) return;
-          const { ctx, chartArea } = chart;
-          const x = (chartArea.left + chartArea.right) / 2;
-          const y = (chartArea.top + chartArea.bottom) / 2;
-          ctx.save();
-          ctx.textAlign = "center";
-          ctx.fillStyle = "#111827";
-          ctx.font = `700 22px ${Chart.defaults.font.family}`;
-          ctx.fillText(String(total), x, y + 2);
-          ctx.fillStyle = C.muted;
-          ctx.font = `500 11px ${Chart.defaults.font.family}`;
-          ctx.fillText(centerLabel, x, y + 18);
-          ctx.restore();
-        },
-      }],
-    });
-  }
+    document.getElementById("sales-sub").textContent = `Paid orders, by the ${d.bucket === "month" ? "month" : d.bucket === "week" ? "week" : "day"} they were paid`;
+    AN.timeChart("ch-sales", d.series, d.bucket, [{ key: "revenue", label: "Sales", color: AN.C.green, money: true }], { empty: "No paid orders in this period yet." });
 
-  function renderCharts(d) {
-    doughnut("ch-status", d.orders_by_status, STATUS, "orders");
-    doughnut("ch-pay", d.payments, PAY, "orders");
+    document.getElementById("top-sellers").innerHTML = AN.bars(
+      d.top_sellers.map((s) => ({ label: s.name, value: s.revenue, text: AN.compact(s.revenue), sub: `${s.orders} order${s.orders === 1 ? "" : "s"}`, href: `/admin/analytics?id=${s.id}` })),
+      { empty: "No business has made a sale in this period yet." },
+    );
 
-    // Most popular listings (inquiries + orders, stacked)
+    const order = ["new", "confirmed", "paid", "completed", "cancelled"];
+    document.getElementById("by-status").innerHTML = AN.bars(
+      d.orders_by_status
+        .slice()
+        .sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label))
+        .map((r) => ({ label: STATUS[r.label] || r.label, value: r.value, href: `/admin/orders` })),
+      { empty: "No orders in this period yet." },
+    );
+    document.getElementById("by-pay").innerHTML = AN.bars(
+      d.payments.slice().sort((a, b) => b.value - a.value).map((r) => ({ label: PAY[r.label] || r.label, value: r.value })),
+      { empty: "No orders in this period yet." },
+    );
+
     const top = d.top_listings;
-    emptyNote("ch-top", !top.length);
-    const short = (s) => (s.length > 22 ? `${s.slice(0, 21)}…` : s);
-    draw("ch-top", {
-      type: "bar",
-      data: {
-        labels: top.map((r) => short(r.title)),
-        datasets: [
-          { label: "Orders", data: top.map((r) => r.orders), backgroundColor: C.leaf, borderRadius: 3, maxBarThickness: 20 },
-          { label: "Inquiries", data: top.map((r) => r.inquiries), backgroundColor: C.gold, borderRadius: 3, maxBarThickness: 20 },
-        ],
-      },
-      options: {
-        indexAxis: "y",
-        onClick: (e, els) => { if (els[0]) window.location.href = `/admin/livestock?edit=${top[els[0].index].id}`; },
-        plugins: { legend: { position: "top", align: "end" }, tooltip: { callbacks: { title: (items) => top[items[0].dataIndex].title } } },
-        scales: { x: axis({ stacked: true, beginAtZero: true, ticks: { precision: 0, padding: 4 } }), y: noGrid({ stacked: true, ticks: { autoSkip: false, color: C.ink } }) },
-      },
-    });
-
+    document.getElementById("top-listings").innerHTML = top.length
+      ? `<ul class="an-list">${top.slice(0, 6).map((l) => `<li><a href="/admin/livestock?edit=${l.id}">
+          <span class="min-w-0 flex-1"><b>${escapeHtml(l.title)}</b>
+          <small>${AN.int(l.orders)} order${l.orders === 1 ? "" : "s"} · ${AN.int(l.inquiries)} inquir${l.inquiries === 1 ? "y" : "ies"} · ${AN.int(l.views)} view${l.views === 1 ? "" : "s"}</small></span></a></li>`).join("")}</ul>`
+      : `<p class="text-sm" style="color:var(--a-faint)">Nothing for this period yet.</p>`;
   }
 
-  const PERIODS = { "7d": 7, "30d": 30, "90d": 90 };
-
-  async function load(range) {
-    document.getElementById("insights").classList.add("is-loading");
+  async function loadInsights() {
+    const box = document.getElementById("insights");
+    box.classList.add("an-loading");
     try {
       const { data } = await adminApi(`/api/admin/dashboard/insights?range=${range}`);
-      renderKpis(data);
-      if (setDefaults()) renderCharts(data);
+      render(data);
     } catch (error) {
       showNotification(error.message, "error");
     } finally {
-      document.getElementById("insights").classList.remove("is-loading");
+      box.classList.remove("an-loading");
     }
   }
 
-  window.initInsights = function () {
-    let range = "30d";
-    try { range = localStorage.getItem("frontier.insights.range") || "30d"; } catch {}
-    if (!PERIODS[range]) range = "30d";
-    const select = document.getElementById("ins-range");
-    select.value = range;
-    select.addEventListener("change", () => {
-      try { localStorage.setItem("frontier.insights.range", select.value); } catch {}
-      load(select.value);
+  async function loadLists() {
+    try {
+      const { data } = await adminApi("/api/admin/dashboard");
+      stats = data.stats;
+      renderTasks();
+      const inq = data.recentInquiries;
+      document.getElementById("recent-inquiries").innerHTML = inq.length
+        ? `<ul class="an-list">${inq.map((i) => `<li><a href="/admin/inquiries?id=${i.id}">
+            <span class="an-ava">${escapeHtml(AN.initials(i.full_name))}</span>
+            <span class="min-w-0 flex-1"><b>${escapeHtml(i.full_name)}</b><small>${escapeHtml(i.livestock_title)}</small></span>
+            <span class="text-right flex-shrink-0">${statusPill(i.status)}<small class="mt-1">${timeAgo(i.created_at)}</small></span></a></li>`).join("")}</ul>`
+        : `<p class="text-sm" style="color:var(--a-faint)">No inquiries yet. They appear here when visitors ask about a listing.</p>`;
+      const ls = data.recentLivestock;
+      document.getElementById("recent-livestock").innerHTML = ls.length
+        ? `<ul class="an-list">${ls.map((l) => `<li><a href="/admin/livestock?edit=${l.id}">
+            <span class="an-thumb">${l.thumb_path ? `<img src="${escapeHtml(l.thumb_path)}" alt="" loading="lazy">` : livestockFallbackMedia("w-6 h-6")}</span>
+            <span class="min-w-0 flex-1"><b>${escapeHtml(l.title)}</b><small>${escapeHtml([l.animal_name, l.breed_name, l.location].filter(Boolean).join(" · "))}</small></span>
+            ${statusPill(l.status)}</a></li>`).join("")}</ul>`
+        : `<p class="text-sm" style="color:var(--a-faint)">No listings yet.</p>`;
+    } catch (error) {
+      showNotification(error.message, "error");
+    }
+  }
+
+  window.initDashboard = function () {
+    range = AN.rangePicker(document.getElementById("range"), {
+      ranges: [["7d", "7 days"], ["30d", "30 days"], ["90d", "90 days"], ["12m", "12 months"]],
+      value: "30d",
+      storeKey: "frontier.insights.range",
+      onChange: (r) => { range = r; loadInsights(); },
     });
-    load(range);
-    // Live: refresh the numbers when an order or payment changes.
+    loadInsights();
+    loadLists();
+    // Live: refresh when an order, payment or inquiry changes.
     let timer = null;
-    window.addEventListener("admin:change", (e) => {
-      if (!["order", "payment"].includes(e.detail.kind)) return;
+    window.addEventListener("admin:change", () => {
       clearTimeout(timer);
-      timer = setTimeout(() => load(select.value), 800);
+      timer = setTimeout(() => { loadInsights(); loadLists(); }, 800);
     });
   };
 })();

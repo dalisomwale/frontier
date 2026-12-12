@@ -9,6 +9,7 @@
 const express = require("express");
 const pool = require("../db");
 const { positiveInt, text, notFound, PROVINCES, isAllBreedsPurpose } = require("../lib/validate");
+const analytics = require("../lib/analytics");
 
 const router = express.Router();
 const MAX_PAGE_SIZE = 48;
@@ -333,7 +334,23 @@ router.get("/livestock/:id", async (req, res, next) => {
        WHERE livestock_id = ? ORDER BY sort_order ASC, id ASC`,
       [id],
     );
+    analytics.recordView(req, id);
     res.json({ success: true, data: { ...rows[0], images } });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// The storefront tells us when a listing goes into a cart (for Admin >
+// Business Analytics). Published listings only; nothing personal is kept.
+router.post("/track/cart", async (req, res, next) => {
+  try {
+    const id = positiveInt(req.body && req.body.id);
+    if (id) {
+      const [[row]] = await pool.query(`SELECT l.id ${FROM} WHERE l.id = ? AND ${VISIBLE}`, [id]);
+      if (row) await analytics.recordCartAdd(req, id);
+    }
+    res.json({ success: true });
   } catch (error) {
     next(error);
   }

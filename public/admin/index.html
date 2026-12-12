@@ -8,11 +8,13 @@
     <link rel="icon" href="/images/logo-icon.jpg" />
     <link rel="stylesheet" href="/css/tailwind.css" />
     <link rel="stylesheet" href="/css/style.css" />
+    <link rel="stylesheet" href="/css/admin.css" />
     <script src="/js/main.js"></script>
     <script src="/js/icons.js"></script>
     <script src="/js/app-shell.js"></script>
     <script src="/js/admin.js"></script>
     <script src="/vendor/chart-4.4.1.umd.min.js"></script>
+    <script src="/js/admin-analytics.js"></script>
     <script src="/js/admin-insights.js"></script>
   </head>
   <body class="bg-gray-50 admin-pending">
@@ -20,61 +22,61 @@
     <div id="admin-topbar"></div>
 
     <main class="app-content-shifted max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-      <div class="flex flex-wrap items-end justify-between gap-3 mb-6">
+      <div class="an-head">
         <div>
-          <h1 class="text-xl sm:text-2xl font-bold text-gray-900">Dashboard</h1>
+          <h1 id="greeting">Dashboard</h1>
+          <p>How Frontier Marketplace is doing, and what needs you today.</p>
         </div>
+        <div class="an-range" id="range"></div>
       </div>
 
-      <div id="review-banner"></div>
+      <div id="tasks"></div>
 
-      <section id="insights" class="ins">
-        <div class="ins-head">
-          <div>
-            <h2 class="ins-title">Overview</h2>
-          </div>
-          <select id="ins-range" class="ins-select" aria-label="Time period">
-            <option value="7d">Last 7 days</option>
-            <option value="30d">Last 30 days</option>
-            <option value="90d">Last 90 days</option>
-          </select>
+      <section id="insights">
+        <div class="an-kpis is-6" id="kpis">
+          <div class="an-skel"></div><div class="an-skel"></div><div class="an-skel"></div>
+          <div class="an-skel"></div><div class="an-skel"></div><div class="an-skel"></div>
         </div>
 
-        <div id="ins-kpis" class="ins-kpis"></div>
-
-        <div class="ins-grid">
-          <article class="ins-card">
-            <header><h3>Orders By Status</h3></header>
-            <div class="ins-chart"><canvas id="ch-status"></canvas></div>
+        <div class="an-grid">
+          <article class="an-card span-8">
+            <div class="an-card-head">
+              <div><h2>Sales over time</h2><p id="sales-sub">Paid orders, by the day they were paid</p></div>
+            </div>
+            <div class="an-chart"><canvas id="ch-sales" aria-label="Sales over time" role="img"></canvas></div>
           </article>
-
-
-          <article class="ins-card">
-            <header><h3>How Buyers Pay</h3></header>
-            <div class="ins-chart"><canvas id="ch-pay"></canvas></div>
+          <article class="an-card span-4">
+            <div class="an-card-head">
+              <div><h2>Top businesses</h2><p>By sales this period</p></div>
+              <a href="/admin/analytics">All businesses</a>
+            </div>
+            <div id="top-sellers"></div>
           </article>
-          <article class="ins-card ins-span-2">
-            <header><h3>Most Popular Listings</h3></header>
-            <div class="ins-chart ins-tall"><canvas id="ch-top"></canvas></div>
+        </div>
+
+        <div class="an-grid">
+          <article class="an-card span-4">
+            <div class="an-card-head"><div><h2>Orders by status</h2><p>Orders placed this period</p></div><a href="/admin/orders">Orders</a></div>
+            <div id="by-status"></div>
+          </article>
+          <article class="an-card span-4">
+            <div class="an-card-head"><div><h2>How buyers pay</h2><p>Orders, not counting cancelled</p></div></div>
+            <div id="by-pay"></div>
+          </article>
+          <article class="an-card span-4">
+            <div class="an-card-head"><div><h2>Most popular listings</h2><p>Orders, inquiries and views</p></div></div>
+            <div id="top-listings"></div>
           </article>
         </div>
       </section>
 
-
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section class="bg-white rounded-xl border border-gray-100">
-          <div class="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-            <h2 class="text-base font-bold text-gray-900">Recent Inquiries</h2>
-            <a href="/admin/inquiries" class="text-sm font-medium text-green-800 hover:text-green-900">View all</a>
-          </div>
+      <div class="an-grid">
+        <section class="an-card span-6">
+          <div class="an-card-head"><div><h2>Recent inquiries</h2></div><a href="/admin/inquiries">View all</a></div>
           <div id="recent-inquiries"></div>
         </section>
-
-        <section class="bg-white rounded-xl border border-gray-100">
-          <div class="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-            <h2 class="text-base font-bold text-gray-900">Recent Livestock</h2>
-            <a href="/admin/livestock" class="text-sm font-medium text-green-800 hover:text-green-900">View all</a>
-          </div>
+        <section class="an-card span-6">
+          <div class="an-card-head"><div><h2>Recent listings</h2></div><a href="/admin/livestock">View all</a></div>
           <div id="recent-livestock"></div>
         </section>
       </div>
@@ -83,73 +85,13 @@
     <div id="app-bottom-nav"></div>
 
     <script>
-      document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = uiIcon(el.dataset.icon)));
-
-      function renderReviewBanner(stats) {
-        const items = [];
-        if (stats.pending_sellers) items.push(`<a href="/admin/sellers?account=pending" class="font-semibold underline">${stats.pending_sellers} seller${stats.pending_sellers === 1 ? "" : "s"} waiting for approval</a>`);
-        if (stats.pending_listings) items.push(`<a href="/admin/livestock?review=pending" class="font-semibold underline">${stats.pending_listings} listing${stats.pending_listings === 1 ? "" : "s"} waiting for review</a>`);
-        document.getElementById("review-banner").innerHTML = items.length
-          ? `<div class="alert alert-warning text-sm mb-6 flex flex-wrap gap-x-4 gap-y-1">${items.join("")}</div>`
-          : "";
-      }
-
-      function renderRecentInquiries(items) {
-        const box = document.getElementById("recent-inquiries");
-        if (!items.length) {
-          return renderEmptyState(box, { title: "No inquiries yet", message: "When visitors click Inquire on a listing, their inquiries will appear here.", icon: "inbox", art: "chat" });
-        }
-        box.innerHTML = `<ul class="divide-y divide-gray-100">${items.map((i) => `
-          <li><a href="/admin/inquiries?id=${i.id}" class="flex items-center gap-3 px-5 py-3 hover:bg-gray-50">
-            <span class="w-9 h-9 rounded-full bg-green-100 text-green-800 flex items-center justify-center font-bold flex-shrink-0">${escapeHtml(i.full_name.charAt(0).toUpperCase())}</span>
-            <div class="min-w-0 flex-1">
-              <p class="font-semibold text-gray-900 truncate">${escapeHtml(i.full_name)}</p>
-              <p class="text-sm text-gray-500 truncate">${escapeHtml(i.livestock_title)}</p>
-            </div>
-            <div class="text-right flex-shrink-0">
-              ${statusPill(i.status)}
-              <p class="text-xs text-gray-400 mt-1">${timeAgo(i.created_at)}</p>
-            </div>
-          </a></li>`).join("")}</ul>`;
-      }
-
-      function renderRecentLivestock(items) {
-        const box = document.getElementById("recent-livestock");
-        if (!items.length) {
-          return renderEmptyState(box, {
-            title: "No livestock yet",
-            message: "Listings you add on the Livestock page will appear here.",
-            icon: "cattle",
-          });
-        }
-        box.innerHTML = `<ul class="divide-y divide-gray-100">${items.map((l) => `
-          <li><a href="/admin/livestock?edit=${l.id}" class="flex items-center gap-3 px-5 py-3 hover:bg-gray-50">
-            <span class="w-14 h-11 rounded-md overflow-hidden bg-green-50 flex-shrink-0">${l.thumb_path ? `<img src="${escapeHtml(l.thumb_path)}" alt="" class="w-full h-full object-cover">` : livestockFallbackMedia("w-7 h-7")}</span>
-            <div class="min-w-0 flex-1">
-              <p class="font-semibold text-gray-900 truncate">${escapeHtml(l.title)}</p>
-              <p class="text-sm text-gray-500 truncate">${escapeHtml([l.animal_name, l.category_name, l.breed_name, l.location].filter(Boolean).join(", "))}</p>
-            </div>
-            ${statusPill(l.status)}
-          </a></li>`).join("")}</ul>`;
-      }
-
       (async () => {
         const admin = await initAdminPage("dashboard");
-        initInsights();
-        await loadDashboard();
-        window.addEventListener("admin:change", () => loadDashboard());
+        const hour = new Date().getHours();
+        const first = String(admin.name || "").split(/\s+/)[0];
+        document.getElementById("greeting").textContent = `${hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"}${first ? `, ${first}` : ""}`;
+        initDashboard();
       })();
-
-      async function loadDashboard() {
-        try {
-          const { data } = await adminApi("/api/admin/dashboard");
-          renderReviewBanner(data.stats);
-          renderRecentInquiries(data.recentInquiries);
-          renderRecentLivestock(data.recentLivestock);
-        } catch (error) {
-          showNotification(error.message, "error");
-        }
-      }
     </script>
   </body>
 </html>

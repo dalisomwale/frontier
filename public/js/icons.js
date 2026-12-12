@@ -43,6 +43,7 @@ const UI_ICON_SVG = {
   menu: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>`,
   chevronLeft: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>`,
   chevronRight: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>`,
+  chart: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m7 15 4-4 3 3 6-6"/><path d="M16 8h4v4"/></svg>`,
   cattle: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="6"/><path d="M9 6.5c-.6-1.6.4-2.8 1.6-1.8M15 6.5c.6-1.6-.4-2.8-1.6-1.8"/><ellipse cx="6.4" cy="9.4" rx="1.9" ry="1.3" transform="rotate(-25 6.4 9.4)"/><ellipse cx="17.6" cy="9.4" rx="1.9" ry="1.3" transform="rotate(25 17.6 9.4)"/><circle cx="10.5" cy="15" r="0.6" fill="currentColor" stroke="none"/><circle cx="13.5" cy="15" r="0.6" fill="currentColor" stroke="none"/></svg>`,
 };
 

@@ -30,6 +30,7 @@ function renderBottomNav(variant = "public") {
     variant === "admin"
       ? [
           { href: "/admin/", icon: "dashboard", label: "Overview", match: ["/admin/"] },
+          { href: "/admin/analytics", icon: "chart", label: "Analytics", match: ["/admin/analytics"] },
           { href: "/admin/livestock", icon: "listings", label: "Livestock", match: ["/admin/livestock"], feed: false },
           { href: "/admin/livestock?kind=supplies", icon: "feed", label: "Supplies", match: ["/admin/livestock"], feed: true },
           { href: "/admin/categories", icon: "layers", label: "Categories", match: ["/admin/categories"] },
@@ -81,13 +82,15 @@ function renderSidebar(active) {
 
   // Grouped under small headings; "section" starts a new group.
   const items = [
+    { section: "Overview" },
     { key: "dashboard", href: "/admin/", icon: "dashboard", label: "Dashboard" },
+    { key: "analytics", href: "/admin/analytics", icon: "chart", label: "Business Analytics", crumb: "Business Analytics" },
     // What's for sale, and how it's sorted.
     { section: "Catalogue" },
-    { key: "livestock", href: "/admin/livestock", icon: "listings", label: "Manage Livestock", crumb: "Livestock" },
-    { key: "supplies", href: "/admin/livestock?kind=supplies", icon: "feed", label: "Manage Farm Supplies", crumb: "Farm Supplies" },
+    { key: "livestock", href: "/admin/livestock", icon: "listings", label: "Livestock", crumb: "Livestock" },
+    { key: "supplies", href: "/admin/livestock?kind=supplies", icon: "feed", label: "Farm Supplies", crumb: "Farm Supplies" },
     {
-      key: "categories", href: "/admin/categories", icon: "layers", label: "Categories & Purposes",
+      key: "categories", href: "/admin/categories", icon: "layers", label: "Categories",
       children: [
         { href: "/admin/categories", label: "Livestock", kind: "" },
         { href: "/admin/categories?kind=feed", label: "Feed & Fodder", kind: "feed" },
@@ -101,48 +104,53 @@ function renderSidebar(active) {
     { key: "orders", href: "/admin/orders", icon: "cart", label: "Orders", orderBadge: true },
     { key: "transactions", href: "/admin/transactions", icon: "receipt", label: "Transactions" },
     { key: "payouts", href: "/admin/payouts", icon: "wallet", label: "Payouts" },
+    // The accounts: who sells and who buys.
+    { section: "People" },
+    { key: "sellers", href: "/admin/sellers", icon: "users", label: "Sellers" },
+    { key: "customers", href: "/admin/customers", icon: "users", label: "Customers" },
     { section: "Transport" },
     { key: "transport", href: "/admin/transport", icon: "truck", label: "Deliveries" },
-    { key: "transport-providers", href: "/admin/transport-providers", icon: "users", label: "Transport Providers" },
+    { key: "transport-providers", href: "/admin/transport-providers", icon: "users", label: "Providers" },
     { key: "transport-pricing", href: "/admin/transport-pricing", icon: "route", label: "Pricing & Settings" },
-    // The accounts: who buys and who sells.
-    { section: "Users" },
-    { key: "customers", href: "/admin/customers", icon: "users", label: "Customers" },
-    { key: "sellers", href: "/admin/sellers", icon: "users", label: "Sellers" },
     // Talking with people.
     { section: "Messages" },
     { key: "inquiries", href: "/admin/inquiries", icon: "inbox", label: "Inquiries", badge: true },
     { key: "feedback", href: "/admin/feedback", icon: "star", label: "Feedback" },
     { key: "newsletter", href: "/admin/newsletter", icon: "mail", label: "Newsletter" },
-    { section: "Website" },
-    { key: "site", href: "/", icon: "external", label: "Shop Now", external: true },
   ];
 
   mount.innerHTML = `
-    <div class="app-sidebar-brand">
-      <div class="brand-mark-full"><img src="/images/logo-full.jpg" alt="Frontier Farms &amp; Consult"></div>
-      <div class="min-w-0">
-        <p class="text-white font-semibold text-sm leading-tight">Frontier Marketplace</p>
-        <p class="text-xs" style="color: var(--sidebar-text)">Admin</p>
-      </div>
-    </div>
-    <nav class="app-sidebar-nav">
+    <a href="/admin/" class="app-sidebar-brand">
+      <span class="adm-logo"><img src="/images/logo-icon.jpg" alt=""></span>
+      <span class="min-w-0">
+        <span class="adm-brand-name">Frontier</span>
+        <span class="adm-brand-sub">Admin console</span>
+      </span>
+    </a>
+    <nav class="app-sidebar-nav" aria-label="Admin">
       ${items
         .map(
-          (item) => item.section ? `<p class="app-sidebar-section">${item.section}</p>` : `<a href="${item.href}" class="${item.key === active ? "active" : ""}"${item.crumb ? ` data-crumb-label="${item.crumb}"` : ""}${item.external ? ' target="_blank" rel="noopener"' : ""}>
+          (item) => item.section ? `<p class="app-sidebar-section">${item.section}</p>` : `<a href="${item.href}" class="${item.key === active ? "active" : ""}"${item.key === active ? ' aria-current="page"' : ""}${item.crumb ? ` data-crumb-label="${item.crumb}"` : ""}>
             ${uiIcon(item.icon)}<span>${item.label}</span>
             ${item.badge ? '<span data-new-badge class="nav-badge hidden">0</span>' : ""}
             ${item.orderBadge ? '<span data-order-badge class="nav-badge hidden">0</span>' : ""}
-          </a>${item.children ? `<div class="app-sidebar-sub">${item.children.map((c) => {
-            const on = item.key === active && c.kind === (new URLSearchParams(window.location.search).get("kind") || "");
+          </a>${item.children && item.key === active ? `<div class="app-sidebar-sub">${item.children.map((c) => {
+            const on = c.kind === (new URLSearchParams(window.location.search).get("kind") || "");
             return `<a href="${c.href}" class="${on ? "active" : ""}"${on ? ' aria-current="page"' : ""}>${c.label}</a>`;
           }).join("")}</div>` : ""}`,
         )
         .join("")}
     </nav>
     <div class="app-sidebar-footer">
-      <p id="sidebar-admin-name" class="text-xs px-3 pb-2 truncate" style="color: var(--sidebar-text)"></p>
-      <button type="button" data-logout>${uiIcon("logout")}<span>Sign Out</span></button>
+      <a href="/" target="_blank" rel="noopener" class="adm-side-site">${uiIcon("external")}<span>View website</span></a>
+      <div class="adm-me">
+        <span class="adm-avatar" id="sidebar-admin-initials">A</span>
+        <span class="min-w-0 flex-1">
+          <span id="sidebar-admin-name" class="adm-me-name">Admin</span>
+          <span class="adm-me-role">Administrator</span>
+        </span>
+        <button type="button" data-logout class="adm-me-out" title="Sign out" aria-label="Sign out">${uiIcon("logout")}</button>
+      </div>
     </div>`;
 }
 

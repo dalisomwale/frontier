@@ -1,5 +1,7 @@
 
 const ADMIN_HEADER = { "X-Frontier-Admin": "1" };
+// The admin look (admin.css) applies from the first paint.
+document.documentElement.classList.add("admin-ui");
 
 async function adminApi(url, options = {}) {
   try {
@@ -37,25 +39,32 @@ async function initAdminPage(active) {
 
   const topbar = document.getElementById("admin-topbar");
   if (topbar) {
+    const section = document.querySelector(".app-sidebar-nav > a.active span")?.textContent.trim() || "Dashboard";
+    const today = new Date().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
     topbar.innerHTML = `
-      <nav id="page-topnav" class="bg-white border-b border-gray-100 sticky top-0 z-50">
-        <div class="px-4 sm:px-6 h-16 flex justify-between items-center">
-          <a href="/admin/" class="flex items-center gap-3">
-            <div class="brand-mark-full"><img src="/images/logo-full.jpg" alt="Frontier Farms &amp; Consult"></div>
-            <span class="font-bold text-gray-900">Admin</span>
+      <header id="page-topnav" class="adm-topbar">
+        <div class="adm-topbar-in">
+          <a href="/admin/" class="adm-top-brand">
+            <span class="adm-logo"><img src="/images/logo-icon.jpg" alt=""></span>
+            <span class="adm-brand-name">Frontier</span><span class="adm-top-tag">Admin</span>
           </a>
-          <div class="flex items-center gap-2">
-            <a href="/" target="_blank" rel="noopener" class="hidden sm:inline-flex text-sm font-medium text-gray-600 hover:text-gray-900 px-3 py-2">Shop Now</a>
-            <button type="button" data-logout class="bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 font-medium text-sm">Sign Out</button>
+          <nav class="adm-top-crumb" aria-label="You are here"><a href="/admin/">Admin</a><span aria-hidden="true">/</span><b>${escapeHtml(section)}</b></nav>
+          <div class="adm-top-right">
+            <span class="adm-live" title="New orders, payments and inquiries appear as they happen"><i></i>Live</span>
+            <span class="adm-top-date">${escapeHtml(today)}</span>
+            <a href="/" target="_blank" rel="noopener" class="adm-top-btn">${uiIcon("external")}<span>View website</span></a>
+            <button type="button" data-logout class="adm-top-out">Sign out</button>
           </div>
         </div>
-      </nav>`;
+      </header>`;
   }
   document.querySelectorAll("[data-logout]").forEach((btn) => btn.addEventListener("click", adminLogout));
 
   const admin = (await adminApi("/api/admin/auth/me")).data;
   const name = document.getElementById("sidebar-admin-name");
-  if (name) name.textContent = `Signed in as ${admin.name}`;
+  if (name) name.textContent = admin.name;
+  const initials = document.getElementById("sidebar-admin-initials");
+  if (initials) initials.textContent = String(admin.name || "A").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
   document.body.classList.remove("admin-pending");
   refreshNewInquiryBadge();
   listenForChanges();
@@ -217,6 +226,7 @@ function openAdminView({ title, params, html = "", onClose, canLeave }) {
     body: el.querySelector(".admin-view-body"),
     close: (force) => view.close(force),
     setTitle(t) { view.title = t; renderAdminCrumbs(); },
+    get closed() { return view.closed; },
   };
 }
 

@@ -124,6 +124,7 @@ app.use("/api/newsletter/subscribe", limiter(10, 60));
 app.use("/api/newsletter/resubscribe", limiter(10, 60));
 app.post("/api/inquiries", limiter(8, 60));
 app.post("/api/orders", limiter(8, 60));
+app.post("/api/track/cart", limiter(60));
 
 app.use(express.json({
   limit: "100kb",

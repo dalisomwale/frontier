@@ -31,9 +31,17 @@ function cartCount() {
 
 // Adds a listing, or sets its quantity when it's already in the cart.
 function addToCart(id, qty = 1) {
+  if (!inCart(id)) trackCartAdd(id);
   const lines = readCart().filter((l) => Number(l.id) !== Number(id));
   lines.push({ id: Number(id), qty: Math.max(1, Number(qty) || 1) });
   writeCart(lines);
+}
+
+// Counted for Admin > Business Analytics; never gets in the buyer's way.
+function trackCartAdd(id) {
+  try {
+    fetch("/api/track/cart", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: Number(id) }), keepalive: true, credentials: "same-origin" }).catch(() => {});
+  } catch {}
 }
 
 function setCartQty(id, qty) {

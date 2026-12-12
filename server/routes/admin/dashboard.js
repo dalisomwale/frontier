@@ -47,58 +47,46 @@ router.get("/", async (req, res, next) => {
 });
 
 // ---------------------------------------------------------------------------
-// Insights for the dashboard charts: GET /api/admin/dashboard/insights?range=30d
-// range: 7d | 30d | 90d.
+// Insights for the dashboard: GET /api/admin/dashboard/insights?range=30d
+// range: 7d | 30d | 90d | 12m. Headline numbers with the period before for
+// comparison, sales over time, and the breakdowns behind the charts.
 // ---------------------------------------------------------------------------
-const RANGES = { "7d": 7, "30d": 30, "90d": 90 };
-
-// An order counts as a sale once it's paid (online or marked paid) and not cancelled.
-const SOLD = "(o.status IN ('paid', 'completed') OR o.payment_status = 'paid') AND o.status <> 'cancelled'";
+const analytics = require("./analytics");
+const { SOLD, SALE_AT } = analytics;
 
 router.get("/insights", async (req, res, next) => {
   try {
-    const rangeKey = RANGES[req.query.range] ? req.query.range : "30d";
-    const days = RANGES[rangeKey];
-    const end = new Date();
-    const start = new Date(end.getTime() - days * 86400000);
+    const rangeKey = ["7d", "30d", "90d", "12m"].includes(req.query.range) ? req.query.range : "30d";
+    const p = analytics.period(rangeKey);
+    const start = p.start;
+    const end = p.end;
     const q = async (sql, params = []) => (await pool.query(sql, params))[0];
     const num = (v) => Number(v) || 0;
 
-    // Headline numbers for the period.
-    const period = async (from, to) => {
-      const [[o]] = await pool.query(
-        `SELECT COUNT(*) AS orders,
-           COALESCE(SUM(CASE WHEN ${SOLD} THEN o.total END), 0) AS sales,
-           COALESCE(SUM(${SOLD}), 0) AS sold,
-           COALESCE(SUM(o.status = 'cancelled'), 0) AS cancelled
-         FROM orders o WHERE o.created_at >= ? AND o.created_at < ?`,
-        [from, to],
-      );
-      const [[i]] = await pool.query("SELECT COUNT(*) AS n FROM inquiries WHERE created_at >= ? AND created_at < ?", [from, to]);
-      const sold = num(o.sold);
-      return {
-        sales: num(o.sales),
-        orders: num(o.orders),
-        sold,
-        avg_order: sold ? Math.round(num(o.sales) / sold) : 0,
-        inquiries: num(i.n),
-      };
-    };
-    const current = await period(start, end);
+    const current = await analytics.headline(null, start, end);
+    const previous = await analytics.headline(null, p.prevStart, p.prevEnd);
+
+    const b = analytics.bucketSql(SALE_AT, p.bucket);
+    const [revenueRows, paidRows] = await Promise.all([
+      q(`SELECT ${b} AS b, SUM(o.total) AS v FROM orders o WHERE ${SOLD} AND ${SALE_AT} >= ? AND ${SALE_AT} < ? GROUP BY b`, [start, end]),
+      q(`SELECT ${b} AS b, COUNT(*) AS v FROM orders o WHERE ${SOLD} AND ${SALE_AT} >= ? AND ${SALE_AT} < ? GROUP BY b`, [start, end]),
+    ]);
+    const series = analytics.fillSeries(p, { revenue: revenueRows, paid_orders: paidRows });
 
     // Breakdowns.
     const ordersByStatus = await q(
-      "SELECT status AS label, COUNT(*) AS value FROM orders WHERE created_at >= ? GROUP BY status",
-      [start],
+      "SELECT status AS label, COUNT(*) AS value FROM orders WHERE created_at >= ? AND created_at < ? GROUP BY status",
+      [start, end],
     );
     const topListings = await q(
       `SELECT l.id, l.title,
          (SELECT COUNT(*) FROM inquiries i WHERE i.livestock_id = l.id AND i.created_at >= ?) AS inquiries,
-         (SELECT COUNT(*) FROM orders o WHERE o.livestock_id = l.id AND o.created_at >= ? AND o.status <> 'cancelled') AS orders
+         (SELECT COUNT(*) FROM orders o WHERE o.livestock_id = l.id AND o.created_at >= ? AND o.status <> 'cancelled') AS orders,
+         (SELECT COALESCE(SUM(d.views), 0) FROM listing_stats_daily d WHERE d.livestock_id = l.id AND d.day >= ?) AS views
        FROM livestock l
-       HAVING inquiries + orders > 0
-       ORDER BY orders + inquiries DESC, orders DESC LIMIT 8`,
-      [start, start],
+       HAVING inquiries + orders + views > 0
+       ORDER BY orders DESC, inquiries DESC, views DESC LIMIT 8`,
+      [start, start, start],
     );
     const payments = await q(
       `SELECT CASE
@@ -106,8 +94,19 @@ router.get("/insights", async (req, res, next) => {
            WHEN payment_method = 'card' THEN 'card'
            ELSE payment_method END AS label,
          COUNT(*) AS value
-       FROM orders WHERE created_at >= ? AND status <> 'cancelled' GROUP BY label`,
-      [start],
+       FROM orders WHERE created_at >= ? AND created_at < ? AND status <> 'cancelled' GROUP BY label`,
+      [start, end],
+    );
+    const topSellers = await q(
+      `SELECT s.id, s.name, s.business_name, SUM(o.total) AS revenue, COUNT(*) AS orders
+       FROM orders o JOIN sellers s ON s.id = o.seller_id
+       WHERE ${SOLD} AND ${SALE_AT} >= ? AND ${SALE_AT} < ?
+       GROUP BY s.id ORDER BY revenue DESC LIMIT 5`,
+      [start, end],
+    );
+    const [[owed]] = await pool.query(
+      `SELECT COALESCE(SUM(total), 0) AS amount, COUNT(DISTINCT seller_id) AS sellers FROM orders
+       WHERE seller_id IS NOT NULL AND handed_over_at IS NOT NULL AND seller_paid_at IS NULL AND status <> 'cancelled'`,
     );
 
     const clean = (rows) => rows.map((r) => ({ ...r, value: num(r.value) }));
@@ -115,10 +114,15 @@ router.get("/insights", async (req, res, next) => {
       success: true,
       data: {
         range: rangeKey,
+        bucket: p.bucket,
         current,
+        previous,
+        series,
         orders_by_status: clean(ordersByStatus),
-        top_listings: topListings.map((r) => ({ id: r.id, title: r.title, inquiries: num(r.inquiries), orders: num(r.orders) })),
+        top_listings: topListings.map((r) => ({ id: r.id, title: r.title, inquiries: num(r.inquiries), orders: num(r.orders), views: num(r.views) })),
         payments: clean(payments),
+        top_sellers: topSellers.map((r) => ({ id: r.id, name: r.business_name || r.name, owner: r.name, revenue: num(r.revenue), orders: num(r.orders) })),
+        owed: { amount: num(owed.amount), sellers: num(owed.sellers) },
       },
     });
   } catch (error) {

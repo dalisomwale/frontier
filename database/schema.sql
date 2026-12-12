@@ -982,3 +982,19 @@ CREATE TABLE IF NOT EXISTS newsletter_sends (
   CONSTRAINT fk_nsend_subscriber FOREIGN KEY (subscriber_id)
     REFERENCES newsletter_subscribers(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Listing traffic, one row per listing per day, for Admin > Business
+-- Analytics (admins only; sellers never see it). views = listing page loads,
+-- visitors = different people that day, cart_adds = times it was first put in
+-- a cart. Bots are not counted. No personal data is stored.
+CREATE TABLE IF NOT EXISTS listing_stats_daily (
+  livestock_id  INT UNSIGNED NOT NULL,
+  day           DATE NOT NULL,
+  views         INT UNSIGNED NOT NULL DEFAULT 0,
+  visitors      INT UNSIGNED NOT NULL DEFAULT 0,
+  cart_adds     INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (livestock_id, day),
+  INDEX idx_lsd_day (day),
+  CONSTRAINT fk_lsd_livestock FOREIGN KEY (livestock_id)
+    REFERENCES livestock(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

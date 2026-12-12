@@ -13,6 +13,7 @@ router.use(requireAdmin);
 // Live updates for open admin pages (Server-Sent Events).
 router.get("/events", (req, res) => require("../../services/notifications").subscribeAdmin(req.admin.id, req, res));
 router.use("/dashboard", require("./dashboard"));
+router.use("/analytics", require("./analytics"));
 router.use("/livestock", require("./livestock"));
 router.use("/animals", animals);
 router.use("/categories", categories);

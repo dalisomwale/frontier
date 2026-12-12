@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Business Analytics - Frontier Marketplace Admin</title>
+    <link rel="icon" href="/images/logo-icon.jpg" />
+    <link rel="stylesheet" href="/css/tailwind.css" />
+    <link rel="stylesheet" href="/css/style.css" />
+    <link rel="stylesheet" href="/css/admin.css" />
+    <script src="/js/main.js"></script>
+    <script src="/js/icons.js"></script>
+    <script src="/js/app-shell.js"></script>
+    <script src="/js/admin.js"></script>
+    <script src="/vendor/chart-4.4.1.umd.min.js"></script>
+    <script src="/js/admin-analytics.js"></script>
+  </head>
+  <body class="bg-gray-50 admin-pending">
+    <div id="app-sidebar"></div>
+    <div id="admin-topbar"></div>
+
+    <main class="app-content-shifted max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div class="an-head">
+        <div>
+          <h1>Business Analytics</h1>
+          <p>How every seller's business is doing. Only admins can see this.</p>
+        </div>
+        <div class="an-range" id="range"></div>
+      </div>
+
+      <div class="tx-totals" id="totals"></div>
+
+      <section class="an-card" id="board">
+        <div class="an-toolbar">
+          <label class="an-search">
+            <span class="sr-only">Search businesses</span>
+            <span data-icon="search"></span>
+            <input id="search" type="search" placeholder="Search business, owner or province" autocomplete="off" />
+          </label>
+          <span class="flex-1"></span>
+          <button type="button" class="an-btn" id="export"><span data-icon="download"></span>Export CSV</button>
+        </div>
+        <div class="an-table-wrap" id="table"></div>
+      </section>
+    </main>
+
+    <div id="app-bottom-nav"></div>
+
+    <script>
+      document.querySelectorAll("[data-icon]").forEach((el) => (el.outerHTML = uiIcon(el.dataset.icon)));
+
+      const RANGES = [["7d", "7 days"], ["30d", "30 days"], ["90d", "90 days"], ["12m", "12 months"], ["all", "All time"]];
+      const PERIOD_WORDS = { "7d": "the last 7 days", "30d": "the last 30 days", "90d": "the last 90 days", "12m": "the last 12 months", all: "all time" };
+      const PAY = { airtel: "Airtel Money", mtn: "MTN MoMo", zamtel: "Zamtel Kwacha", card: "Visa / Mastercard", bank_transfer: "Bank transfer", mobile: "Mobile money" };
+      const ORDER_STATUS = { new: "New", confirmed: "Awaiting payment", paid: "Paid", completed: "Completed", cancelled: "Cancelled" };
+      const UNIT = { head: "head", lot: "lot", bale: "bale", tonne: "tonne", load: "load", item: "item" };
+      const fmtDate = (d) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "–");
+      const ago = (d) => (d ? timeAgo(d) : "never");
+      const plural = (n, one, many = `${one}s`) => `${AN.int(n)} ${Number(n) === 1 ? one : many}`;
+
+      let range = "30d";
+      let rows = [];
+      let totals = {};
+      let query = "";
+      let sort = { key: "revenue", dir: -1 };
+      let openId = null;
+      let detailView = null;
+
+      // ---------------------------------------------------------------------
+      // All businesses
+      // ---------------------------------------------------------------------
+      function renderTotals() {
+        const t = totals;
+        document.getElementById("totals").innerHTML = `
+          <div class="tx-total txc-received"><span>Sales by businesses</span><b title="${AN.money(t.revenue)}">${AN.compact(t.revenue)}</b></div>
+          <div class="tx-total txc-paid"><span>Businesses that sold</span><b>${AN.int(t.selling)} <small style="font-size:14px;color:var(--a-muted);font-weight:600">of ${AN.int(t.businesses)}</small></b></div>
+          <div class="tx-total txc-muted"><span>Listing views</span><b>${AN.int(t.views)}</b></div>
+          <div class="tx-total txc-waiting"><span>Owed to sellers now</span><b title="${AN.money(t.owed)}">${AN.compact(t.owed)}</b></div>`;
+      }
+
+      const COLS = [
+        { key: "rank", label: "#", num: false },
+        { key: "name", label: "Business" },
+        { key: "revenue", label: "Sales", num: true },
+        { key: "growth", label: "Change", num: true },
+        { key: "paid_orders", label: "Paid orders", num: true },
+        { key: "visitors", label: "Visitors", num: true },
+        { key: "inquiries", label: "Inquiries", num: true },
+        { key: "conversion", label: "Bought", num: true, title: "Share of visitors who bought" },
+        { key: "live", label: "Live", num: true, title: "Published listings / all listings" },
+        { key: "owed", label: "Owed", num: true },
+        { key: "last_sale", label: "Last sale", num: true },
+      ];
+
+      function sortedRows() {
+        const q = query.toLowerCase();
+        const list = rows.map((r, i) => ({ ...r, rank: i + 1 })).filter((r) => !q || [r.name, r.business_name, r.province].some((v) => String(v || "").toLowerCase().includes(q)));
+        const { key, dir } = sort;
+        const val = (r) => (key === "name" ? String(r.business_name || r.name).toLowerCase() : key === "last_sale" ? (r.last_sale ? new Date(r.last_sale).getTime() : -1) : r[key] ?? -Infinity);
+        return list.sort((a, b) => (val(a) < val(b) ? -1 : val(a) > val(b) ? 1 : 0) * dir || a.rank - b.rank);
+      }
+
+      function renderTable() {
+        const list = sortedRows();
+        const max = Math.max(1, ...rows.map((r) => r.revenue));
+        const growth = (g) => (g === null ? `<span class="muted">–</span>` : `<span class="an-delta ${g > 0 ? "up" : g < 0 ? "down" : "flat"}">${g > 0 ? "↑" : g < 0 ? "↓" : ""} ${Math.abs(Math.round(g))}%</span>`);
+        const dash = (v, f = AN.int) => (v ? f(v) : `<span class="muted">0</span>`);
+        document.getElementById("table").innerHTML = list.length ? `
+          <table class="an-table is-board">
+            <thead><tr>${COLS.map((c) => `<th class="${c.num ? "num" : ""}"${sort.key === c.key ? ` aria-sort="${sort.dir > 0 ? "ascending" : "descending"}"` : ""}${c.title ? ` title="${c.title}"` : ""}>
+              <button type="button" data-sort="${c.key}">${c.label}${sort.key === c.key ? (sort.dir > 0 ? " ↑" : " ↓") : ""}</button></th>`).join("")}</tr></thead>
+            <tbody>${list.map((r) => `
+              <tr class="is-link" data-id="${r.id}" tabindex="0">
+                <td><span class="an-rank${r.rank === 1 && r.revenue ? " r1" : ""}">${r.rank}</span></td>
+                <td><div class="an-who"><span class="an-ava">${escapeHtml(AN.initials(r.business_name || r.name))}</span>
+                  <span class="min-w-0"><b>${escapeHtml(r.business_name || r.name)}</b>
+                  <small>${escapeHtml([r.business_name ? r.name : null, r.province].filter(Boolean).join(" · ") || "–")}${r.status === "inactive" ? " · <span style='color:#b91c1c'>Inactive</span>" : r.account_status === "pending" ? " · <span style='color:#b45309'>Waiting for approval</span>" : ""}</small></span></div></td>
+                <td class="num"><span class="an-mini"><i style="width:${(r.revenue / max) * 100}%"></i></span><b style="color:var(--a-ink)" title="${AN.money(r.revenue)}">${r.revenue ? AN.compact(r.revenue) : `<span class="muted">K 0</span>`}</b></td>
+                <td class="num">${growth(r.growth)}</td>
+                <td class="num">${dash(r.paid_orders)}</td>
+                <td class="num">${dash(r.visitors)}</td>
+                <td class="num">${dash(r.inquiries)}</td>
+                <td class="num">${r.conversion === null ? `<span class="muted">–</span>` : AN.pct(r.conversion)}</td>
+                <td class="num">${AN.int(r.live)}<span class="muted"> / ${AN.int(r.listings)}</span></td>
+                <td class="num">${r.owed ? `<b style="color:#92400e">${AN.compact(r.owed)}</b>` : `<span class="muted">–</span>`}</td>
+                <td class="num">${r.last_sale ? `<span title="${fmtDate(r.last_sale)}">${timeAgo(r.last_sale)}</span>` : `<span class="muted">No sales</span>`}</td>
+              </tr>`).join("")}</tbody>
+          </table>` : `<p class="px-5 py-10 text-center text-sm" style="color:var(--a-faint)">${rows.length ? "No business matches your search." : "No sellers yet. Businesses appear here once you add sellers."}</p>`;
+
+        const t = document.getElementById("table");
+        t.querySelectorAll("[data-sort]").forEach((b) => b.addEventListener("click", () => {
+          const key = b.dataset.sort;
+          sort = { key, dir: sort.key === key ? -sort.dir : key === "name" || key === "rank" ? 1 : -1 };
+          renderTable();
+        }));
+        t.querySelectorAll("tr[data-id]").forEach((tr) => {
+          tr.addEventListener("click", () => openBusiness(tr.dataset.id));
+          tr.addEventListener("keydown", (e) => { if (e.key === "Enter") openBusiness(tr.dataset.id); });
+        });
+      }
+
+      async function loadBoard() {
+        const board = document.getElementById("board");
+        board.classList.add("an-loading");
+        try {
+          const res = await adminApi(`/api/admin/analytics/businesses?range=${range}`);
+          rows = res.data;
+          totals = res.totals;
+          renderTotals();
+          renderTable();
+        } catch (error) {
+          showNotification(error.message, "error");
+        } finally {
+          board.classList.remove("an-loading");
+        }
+      }
+
+      function downloadCsv(name, header, lines) {
+        const cell = (v) => {
+          const s = v === null || v === undefined ? "" : String(v);
+          return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+        };
+        const csv = "﻿" + [header, ...lines].map((l) => l.map(cell).join(",")).join("\r\n");
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+        a.download = name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+
+      document.getElementById("export").addEventListener("click", () => {
+        downloadCsv(`frontier-businesses-${range}.csv`,
+          ["Rank", "Business", "Owner", "Province", "Sales (K)", "Change %", "Paid orders", "Units sold", "Views", "Visitors", "Cart adds", "Inquiries", "Visitors who bought %", "Live listings", "Listings", "Owed (K)", "Last sale"],
+          sortedRows().map((r) => [r.rank, r.business_name || r.name, r.name, r.province, r.revenue, r.growth, r.paid_orders, r.units, r.views, r.visitors, r.cart_adds, r.inquiries, r.conversion, r.live, r.listings, r.owed, r.last_sale ? fmtDate(r.last_sale) : ""]));
+      });
+
+      let searchTimer;
+      document.getElementById("search").addEventListener("input", (e) => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => { query = e.target.value.trim(); renderTable(); }, 150);
+      });
+
+      // ---------------------------------------------------------------------
+      // One business in depth
+      // ---------------------------------------------------------------------
+      function notesFor(d) {
+        const c = d.current;
+        const p = d.previous;
+        const notes = [];
+        const words = PERIOD_WORDS[d.range];
+        if (p && p.revenue && c.revenue) {
+          const ch = Math.round(((c.revenue - p.revenue) / p.revenue) * 100);
+          if (ch >= 10) notes.push(["good", `Sales are up ${ch}% on the period before (${AN.compact(p.revenue)} then, ${AN.compact(c.revenue)} now).`]);
+          else if (ch <= -10) notes.push(["warn", `Sales are down ${Math.abs(ch)}% on the period before (${AN.compact(p.revenue)} then, ${AN.compact(c.revenue)} now).`]);
+        } else if (p && p.revenue && !c.revenue) notes.push(["warn", `No sales in ${words}, after ${AN.compact(p.revenue)} the period before.`]);
+        const best = d.listings.filter((l) => l.revenue > 0).sort((a, b) => b.revenue - a.revenue)[0];
+        if (best && c.revenue) notes.push(["good", `Best seller: “${escapeHtml(best.title)}”, ${Math.round((best.revenue / c.revenue) * 100)}% of sales (${AN.compact(best.revenue)}).`]);
+        const cold = d.listings.filter((l) => l.status === "published" && l.visitors >= 25 && !l.orders).sort((a, b) => b.visitors - a.visitors);
+        if (cold.length) notes.push(["warn", `“${escapeHtml(cold[0].title)}” had ${AN.int(cold[0].visitors)} visitors but no orders${cold.length > 1 ? ` (and ${cold.length - 1} more like it)` : ""}. The price, photos or description may need a look.`]);
+        if (c.cart_adds >= 10 && c.orders / c.cart_adds < 0.15) notes.push(["warn", `${AN.int(c.cart_adds)} cart adds became only ${plural(c.orders, "order")}. Buyers may be stopping at checkout.`]);
+        if (d.stock.sold_out) notes.push(["warn", `${plural(d.stock.sold_out, "published listing is", "published listings are")} sold out. Ask the seller to restock or unpublish.`]);
+        const s = d.service;
+        if (s.forwarded >= 3 && s.reply_rate !== null) {
+          if (s.reply_rate >= 90) notes.push(["good", `Answers buyers' questions well: ${AN.pct(s.reply_rate)} replied, in ${AN.hours(s.reply_minutes)} on average.`]);
+          else if (s.reply_rate < 70) notes.push(["warn", `Replied to only ${AN.pct(s.reply_rate)} of the inquiries sent to them.`]);
+        }
+        if (s.handover_minutes !== null && s.handover_minutes > 3 * 24 * 60) notes.push(["warn", `Takes ${AN.hours(s.handover_minutes)} on average to hand goods over after payment.`]);
+        if (s.waiting) notes.push(["warn", `${plural(s.waiting, "paid order is", "paid orders are")} waiting to be handed over${s.waiting_since ? `, the oldest since ${fmtDate(s.waiting_since)}` : ""}.`]);
+        if (d.payouts.owed) notes.push(["", `${AN.money(d.payouts.owed)} is ready to pay out for ${plural(d.payouts.owed_orders, "order")}.`]);
+        if (c.repeat_buyers) notes.push(["good", `${plural(c.repeat_buyers, "buyer")} bought more than once in ${words}.`]);
+        if (!d.seller.has_pickup) notes.push(["warn", "No pickup point set, so buyers can't book transport for this seller's goods."]);
+        if (d.seller.account_status && d.seller.last_login_at && Date.now() - new Date(d.seller.last_login_at) > 30 * 86400000) notes.push(["warn", `Hasn't signed in since ${fmtDate(d.seller.last_login_at)}.`]);
+        if (!d.stock.live) notes.push(["warn", "Has no published listings right now."]);
+        return notes;
+      }
+
+      function statsHtml(items) {
+        return `<div class="an-stats">${items.map((i) => `<div class="an-stat${i.tone ? ` is-${i.tone}` : ""}"><span>${i.label}</span><b>${i.value}</b>${i.sub ? `<small>${i.sub}</small>` : ""}</div>`).join("")}</div>`;
+      }
+
+      const LCOLS = [
+        { key: "title", label: "Listing" },
+        { key: "price", label: "Price", num: true },
+        { key: "quantity", label: "In stock", num: true },
+        { key: "views", label: "Views", num: true },
+        { key: "visitors", label: "Visitors", num: true },
+        { key: "cart_adds", label: "Cart adds", num: true },
+        { key: "inquiries", label: "Inquiries", num: true },
+        { key: "orders", label: "Orders", num: true },
+        { key: "units", label: "Sold", num: true },
+        { key: "revenue", label: "Sales", num: true },
+        { key: "conversion", label: "Bought", num: true, title: "Share of visitors who bought" },
+      ];
+
+      function listingTable(d, lsort) {
+        const { key, dir } = lsort;
+        const val = (l) => (key === "title" ? l.title.toLowerCase() : l[key] ?? -Infinity);
+        const list = d.listings.slice().sort((a, b) => (val(a) < val(b) ? -1 : val(a) > val(b) ? 1 : 0) * dir);
+        if (!list.length) return `<p class="px-5 py-8 text-center text-sm" style="color:var(--a-faint)">This business has no listings yet.</p>`;
+        const state = (l) => l.review_status === "pending" ? `<span class="an-pill warn">In review</span>`
+          : l.review_status === "rejected" ? `<span class="an-pill bad">Sent back</span>`
+          : l.status === "published" ? (l.quantity ? `<span class="an-pill good">Live</span>` : `<span class="an-pill warn">Sold out</span>`) : `<span class="an-pill">Hidden</span>`;
+        const z = (v, f = AN.int) => (v ? f(v) : `<span class="muted">0</span>`);
+        return `<table class="an-table">
+          <thead><tr>${LCOLS.map((c) => `<th class="${c.num ? "num" : ""}"${key === c.key ? ` aria-sort="${dir > 0 ? "ascending" : "descending"}"` : ""}${c.title ? ` title="${c.title}"` : ""}><button type="button" data-lsort="${c.key}">${c.label}${key === c.key ? (dir > 0 ? " ↑" : " ↓") : ""}</button></th>`).join("")}</tr></thead>
+          <tbody>${list.map((l) => `<tr class="is-link" data-edit="${l.id}" tabindex="0">
+            <td><div class="an-who" style="min-width:240px"><span class="an-thumb">${l.thumb_path ? `<img src="${escapeHtml(l.thumb_path)}" alt="" loading="lazy">` : livestockFallbackMedia("w-5 h-5")}</span>
+              <span class="min-w-0"><b>${escapeHtml(l.title)}</b><small>${escapeHtml(l.type_name)} · ${state(l)}</small></span></div></td>
+            <td class="num">${l.price ? `${AN.money(l.price)}<span class="muted"> / ${UNIT[l.price_unit] || l.price_unit}</span>` : `<span class="muted">On request</span>`}</td>
+            <td class="num">${AN.int(l.quantity)}</td>
+            <td class="num">${z(l.views)}</td>
+            <td class="num">${z(l.visitors)}</td>
+            <td class="num">${z(l.cart_adds)}</td>
+            <td class="num">${z(l.inquiries)}</td>
+            <td class="num">${z(l.orders)}</td>
+            <td class="num">${z(l.units)}</td>
+            <td class="num">${l.revenue ? `<b style="color:var(--a-ink)">${AN.compact(l.revenue)}</b>` : `<span class="muted">K 0</span>`}</td>
+            <td class="num">${l.conversion === null ? `<span class="muted">–</span>` : AN.pct(l.conversion)}</td>
+          </tr>`).join("")}</tbody></table>`;
+      }
+
+      function paintBusiness(view, d) {
+        const s = d.seller;
+        const c = d.current;
+        const p = d.previous;
+        const r = d.range;
+        const name = s.business_name || s.name;
+        const words = PERIOD_WORDS[r];
+        view.setTitle(name);
+        const tags = [
+          s.status === "inactive" ? `<span class="an-tag warn">Inactive</span>` : `<span class="an-tag good">Active</span>`,
+          s.account_status === "pending" ? `<span class="an-tag warn">Waiting for approval</span>` : s.account_status === "approved" ? `<span class="an-tag">Seller account</span>` : s.account_status === "rejected" ? `<span class="an-tag warn">Not approved</span>` : `<span class="an-tag">Added by admin</span>`,
+          d.rank ? `<span class="an-tag good">#${d.rank.position} of ${d.rank.total} by sales</span>` : "",
+          d.share ? `<span class="an-tag">${AN.pct(d.share)} of marketplace sales</span>` : "",
+        ].join("");
+        const notes = notesFor(d);
+        const pay = d.payments.map((x) => ({ label: PAY[x.label] || x.label, value: x.orders, sub: AN.compact(x.revenue) }));
+        const deliv = Object.fromEntries(d.delivery.map((x) => [x.label, x.orders]));
+        const delivTotal = (deliv.deliver || 0) + (deliv.collect || 0);
+        const sv = d.service;
+        const po = d.payouts;
+        const lf = d.lifetime;
+
+        view.body.innerHTML = `
+          <div class="an-biz">
+            <span class="an-biz-ava">${escapeHtml(AN.initials(name))}</span>
+            <div class="min-w-0">
+              <h1>${escapeHtml(name)}</h1>
+              <div class="an-biz-meta">
+                ${s.business_name ? `<span>${escapeHtml(s.name)}</span>` : ""}
+                ${s.province ? `<span>${escapeHtml(s.province)} Province</span>` : ""}
+                <span>Joined ${fmtDate(s.created_at)}</span>
+                ${s.account_status ? `<span>Last signed in ${ago(s.last_login_at)}</span>` : ""}
+              </div>
+              <div class="an-biz-tags">${tags}</div>
+            </div>
+            <div class="an-biz-side">
+              <a href="/admin/sellers?id=${s.id}">${uiIcon("users")}Seller profile</a>
+              <a href="/admin/livestock?seller_id=${s.id}">${uiIcon("listings")}Listings</a>
+              ${po.owed ? `<a href="/admin/payouts" class="is-main">${uiIcon("wallet")}Pay ${AN.compact(po.owed)}</a>` : ""}
+            </div>
+          </div>
+
+          <div class="an-head" style="margin-bottom:14px">
+            <p style="margin:0">Showing <b style="color:var(--a-ink)">${words}</b>${r === "all" ? "" : ` (${fmtDate(d.from)} – ${fmtDate(d.to)})`}${p ? ", compared with the period before" : ""}.</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <div class="an-range" data-biz-range></div>
+              <button type="button" class="an-btn" data-export>${uiIcon("download")}Export CSV</button>
+            </div>
+          </div>
+
+          <div class="an-kpis is-6">
+            ${AN.kpi({ label: "Sales (paid)", value: AN.compact(c.revenue), title: AN.money(c.revenue), hero: true, foot: p ? AN.delta(c.revenue, p.revenue, r, { money: true }) : `<span>${AN.money(c.revenue)}</span>` })}
+            ${AN.kpi({ label: "Paid orders", value: AN.int(c.paid_orders), foot: p ? AN.delta(c.paid_orders, p.paid_orders, r) : "" })}
+            ${AN.kpi({ label: "Units sold", value: AN.int(c.units), foot: p ? AN.delta(c.units, p.units, r) : "" })}
+            ${AN.kpi({ label: "Average order", value: AN.compact(c.avg_order), title: AN.money(c.avg_order), foot: p ? AN.delta(c.avg_order, p.avg_order, r, { money: true }) : "" })}
+            ${AN.kpi({ label: "Listing visitors", value: AN.int(c.visitors), foot: p ? AN.delta(c.visitors, p.visitors, r) : `<span>${AN.int(c.views)} views</span>` })}
+            ${AN.kpi({ label: "Visitors who bought", value: AN.pct(c.conversion), foot: `<span>${AN.int(c.inquiries)} inquir${c.inquiries === 1 ? "y" : "ies"} · ${AN.int(c.cart_adds)} cart adds</span>` })}
+          </div>
+
+          <div class="an-grid">
+            <article class="an-card span-8">
+              <div class="an-card-head"><div><h2>Sales over time</h2><p>Paid orders, by the ${d.bucket} they were paid</p></div></div>
+              <div class="an-chart"><canvas id="bz-sales" role="img" aria-label="Sales over time"></canvas></div>
+            </article>
+            <article class="an-card span-4">
+              <div class="an-card-head"><div><h2>What stands out</h2><p>Worked out from the numbers on this page</p></div></div>
+              ${notes.length ? `<ul class="an-notes">${notes.map(([tone, text]) => `<li class="${tone}">${text}</li>`).join("")}</ul>` : `<p class="text-sm" style="color:var(--a-faint)">Not enough activity in ${words} to say much yet.</p>`}
+            </article>
+          </div>
+
+          <div class="an-grid">
+            <article class="an-card">
+              <div class="an-card-head"><div><h2>Listing visitors</h2><p>Different people who opened this business's listings</p></div></div>
+              <div class="an-chart is-short"><canvas id="bz-visits" role="img" aria-label="Listing visitors over time"></canvas></div>
+            </article>
+            <article class="an-card">
+              <div class="an-card-head"><div><h2>Inquiries and orders</h2><p>Orders by the ${d.bucket} they were placed</p></div>
+                ${AN.legend([{ label: "Orders", color: AN.C.green }, { label: "Inquiries", color: AN.C.amber }])}</div>
+              <div class="an-chart is-short"><canvas id="bz-demand" role="img" aria-label="Inquiries and orders over time"></canvas></div>
+            </article>
+          </div>
+
+          <div class="an-grid">
+            <article class="an-card">
+              <div class="an-card-head"><div><h2>From visit to sale</h2><p>Each step's share of the one before</p></div></div>
+              ${AN.funnel([
+                { label: "Visitors", value: d.funnel.visitors },
+                { label: "Added to cart", value: d.funnel.cart_adds },
+                { label: "Ordered", value: d.funnel.orders },
+                { label: "Paid", value: d.funnel.paid },
+                { label: "Handed over", value: d.funnel.handed_over },
+              ])}
+            </article>
+            <article class="an-card">
+              <div class="an-card-head"><div><h2>What sells</h2><p>Sales by type</p></div></div>
+              ${AN.bars(d.by_type.map((x) => ({ label: x.label, value: x.revenue, text: AN.compact(x.revenue), sub: `${AN.int(x.units)} sold` })), { empty: `No sales in ${words}.` })}
+            </article>
+          </div>
+
+          <h2 class="an-section-title">Service and money</h2>
+          <div class="an-grid">
+            <article class="an-card span-4">
+              <div class="an-card-head"><div><h2>Handing over</h2><p>Paid orders in ${words}</p></div></div>
+              ${statsHtml([
+                { label: "Average time to hand over", value: AN.hours(sv.handover_minutes), sub: "From payment to handover", tone: sv.handover_minutes !== null && sv.handover_minutes > 4320 ? "warn" : "" },
+                { label: "Handed over", value: `${AN.int(sv.handed_over)} / ${AN.int(sv.paid)}`, sub: sv.paid ? `${Math.round((sv.handed_over / sv.paid) * 100)}% of paid orders` : "" },
+                { label: "Buyer confirmed receipt", value: AN.int(sv.received), sub: sv.handed_over ? `${Math.round((sv.received / sv.handed_over) * 100)}% of handovers` : "" },
+                { label: "Waiting now", value: AN.int(sv.waiting), sub: sv.waiting ? `Oldest ${fmtDate(sv.waiting_since)}` : "Nothing waiting", tone: sv.waiting ? "warn" : "good" },
+              ])}
+            </article>
+            <article class="an-card span-4">
+              <div class="an-card-head"><div><h2>Answering buyers</h2><p>Inquiries sent to the seller in ${words}</p></div></div>
+              ${statsHtml([
+                { label: "Replied", value: AN.pct(sv.reply_rate), sub: `${AN.int(sv.replied)} of ${AN.int(sv.forwarded)}`, tone: sv.reply_rate === null ? "" : sv.reply_rate >= 90 ? "good" : sv.reply_rate < 70 ? "warn" : "" },
+                { label: "Average reply time", value: AN.hours(sv.reply_minutes) },
+                { label: "Opened by seller", value: `${AN.int(sv.seen)} / ${AN.int(sv.forwarded)}` },
+                { label: "Inquiries from buyers", value: AN.int(c.inquiries), sub: p ? `${AN.int(p.inquiries)} the period before` : "" },
+              ])}
+            </article>
+            <article class="an-card span-4">
+              <div class="an-card-head"><div><h2>Payouts</h2><p>Money owed and paid to the seller</p></div><a href="/admin/payouts">Payouts</a></div>
+              ${statsHtml([
+                { label: "Owed now", value: AN.compact(po.owed), sub: po.owed ? plural(po.owed_orders, "order") + " handed over" : "Nothing owed", tone: po.owed ? "warn" : "good" },
+                { label: "Paid, not handed over", value: AN.compact(po.pending_handover), sub: "Owed once handed over" },
+                { label: `Paid out in ${r === "all" ? "total" : RANGE_LABEL[r]}`, value: AN.compact(po.paid_period) },
+                { label: "Last payout", value: po.last_paid ? fmtDate(po.last_paid) : "–", sub: `${AN.compact(po.paid_lifetime)} in total` },
+              ])}
+            </article>
+          </div>
+
+          <div class="an-grid">
+            <article class="an-card span-5">
+              <div class="an-card-head"><div><h2>How buyers pay</h2><p>Paid orders</p></div></div>
+              ${AN.bars(pay, { empty: `No paid orders in ${words}.` })}
+              ${delivTotal ? `<div class="an-stats" style="margin-top:18px">
+                <div class="an-stat"><span>Delivered</span><b>${Math.round(((deliv.deliver || 0) / delivTotal) * 100)}%</b><small>${plural(deliv.deliver || 0, "order")}</small></div>
+                <div class="an-stat"><span>Collected</span><b>${Math.round(((deliv.collect || 0) / delivTotal) * 100)}%</b><small>${plural(deliv.collect || 0, "order")}</small></div>
+              </div>` : ""}
+            </article>
+            <article class="an-card span-7">
+              <div class="an-card-head"><div><h2>Best customers</h2><p>By what they spent in ${words}</p></div></div>
+              ${d.buyers.length ? `<div class="an-table-wrap"><table class="an-table">
+                <thead><tr><th>Customer</th><th class="num">Orders</th><th class="num">Units</th><th class="num">Spent</th><th class="num">Last order</th></tr></thead>
+                <tbody>${d.buyers.map((b) => `<tr${b.buyer_id ? ` class="is-link" data-buyer="${b.buyer_id}" tabindex="0"` : ""}>
+                  <td><div class="an-who" style="min-width:160px"><span class="an-ava" style="width:30px;height:30px;font-size:11px">${escapeHtml(AN.initials(b.name))}</span><b>${escapeHtml(b.name)}</b></div></td>
+                  <td class="num">${AN.int(b.orders)}</td><td class="num">${AN.int(b.units)}</td>
+                  <td class="num"><b style="color:var(--a-ink)">${AN.compact(b.revenue)}</b></td><td class="num">${timeAgo(b.last_order)}</td></tr>`).join("")}</tbody>
+              </table></div>` : `<p class="text-sm" style="color:var(--a-faint)">No customers in ${words}.</p>`}
+            </article>
+          </div>
+
+          <h2 class="an-section-title">Listings</h2>
+          <section class="an-card" style="margin-bottom:14px">
+            <div class="an-card-head"><div><h2>How each listing is doing</h2><p>${plural(d.stock.listings, "listing")}: ${AN.int(d.stock.live)} live, ${AN.int(d.stock.in_review)} in review, ${AN.int(d.stock.verified)} verified. Numbers are for ${words}.</p></div>
+              <a href="/admin/livestock?new=1&seller_id=${s.id}">Add listing</a></div>
+            <div class="an-table-wrap" data-listings></div>
+          </section>
+
+          <div class="an-grid">
+            <article class="an-card span-7">
+              <div class="an-card-head"><div><h2>Latest orders</h2></div><a href="/admin/orders">Orders</a></div>
+              ${d.recent_orders.length ? `<ul class="an-list">${d.recent_orders.map((o) => `<li><a href="/admin/orders?id=${o.id}">
+                <span class="min-w-0 flex-1"><b>${escapeHtml(o.ref)} · ${escapeHtml(o.livestock_title)}</b><small>${plural(o.quantity, "unit")} · ${fmtDate(o.created_at)}${o.seller_paid_at ? " · Seller paid" : o.handed_over_at ? " · Ready to pay seller" : ""}</small></span>
+                <span class="text-right flex-shrink-0"><b>${AN.money(o.total)}</b>${statusPill(o.status, ORDER_STATUS[o.status])}</span></a></li>`).join("")}</ul>` : `<p class="text-sm" style="color:var(--a-faint)">No orders yet.</p>`}
+            </article>
+            <article class="an-card span-5">
+              <div class="an-card-head"><div><h2>Since joining</h2><p>All time, ${fmtDate(s.created_at)} to today</p></div></div>
+              ${statsHtml([
+                { label: "Sales", value: AN.compact(lf.revenue), sub: AN.money(lf.revenue) },
+                { label: "Paid orders", value: AN.int(lf.paid_orders), sub: `${AN.int(lf.units)} units` },
+                { label: "Customers", value: AN.int(lf.buyers) },
+                { label: "First sale", value: lf.first_sale ? fmtDate(lf.first_sale) : "–", sub: lf.last_sale ? `Last ${timeAgo(lf.last_sale)}` : "No sales yet" },
+              ])}
+            </article>
+          </div>`;
+
+        const b = view.body;
+        AN.rangePicker(b.querySelector("[data-biz-range]"), {
+          ranges: RANGES,
+          value: range,
+          storeKey: "frontier.analytics.range",
+          onChange: (next) => { range = next; loadBusiness(view, s.id); loadBoard(); syncRange(); },
+        });
+        AN.timeChart("bz-sales", d.series, d.bucket, [{ key: "revenue", label: "Sales", color: AN.C.green, money: true }], { empty: `No paid orders in ${words}.` });
+        AN.timeChart("bz-visits", d.series, d.bucket, [{ key: "visitors", label: "Visitors", color: AN.C.green }], { empty: `No visits recorded in ${words}.` });
+        AN.timeChart("bz-demand", d.series, d.bucket, [{ key: "orders", label: "Orders", color: AN.C.green }, { key: "inquiries", label: "Inquiries", color: AN.C.amber }], { type: "bar", empty: `No inquiries or orders in ${words}.` });
+
+        let lsort = { key: "revenue", dir: -1 };
+        const lt = b.querySelector("[data-listings]");
+        const paintListings = () => {
+          lt.innerHTML = listingTable(d, lsort);
+          lt.querySelectorAll("[data-lsort]").forEach((btn) => btn.addEventListener("click", () => {
+            const key = btn.dataset.lsort;
+            lsort = { key, dir: lsort.key === key ? -lsort.dir : key === "title" ? 1 : -1 };
+            paintListings();
+          }));
+          lt.querySelectorAll("tr[data-edit]").forEach((tr) => {
+            const go = () => (window.location.href = `/admin/livestock?edit=${tr.dataset.edit}`);
+            tr.addEventListener("click", go);
+            tr.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+          });
+        };
+        paintListings();
+        b.querySelectorAll("tr[data-buyer]").forEach((tr) => {
+          const go = () => (window.location.href = `/admin/customers?id=${tr.dataset.buyer}`);
+          tr.addEventListener("click", go);
+          tr.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+        });
+        b.querySelector("[data-export]").addEventListener("click", () => {
+          downloadCsv(`frontier-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${r}.csv`,
+            ["Listing", "Type", "Status", "Price (K)", "Unit", "In stock", "Views", "Visitors", "Cart adds", "Inquiries", "Orders", "Paid orders", "Units sold", "Sales (K)", "Visitors who bought %"],
+            d.listings.map((l) => [l.title, l.type_name, l.review_status !== "approved" ? l.review_status : l.status, l.price, l.price_unit, l.quantity, l.views, l.visitors, l.cart_adds, l.inquiries, l.orders, l.paid_orders, l.units, l.revenue, l.conversion]));
+        });
+      }
+      const RANGE_LABEL = { "7d": "7 days", "30d": "30 days", "90d": "90 days", "12m": "12 months" };
+
+      async function loadBusiness(view, id) {
+        view.body.classList.add("an-loading");
+        try {
+          const { data } = await adminApi(`/api/admin/analytics/businesses/${id}?range=${range}`);
+          if (!view.closed) paintBusiness(view, data);
+        } catch (error) {
+          showNotification(error.message, "error");
+          if (error.status === 404) view.close(true);
+        } finally {
+          view.body.classList.remove("an-loading");
+        }
+      }
+
+      function openBusiness(id) {
+        const row = rows.find((r) => String(r.id) === String(id));
+        openId = id;
+        detailView = openAdminView({ title: row ? row.business_name || row.name : "Business", params: { id }, onClose: () => { openId = null; detailView = null; } });
+        detailView.body.innerHTML = `<div class="an-skel" style="height:140px;margin-bottom:16px"></div><div class="an-kpis is-6">${'<div class="an-skel"></div>'.repeat(6)}</div><div class="an-skel" style="height:300px"></div>`;
+        loadBusiness(detailView, id);
+      }
+
+      function syncRange() {
+        document.querySelectorAll("#range button").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.range === range)));
+      }
+
+      (async () => {
+        await initAdminPage("analytics");
+        range = AN.rangePicker(document.getElementById("range"), {
+          ranges: RANGES,
+          value: "30d",
+          storeKey: "frontier.analytics.range",
+          onChange: (r) => { range = r; loadBoard(); },
+        });
+        await loadBoard();
+        const q = getQueryParams();
+        if (q.id) openBusiness(q.id);
+        // Live: new sales and inquiries show without a reload.
+        let timer = null;
+        window.addEventListener("admin:change", () => {
+          clearTimeout(timer);
+          timer = setTimeout(() => { loadBoard(); if (detailView && openId) loadBusiness(detailView, openId); }, 1000);
+        });
+      })();
+    </script>
+  </body>
+</html>
