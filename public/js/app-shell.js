@@ -108,6 +108,7 @@ function renderSidebar(active) {
     { section: "People" },
     { key: "sellers", href: "/admin/sellers", icon: "users", label: "Sellers" },
     { key: "customers", href: "/admin/customers", icon: "users", label: "Customers" },
+    { key: "admins", href: "/admin/admins", icon: "shield", label: "Admin Users" },
     { section: "Transport" },
     { key: "transport", href: "/admin/transport", icon: "truck", label: "Deliveries" },
     { key: "transport-providers", href: "/admin/transport-providers", icon: "users", label: "Providers" },

@@ -26,11 +26,10 @@
     <div id="app-sidebar"></div>
     <div id="admin-topbar"></div>
 
-    <main class="app-content-shifted tx-page-wide mx-auto px-3 sm:px-4 py-6">
-      <div class="flex flex-wrap items-end justify-between gap-3 mb-6">
+    <main class="app-content-shifted tx-page-wide adm-main">
+      <div class="adm-head">
         <div>
-          <h1 class="text-xl sm:text-2xl font-bold text-gray-900">Transport Providers</h1>
-          <p class="text-sm text-gray-500 mt-1">Approve providers and set how far each one covers.</p>
+          <h1>Transport Providers</h1>
         </div>
         <button type="button" id="add-provider" class="btn-grad inline-flex items-center gap-2 px-4 py-2.5 rounded-lg font-semibold"><span class="w-5 h-5" data-icon="plus"></span> Add Transport Provider</button>
       </div>
@@ -136,7 +135,6 @@
                   <button type="submit" class="acc-btn" style="width:auto">Save Coverage</button>
                 </div>
                 <div class="mt-4" data-map></div>
-                <p class="text-xs text-gray-500 mt-2">The circle shows the coverage distance in a straight line, as a guide. Eligibility is always checked by road.</p>
               </form>
               <div class="acc-card"><div class="flex items-center justify-between gap-2 mb-2"><h2 class="txd-card-title !mb-0">Vehicles</h2><button type="button" class="acc-mini-btn" data-add-vehicle>Add Vehicle</button></div>${p.vehicle_list.length ? `<div class="tp-vehicles">${p.vehicle_list.map((v) => `
                 <div class="tp-vehicle">${v.photos[0] ? `<a href="${escapeHtml(v.photos[0].image_path)}" target="_blank" rel="noopener"><img src="${escapeHtml(v.photos[0].thumb_path)}" alt=""></a>` : ""}

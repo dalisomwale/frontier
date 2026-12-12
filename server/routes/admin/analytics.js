@@ -18,6 +18,9 @@ const SALE_AT = "COALESCE(o.paid_at, o.created_at)";
 const OWED = "(o.handed_over_at IS NOT NULL AND o.seller_paid_at IS NULL AND o.status <> 'cancelled')";
 const num = (v) => Number(v) || 0;
 const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : null);
+// Share of visitors who bought. Views are only counted from when tracking
+// began, so more orders than visitors means the visits weren't recorded.
+const conversion = (orders, visitors) => (visitors && orders <= visitors ? pct(orders, visitors) : null);
 
 // ---------------------------------------------------------------------------
 // Periods
@@ -165,7 +168,7 @@ async function headline(sellerId, from, to) {
     visitors,
     cart_adds: num(traffic.cart_adds),
     inquiries: num(inq.n),
-    conversion: pct(paidOrders, visitors),
+    conversion: conversion(paidOrders, visitors),
   };
 }
 
@@ -255,7 +258,7 @@ router.get("/businesses", async (req, res, next) => {
         visitors: num(r.visitors),
         cart_adds: num(r.cart_adds),
         inquiries: num(r.inquiries),
-        conversion: pct(num(r.paid_orders), num(r.visitors)),
+        conversion: conversion(num(r.paid_orders), num(r.visitors)),
         owed: num(r.owed),
       };
     });
@@ -528,7 +531,7 @@ router.get("/businesses/:id", async (req, res, next) => {
           paid_orders: num(l.paid_orders),
           units: num(l.units),
           revenue: num(l.revenue),
-          conversion: pct(num(l.paid_orders), num(l.visitors)),
+          conversion: conversion(num(l.paid_orders), num(l.visitors)),
         })),
         buyers: buyers.map((b) => ({ name: b.name, buyer_id: b.buyer_id, orders: num(b.orders), units: num(b.units), revenue: num(b.revenue), last_order: b.last_order })),
         recent_orders: recent.map((o) => ({ ...o, ref: orderRef(o.id), total: num(o.total) })),

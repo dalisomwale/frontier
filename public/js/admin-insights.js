@@ -44,7 +44,6 @@
     owed = d.owed;
     renderTasks();
 
-    document.getElementById("sales-sub").textContent = `Paid orders, by the ${d.bucket === "month" ? "month" : d.bucket === "week" ? "week" : "day"} they were paid`;
     AN.timeChart("ch-sales", d.series, d.bucket, [{ key: "revenue", label: "Sales", color: AN.C.green, money: true }], { empty: "No paid orders in this period yet." });
 
     document.getElementById("top-sellers").innerHTML = AN.bars(

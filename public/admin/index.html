@@ -21,11 +21,10 @@
     <div id="app-sidebar"></div>
     <div id="admin-topbar"></div>
 
-    <main class="app-content-shifted max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <main class="app-content-shifted tx-page-wide adm-main">
       <div class="an-head">
         <div>
-          <h1 id="greeting">Dashboard</h1>
-          <p>How Frontier Marketplace is doing, and what needs you today.</p>
+          <h1>Dashboard</h1>
         </div>
         <div class="an-range" id="range"></div>
       </div>
@@ -41,13 +40,13 @@
         <div class="an-grid">
           <article class="an-card span-8">
             <div class="an-card-head">
-              <div><h2>Sales over time</h2><p id="sales-sub">Paid orders, by the day they were paid</p></div>
+              <div><h2>Sales over time</h2></div>
             </div>
             <div class="an-chart"><canvas id="ch-sales" aria-label="Sales over time" role="img"></canvas></div>
           </article>
           <article class="an-card span-4">
             <div class="an-card-head">
-              <div><h2>Top businesses</h2><p>By sales this period</p></div>
+              <div><h2>Top businesses</h2></div>
               <a href="/admin/analytics">All businesses</a>
             </div>
             <div id="top-sellers"></div>
@@ -56,15 +55,15 @@
 
         <div class="an-grid">
           <article class="an-card span-4">
-            <div class="an-card-head"><div><h2>Orders by status</h2><p>Orders placed this period</p></div><a href="/admin/orders">Orders</a></div>
+            <div class="an-card-head"><div><h2>Orders by status</h2></div><a href="/admin/orders">Orders</a></div>
             <div id="by-status"></div>
           </article>
           <article class="an-card span-4">
-            <div class="an-card-head"><div><h2>How buyers pay</h2><p>Orders, not counting cancelled</p></div></div>
+            <div class="an-card-head"><div><h2>How buyers pay</h2></div></div>
             <div id="by-pay"></div>
           </article>
           <article class="an-card span-4">
-            <div class="an-card-head"><div><h2>Most popular listings</h2><p>Orders, inquiries and views</p></div></div>
+            <div class="an-card-head"><div><h2>Most popular listings</h2></div></div>
             <div id="top-listings"></div>
           </article>
         </div>
@@ -86,10 +85,7 @@
 
     <script>
       (async () => {
-        const admin = await initAdminPage("dashboard");
-        const hour = new Date().getHours();
-        const first = String(admin.name || "").split(/\s+/)[0];
-        document.getElementById("greeting").textContent = `${hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"}${first ? `, ${first}` : ""}`;
+        await initAdminPage("dashboard");
         initDashboard();
       })();
     </script>

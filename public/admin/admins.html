@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Admin Users - Frontier Marketplace Admin</title>
+    <link rel="icon" href="/images/logo-icon.jpg" />
+    <link rel="stylesheet" href="/css/tailwind.css" />
+    <link rel="stylesheet" href="/css/style.css" />
+    <link rel="stylesheet" href="/css/admin.css" />
+    <script src="/js/main.js"></script>
+    <script src="/js/icons.js"></script>
+    <script src="/js/app-shell.js"></script>
+    <script src="/js/admin.js"></script>
+  </head>
+  <body class="bg-gray-50 admin-pending">
+    <div id="app-sidebar"></div>
+    <div id="admin-topbar"></div>
+
+    <main class="app-content-shifted tx-page-wide adm-main">
+      <div class="adm-head">
+        <h1>Admin Users</h1>
+        <div class="adm-head-actions">
+          <button type="button" class="an-btn" id="my-password">Change My Password</button>
+          <button type="button" class="btn-grad inline-flex items-center gap-2 px-4 py-2.5 rounded-lg font-semibold" id="add"><span class="w-5 h-5" data-icon="plus"></span> Add Admin</button>
+        </div>
+      </div>
+      <section class="an-card">
+        <div class="an-table-wrap" id="list" style="border-top:0;margin-top:-20px"></div>
+      </section>
+    </main>
+
+    <div id="app-bottom-nav"></div>
+
+    <script>
+      document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = uiIcon(el.dataset.icon)));
+      let rows = [];
+      const initials = (s) => String(s || "?").trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+      const inputField = (name, label, type = "text", value = "", extra = "") => `
+        <div><label class="field-label" for="f-${name}">${label}</label>
+          <input id="f-${name}" name="${name}" type="${type}" class="field-input" value="${escapeHtml(value)}" ${extra}>
+          <p class="field-error hidden" data-error-for="${name}"></p></div>`;
+      const passwordFields = (label = "Password") => `${inputField("password", label, "password", "", 'autocomplete="new-password" minlength="10"')}
+        ${inputField("confirm_password", "Confirm password", "password", "", 'autocomplete="new-password"')}
+        <p class="text-xs text-gray-500 -mt-2">At least 10 characters.</p>`;
+
+      async function load() {
+        try {
+          rows = (await adminApi("/api/admin/admins")).data;
+        } catch (error) {
+          return showNotification(error.message, "error");
+        }
+        document.getElementById("list").innerHTML = `<table class="an-table adm-users">
+          <thead><tr><th>Name</th><th class="hidden md:table-cell">Email</th><th class="hidden lg:table-cell">Last signed in</th><th class="hidden lg:table-cell">Added</th><th></th></tr></thead>
+          <tbody>${rows.map((a) => `<tr>
+            <td><div class="an-who"><span class="an-ava">${escapeHtml(initials(a.name))}</span><div><b>${escapeHtml(a.name)}${a.is_me ? ` <span class="an-pill good">You</span>` : ""}</b><small class="adm-phone-only">${escapeHtml(a.email)}</small></div></div></td>
+            <td class="hidden md:table-cell">${escapeHtml(a.email)}</td>
+            <td class="hidden lg:table-cell">${a.last_login_at ? timeAgo(a.last_login_at) : `<span class="muted">Never</span>`}</td>
+            <td class="hidden lg:table-cell">${formatDateShort(a.created_at)}</td>
+            <td class="text-right adm-acts">
+              <button type="button" class="tbl-act" data-edit="${a.id}">Edit</button>
+              ${a.is_me ? "" : `<button type="button" class="tbl-act" data-pass="${a.id}">Set Password</button>
+              <button type="button" class="tbl-act tbl-act-danger" data-del="${a.id}">Remove</button>`}
+            </td></tr>`).join("")}</tbody></table>`;
+        const find = (id) => rows.find((a) => String(a.id) === String(id));
+        document.querySelectorAll("[data-edit]").forEach((b) => b.addEventListener("click", () => edit(find(b.dataset.edit))));
+        document.querySelectorAll("[data-pass]").forEach((b) => b.addEventListener("click", () => setPassword(find(b.dataset.pass))));
+        document.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => remove(find(b.dataset.del))));
+      }
+
+      function edit(a) {
+        openFormModal({
+          title: a ? `Edit ${a.name}` : "Add Admin",
+          crumb: a ? a.name : "Add Admin",
+          submitText: a ? "Save" : "Add Admin",
+          body: `<div class="grid gap-4 sm:grid-cols-2">
+            ${inputField("name", "Name", "text", a ? a.name : "", 'maxlength="120" autocomplete="off"')}
+            ${inputField("email", "Email", "email", a ? a.email : "", 'maxlength="255" autocomplete="off"')}
+            ${a ? "" : passwordFields()}
+          </div>`,
+          onSubmit: async (form) => {
+            const body = Object.fromEntries(new FormData(form));
+            const res = await adminApi(a ? `/api/admin/admins/${a.id}` : "/api/admin/admins", { method: a ? "PUT" : "POST", body });
+            showNotification(res.message, "success");
+            setTimeout(load, 50);
+          },
+        });
+      }
+
+      function setPassword(a) {
+        openFormModal({
+          title: `Set ${a.name}'s Password`,
+          crumb: a.name,
+          submitText: "Set Password",
+          body: `<div class="grid gap-4 sm:grid-cols-2">${passwordFields("New password")}</div>`,
+          onSubmit: async (form) => {
+            const res = await adminApi(`/api/admin/admins/${a.id}/password`, { method: "PATCH", body: Object.fromEntries(new FormData(form)) });
+            showNotification(res.message, "success");
+          },
+        });
+      }
+
+      async function remove(a) {
+        if (!(await confirmAction({ title: `Remove ${a.name}?`, message: "They won't be able to sign in to the admin any more.", confirmText: "Remove", variant: "danger" }))) return;
+        try {
+          const res = await adminApi(`/api/admin/admins/${a.id}`, { method: "DELETE" });
+          showNotification(res.message, "success");
+          load();
+        } catch (error) { showNotification(error.message, "error"); }
+      }
+
+      document.getElementById("add").addEventListener("click", () => edit(null));
+      document.getElementById("my-password").addEventListener("click", () => {
+        openFormModal({
+          title: "Change My Password",
+          crumb: "My Password",
+          submitText: "Change Password",
+          body: `<div class="grid gap-4 sm:grid-cols-2">
+            ${inputField("current_password", "Current password", "password", "", 'autocomplete="current-password"')}
+            <div></div>
+            ${passwordFields("New password")}
+          </div>`,
+          onSubmit: async (form) => {
+            const v = Object.fromEntries(new FormData(form));
+            if (v.password !== v.confirm_password) {
+              const e = new Error("Please correct the highlighted fields.");
+              e.errors = { confirm_password: "The passwords don't match." };
+              throw e;
+            }
+            const res = await adminApi("/api/admin/auth/me/password", { method: "PATCH", body: { current_password: v.current_password, new_password: v.password } });
+            showNotification(res.message, "success");
+          },
+        });
+      });
+
+      (async () => {
+        await initAdminPage("admins");
+        load();
+      })();
+    </script>
+  </body>
+</html>

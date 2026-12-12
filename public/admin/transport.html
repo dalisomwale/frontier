@@ -24,11 +24,10 @@
     <div id="app-sidebar"></div>
     <div id="admin-topbar"></div>
 
-    <main class="app-content-shifted tx-page-wide mx-auto px-3 sm:px-4 py-6">
-      <div class="flex flex-wrap items-end justify-between gap-3 mb-6">
+    <main class="app-content-shifted tx-page-wide adm-main">
+      <div class="adm-head">
         <div>
-          <h1 class="text-xl sm:text-2xl font-bold text-gray-900">Deliveries</h1>
-          <p class="text-sm text-gray-500 mt-1">Every delivery, from payment to confirmation.</p>
+          <h1>Deliveries</h1>
         </div>
       </div>
       <div id="alerts" class="space-y-2 mb-4"></div>
@@ -247,7 +246,7 @@
                 ${d.money.provider_paid_at ? `<div><dt>Provider paid</dt><dd>${escapeHtml(when(d.money.provider_paid_at))} · ${escapeHtml(d.money.provider_paid_ref || "")}</dd></div>` : ""}
                 ${d.money.refund_ref ? `<div><dt>Refund</dt><dd>${escapeHtml(d.money.refund_ref)}</dd></div>` : ""}
                 ${d.money.cancel_reason ? `<div><dt>Cancelled</dt><dd>${escapeHtml(d.money.cancel_reason)}</dd></div>` : ""}
-              </dl><p class="text-xs text-gray-500 mt-2">Distance by road from ${escapeHtml(d.tracking.routing_provider || "")}: fixed when the buyer checked out.</p></div>
+              </dl></div>
               <div class="acc-card"><h2 class="txd-card-title">Requests Sent</h2>
                 ${d.offers.length ? `<ul class="tr-qty">${d.offers.map((o) => `<li><span>${escapeHtml(o.name)}${o.pickup_km !== null ? ` <small class="text-gray-500 inline">(${trKm(o.pickup_km)} to pickup)</small>` : ""}</span><b>${escapeHtml(o.status)}</b>${o.reason ? `<small>${escapeHtml(o.reason)}</small>` : ""}</li>`).join("")}</ul>` : `<p class="text-sm text-gray-600">Not sent to any provider yet.</p>`}
                 <button type="button" class="acc-mini-btn mt-3" data-eligibility>Check Every Provider</button>

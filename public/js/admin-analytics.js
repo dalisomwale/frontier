@@ -29,14 +29,14 @@
   function delta(now, before, range, { better = "up", money: isMoney = false } = {}) {
     if (before === null || before === undefined || !RANGE_WORDS[range]) return "";
     const words = `vs previous ${RANGE_WORDS[range]}`;
-    if (!before && !now) return `<span class="an-delta flat">No change</span><span>${words}</span>`;
-    if (!before) return `<span class="an-delta ${better === "up" ? "up" : "down"}">New</span><span>${words}</span>`;
+    if (!before && !now) return `<span class="an-delta flat">No change</span>`;
+    if (!before) return `<span class="an-delta ${better === "up" ? "up" : "down"}">New</span>`;
     const change = ((now - before) / before) * 100;
     const r = Math.round(change);
     const dir = r === 0 ? "flat" : (r > 0) === (better === "up") ? "up" : "down";
     const arrow = r > 0 ? "↑" : r < 0 ? "↓" : "";
     const title = isMoney ? `${money(before)} before` : `${int(before)} before`;
-    return `<span class="an-delta ${dir}" title="${title}">${arrow} ${Math.abs(r)}%</span><span>${words}</span>`;
+    return `<span class="an-delta ${dir}" title="${title}">${arrow} ${Math.abs(r)}%</span>`;
   }
 
   function kpi({ label, value, title, foot = "", hero = false }) {

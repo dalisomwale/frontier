@@ -28,7 +28,7 @@ html.admin-ui body:has(#app-sidebar) { background: var(--a-bg) !important; color
 @media (min-width: 1024px) {
   html.admin-ui .app-sidebar {
     width: var(--a-side-w);
-    background: radial-gradient(120% 60% at 0% 0%, rgba(190, 242, 100, .08), transparent 60%), var(--a-side);
+    background: var(--a-side);
     box-shadow: none;
     border-right: 1px solid rgba(255, 255, 255, .04);
     scrollbar-width: thin;
@@ -51,7 +51,7 @@ html.admin-ui .app-sidebar-nav > a {
 }
 html.admin-ui .app-sidebar-nav > a svg { width: 18px; height: 18px; opacity: .85; }
 html.admin-ui .app-sidebar-nav > a:hover { background: rgba(255, 255, 255, .06); color: #fff; }
-html.admin-ui .app-sidebar-nav > a.active { background: var(--a-grad); color: #0f2416; font-weight: 700; box-shadow: 0 6px 16px -10px rgba(190, 242, 100, .8); }
+html.admin-ui .app-sidebar-nav > a.active { background: var(--a-grad); color: #0f2416; font-weight: 700; }
 html.admin-ui .app-sidebar-nav > a.active svg { opacity: 1; }
 html.admin-ui .app-sidebar-nav .nav-badge { margin-left: auto; }
 html.admin-ui .app-sidebar-sub { margin: 4px 0 6px 20px; padding-left: 12px; border-left: 1px solid rgba(255, 255, 255, .12); }
@@ -92,22 +92,20 @@ html.admin-ui .adm-top-crumb b { color: var(--a-ink); font-weight: 700; white-sp
   html.admin-ui .adm-top-crumb { display: flex; }
 }
 html.admin-ui .adm-top-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
-html.admin-ui .adm-live { display: none; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--a-green); background: #f0fdf4; border: 1px solid #dcfce7; border-radius: 999px; padding: 4px 10px 4px 9px; }
-html.admin-ui .adm-live i { width: 7px; height: 7px; border-radius: 999px; background: #22c55e; box-shadow: 0 0 0 0 rgba(34, 197, 94, .6); animation: adm-pulse 2.2s infinite; }
-@keyframes adm-pulse { 0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, .55); } 70% { box-shadow: 0 0 0 7px rgba(34, 197, 94, 0); } 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); } }
-@media (prefers-reduced-motion: reduce) { html.admin-ui .adm-live i { animation: none; } }
-html.admin-ui .adm-top-date { display: none; font-size: 13px; color: var(--a-muted); }
 html.admin-ui .adm-top-btn { display: none; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--a-line); background: #fff; font-size: 13.5px; font-weight: 600; color: var(--a-ink); }
 html.admin-ui .adm-top-btn svg { width: 15px; height: 15px; }
 html.admin-ui .adm-top-btn:hover { border-color: var(--a-green); color: var(--a-green); }
 html.admin-ui .adm-top-out { height: 36px; padding: 0 14px; border-radius: 10px; border: 1px solid #fecaca; background: #fff; color: #b91c1c; font-size: 13.5px; font-weight: 600; }
 html.admin-ui .adm-top-out:hover { background: #fef2f2; }
-@media (min-width: 640px) { html.admin-ui .adm-live { display: inline-flex; } html.admin-ui .adm-top-btn { display: inline-flex; } }
+@media (min-width: 640px) { html.admin-ui .adm-top-btn { display: inline-flex; } }
 @media (min-width: 1024px) { html.admin-ui .adm-top-out { display: none; } }
-@media (min-width: 1200px) { html.admin-ui .adm-top-date { display: inline; } }
-
 /* ---- Page canvas --------------------------------------------------------- */
-html.admin-ui main.app-content-shifted { padding-top: 28px; }
+html.admin-ui .adm-main { padding: 20px 16px 96px; }
+@media (min-width: 640px) { html.admin-ui .adm-main { padding: 28px 24px 56px; } }
+@media (min-width: 1024px) { html.admin-ui .adm-main { padding: 28px 32px 48px; } html.admin-ui .inbox-main { padding: 28px 32px; } html.admin-ui .inbox-shell { height: calc(100dvh - 61px - 56px); } }
+html.admin-ui .adm-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; margin-bottom: 20px; }
+html.admin-ui .adm-head h1 { margin: 0; }
+html.admin-ui .adm-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 html.admin-ui main h1, html.admin-ui .admin-view-title { font-size: 26px; font-weight: 800; letter-spacing: -.02em; color: var(--a-ink); }
 @media (max-width: 639px) { html.admin-ui main h1, html.admin-ui .admin-view-title { font-size: 22px; } }
 
@@ -171,7 +169,7 @@ html.admin-ui .admin-crumbs { font-size: 13.5px; }
 /* ==========================================================================
    Dashboard + Business Analytics
    ========================================================================== */
-.an-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px; margin-bottom: 20px; }
+.an-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; margin-bottom: 20px; }
 .an-head h1 { margin: 0; }
 .an-head p { margin: 4px 0 0; font-size: 14px; color: var(--a-muted); }
 .an-range { display: inline-flex; gap: 2px; padding: 4px; border-radius: 12px; background: #eaeee5; }
@@ -195,7 +193,6 @@ html.admin-ui .admin-crumbs { font-size: 13.5px; }
 .an-kpis.is-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
 .an-kpi { min-width: 0; padding: 16px 18px; border-radius: var(--a-radius); background: #fff; border: 1px solid var(--a-line); box-shadow: var(--a-shadow); }
 .an-kpi.is-hero { background: linear-gradient(140deg, #14532d 0%, #0f2416 100%); border-color: transparent; color: #fff; position: relative; overflow: hidden; }
-.an-kpi.is-hero::after { content: ""; position: absolute; right: -40px; top: -40px; width: 140px; height: 140px; border-radius: 999px; background: radial-gradient(circle, rgba(190, 242, 100, .22), transparent 70%); }
 .an-kpi-label { margin: 0; font-size: 13px; font-weight: 600; color: var(--a-muted); }
 .an-kpi.is-hero .an-kpi-label { color: rgba(255, 255, 255, .72); }
 .an-kpi-value { margin: 6px 0 0; font-size: 26px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; color: var(--a-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -286,6 +283,8 @@ html.admin-ui .admin-crumbs { font-size: 13.5px; }
 .an-who { display: flex; align-items: center; gap: 11px; min-width: 200px; }
 .an-who b { display: block; color: var(--a-ink); font-weight: 700; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 .an-who small { display: block; font-size: 12px; color: var(--a-muted); }
+@media (min-width: 768px) { .an-who small.adm-phone-only { display: none; } }
+@media (max-width: 767px) { .adm-users td { white-space: normal; } .adm-users .an-who { min-width: 0; } .adm-users .an-who small { overflow-wrap: anywhere; } .adm-acts { white-space: normal; } .adm-acts .tbl-act { display: block; margin: 2px 0 2px auto; } }
 .an-ava { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex-shrink: 0; border-radius: 11px; background: #ecfccb; color: #14532d; font-size: 13px; font-weight: 800; }
 .an-thumb { width: 44px; height: 36px; flex-shrink: 0; border-radius: 8px; overflow: hidden; background: #f0fdf4; }
 .an-thumb img { width: 100%; height: 100%; object-fit: cover; }
@@ -309,7 +308,7 @@ html.admin-ui .admin-crumbs { font-size: 13.5px; }
 .an-btn-primary:hover { color: #0f2416; filter: brightness(1.03); }
 
 /* Business profile header */
-.an-biz { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 20px; margin-bottom: 16px; border-radius: 20px; color: #fff; background: radial-gradient(90% 140% at 100% 0%, rgba(190, 242, 100, .22), transparent 55%), linear-gradient(135deg, #14532d 0%, #0d1f13 100%); }
+.an-biz { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 20px; margin-bottom: 16px; border-radius: 20px; color: #fff; background: #14532d; }
 .an-biz-ava { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 16px; background: var(--a-grad); color: #14532d; font-size: 20px; font-weight: 800; flex-shrink: 0; }
 .an-biz h1 { margin: 0; color: #fff !important; font-size: 24px; }
 .an-biz-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 4px; font-size: 13px; color: rgba(255, 255, 255, .72); }

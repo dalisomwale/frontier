@@ -20,11 +20,10 @@
     <div id="app-sidebar"></div>
     <div id="admin-topbar"></div>
 
-    <main class="app-content-shifted max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <main class="app-content-shifted tx-page-wide adm-main">
       <div class="an-head">
         <div>
           <h1>Business Analytics</h1>
-          <p>How every seller's business is doing. Only admins can see this.</p>
         </div>
         <div class="an-range" id="range"></div>
       </div>
@@ -184,37 +183,6 @@
       // ---------------------------------------------------------------------
       // One business in depth
       // ---------------------------------------------------------------------
-      function notesFor(d) {
-        const c = d.current;
-        const p = d.previous;
-        const notes = [];
-        const words = PERIOD_WORDS[d.range];
-        if (p && p.revenue && c.revenue) {
-          const ch = Math.round(((c.revenue - p.revenue) / p.revenue) * 100);
-          if (ch >= 10) notes.push(["good", `Sales are up ${ch}% on the period before (${AN.compact(p.revenue)} then, ${AN.compact(c.revenue)} now).`]);
-          else if (ch <= -10) notes.push(["warn", `Sales are down ${Math.abs(ch)}% on the period before (${AN.compact(p.revenue)} then, ${AN.compact(c.revenue)} now).`]);
-        } else if (p && p.revenue && !c.revenue) notes.push(["warn", `No sales in ${words}, after ${AN.compact(p.revenue)} the period before.`]);
-        const best = d.listings.filter((l) => l.revenue > 0).sort((a, b) => b.revenue - a.revenue)[0];
-        if (best && c.revenue) notes.push(["good", `Best seller: “${escapeHtml(best.title)}”, ${Math.round((best.revenue / c.revenue) * 100)}% of sales (${AN.compact(best.revenue)}).`]);
-        const cold = d.listings.filter((l) => l.status === "published" && l.visitors >= 25 && !l.orders).sort((a, b) => b.visitors - a.visitors);
-        if (cold.length) notes.push(["warn", `“${escapeHtml(cold[0].title)}” had ${AN.int(cold[0].visitors)} visitors but no orders${cold.length > 1 ? ` (and ${cold.length - 1} more like it)` : ""}. The price, photos or description may need a look.`]);
-        if (c.cart_adds >= 10 && c.orders / c.cart_adds < 0.15) notes.push(["warn", `${AN.int(c.cart_adds)} cart adds became only ${plural(c.orders, "order")}. Buyers may be stopping at checkout.`]);
-        if (d.stock.sold_out) notes.push(["warn", `${plural(d.stock.sold_out, "published listing is", "published listings are")} sold out. Ask the seller to restock or unpublish.`]);
-        const s = d.service;
-        if (s.forwarded >= 3 && s.reply_rate !== null) {
-          if (s.reply_rate >= 90) notes.push(["good", `Answers buyers' questions well: ${AN.pct(s.reply_rate)} replied, in ${AN.hours(s.reply_minutes)} on average.`]);
-          else if (s.reply_rate < 70) notes.push(["warn", `Replied to only ${AN.pct(s.reply_rate)} of the inquiries sent to them.`]);
-        }
-        if (s.handover_minutes !== null && s.handover_minutes > 3 * 24 * 60) notes.push(["warn", `Takes ${AN.hours(s.handover_minutes)} on average to hand goods over after payment.`]);
-        if (s.waiting) notes.push(["warn", `${plural(s.waiting, "paid order is", "paid orders are")} waiting to be handed over${s.waiting_since ? `, the oldest since ${fmtDate(s.waiting_since)}` : ""}.`]);
-        if (d.payouts.owed) notes.push(["", `${AN.money(d.payouts.owed)} is ready to pay out for ${plural(d.payouts.owed_orders, "order")}.`]);
-        if (c.repeat_buyers) notes.push(["good", `${plural(c.repeat_buyers, "buyer")} bought more than once in ${words}.`]);
-        if (!d.seller.has_pickup) notes.push(["warn", "No pickup point set, so buyers can't book transport for this seller's goods."]);
-        if (d.seller.account_status && d.seller.last_login_at && Date.now() - new Date(d.seller.last_login_at) > 30 * 86400000) notes.push(["warn", `Hasn't signed in since ${fmtDate(d.seller.last_login_at)}.`]);
-        if (!d.stock.live) notes.push(["warn", "Has no published listings right now."]);
-        return notes;
-      }
-
       function statsHtml(items) {
         return `<div class="an-stats">${items.map((i) => `<div class="an-stat${i.tone ? ` is-${i.tone}` : ""}"><span>${i.label}</span><b>${i.value}</b>${i.sub ? `<small>${i.sub}</small>` : ""}</div>`).join("")}</div>`;
       }
@@ -274,7 +242,6 @@
           d.rank ? `<span class="an-tag good">#${d.rank.position} of ${d.rank.total} by sales</span>` : "",
           d.share ? `<span class="an-tag">${AN.pct(d.share)} of marketplace sales</span>` : "",
         ].join("");
-        const notes = notesFor(d);
         const pay = d.payments.map((x) => ({ label: PAY[x.label] || x.label, value: x.orders, sub: AN.compact(x.revenue) }));
         const deliv = Object.fromEntries(d.delivery.map((x) => [x.label, x.orders]));
         const delivTotal = (deliv.deliver || 0) + (deliv.collect || 0);
@@ -303,7 +270,7 @@
           </div>
 
           <div class="an-head" style="margin-bottom:14px">
-            <p style="margin:0">Showing <b style="color:var(--a-ink)">${words}</b>${r === "all" ? "" : ` (${fmtDate(d.from)} – ${fmtDate(d.to)})`}${p ? ", compared with the period before" : ""}.</p>
+            <p style="margin:0">${r === "all" ? "All time" : `${fmtDate(d.from)} – ${fmtDate(d.to)}`}</p>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <div class="an-range" data-biz-range></div>
               <button type="button" class="an-btn" data-export>${uiIcon("download")}Export CSV</button>
@@ -320,23 +287,19 @@
           </div>
 
           <div class="an-grid">
-            <article class="an-card span-8">
-              <div class="an-card-head"><div><h2>Sales over time</h2><p>Paid orders, by the ${d.bucket} they were paid</p></div></div>
+            <article class="an-card">
+              <div class="an-card-head"><div><h2>Sales over time</h2></div></div>
               <div class="an-chart"><canvas id="bz-sales" role="img" aria-label="Sales over time"></canvas></div>
-            </article>
-            <article class="an-card span-4">
-              <div class="an-card-head"><div><h2>What stands out</h2><p>Worked out from the numbers on this page</p></div></div>
-              ${notes.length ? `<ul class="an-notes">${notes.map(([tone, text]) => `<li class="${tone}">${text}</li>`).join("")}</ul>` : `<p class="text-sm" style="color:var(--a-faint)">Not enough activity in ${words} to say much yet.</p>`}
             </article>
           </div>
 
           <div class="an-grid">
             <article class="an-card">
-              <div class="an-card-head"><div><h2>Listing visitors</h2><p>Different people who opened this business's listings</p></div></div>
+              <div class="an-card-head"><div><h2>Listing visitors</h2></div></div>
               <div class="an-chart is-short"><canvas id="bz-visits" role="img" aria-label="Listing visitors over time"></canvas></div>
             </article>
             <article class="an-card">
-              <div class="an-card-head"><div><h2>Inquiries and orders</h2><p>Orders by the ${d.bucket} they were placed</p></div>
+              <div class="an-card-head"><div><h2>Inquiries and orders</h2></div>
                 ${AN.legend([{ label: "Orders", color: AN.C.green }, { label: "Inquiries", color: AN.C.amber }])}</div>
               <div class="an-chart is-short"><canvas id="bz-demand" role="img" aria-label="Inquiries and orders over time"></canvas></div>
             </article>
@@ -344,7 +307,7 @@
 
           <div class="an-grid">
             <article class="an-card">
-              <div class="an-card-head"><div><h2>From visit to sale</h2><p>Each step's share of the one before</p></div></div>
+              <div class="an-card-head"><div><h2>From visit to sale</h2></div></div>
               ${AN.funnel([
                 { label: "Visitors", value: d.funnel.visitors },
                 { label: "Added to cart", value: d.funnel.cart_adds },
@@ -354,7 +317,7 @@
               ])}
             </article>
             <article class="an-card">
-              <div class="an-card-head"><div><h2>What sells</h2><p>Sales by type</p></div></div>
+              <div class="an-card-head"><div><h2>What sells</h2></div></div>
               ${AN.bars(d.by_type.map((x) => ({ label: x.label, value: x.revenue, text: AN.compact(x.revenue), sub: `${AN.int(x.units)} sold` })), { empty: `No sales in ${words}.` })}
             </article>
           </div>
@@ -362,7 +325,7 @@
           <h2 class="an-section-title">Service and money</h2>
           <div class="an-grid">
             <article class="an-card span-4">
-              <div class="an-card-head"><div><h2>Handing over</h2><p>Paid orders in ${words}</p></div></div>
+              <div class="an-card-head"><div><h2>Handing over</h2></div></div>
               ${statsHtml([
                 { label: "Average time to hand over", value: AN.hours(sv.handover_minutes), sub: "From payment to handover", tone: sv.handover_minutes !== null && sv.handover_minutes > 4320 ? "warn" : "" },
                 { label: "Handed over", value: `${AN.int(sv.handed_over)} / ${AN.int(sv.paid)}`, sub: sv.paid ? `${Math.round((sv.handed_over / sv.paid) * 100)}% of paid orders` : "" },
@@ -371,7 +334,7 @@
               ])}
             </article>
             <article class="an-card span-4">
-              <div class="an-card-head"><div><h2>Answering buyers</h2><p>Inquiries sent to the seller in ${words}</p></div></div>
+              <div class="an-card-head"><div><h2>Answering buyers</h2></div></div>
               ${statsHtml([
                 { label: "Replied", value: AN.pct(sv.reply_rate), sub: `${AN.int(sv.replied)} of ${AN.int(sv.forwarded)}`, tone: sv.reply_rate === null ? "" : sv.reply_rate >= 90 ? "good" : sv.reply_rate < 70 ? "warn" : "" },
                 { label: "Average reply time", value: AN.hours(sv.reply_minutes) },
@@ -380,7 +343,7 @@
               ])}
             </article>
             <article class="an-card span-4">
-              <div class="an-card-head"><div><h2>Payouts</h2><p>Money owed and paid to the seller</p></div><a href="/admin/payouts">Payouts</a></div>
+              <div class="an-card-head"><div><h2>Payouts</h2></div><a href="/admin/payouts">Payouts</a></div>
               ${statsHtml([
                 { label: "Owed now", value: AN.compact(po.owed), sub: po.owed ? plural(po.owed_orders, "order") + " handed over" : "Nothing owed", tone: po.owed ? "warn" : "good" },
                 { label: "Paid, not handed over", value: AN.compact(po.pending_handover), sub: "Owed once handed over" },
@@ -392,7 +355,7 @@
 
           <div class="an-grid">
             <article class="an-card span-5">
-              <div class="an-card-head"><div><h2>How buyers pay</h2><p>Paid orders</p></div></div>
+              <div class="an-card-head"><div><h2>How buyers pay</h2></div></div>
               ${AN.bars(pay, { empty: `No paid orders in ${words}.` })}
               ${delivTotal ? `<div class="an-stats" style="margin-top:18px">
                 <div class="an-stat"><span>Delivered</span><b>${Math.round(((deliv.deliver || 0) / delivTotal) * 100)}%</b><small>${plural(deliv.deliver || 0, "order")}</small></div>
@@ -400,7 +363,7 @@
               </div>` : ""}
             </article>
             <article class="an-card span-7">
-              <div class="an-card-head"><div><h2>Best customers</h2><p>By what they spent in ${words}</p></div></div>
+              <div class="an-card-head"><div><h2>Best customers</h2></div></div>
               ${d.buyers.length ? `<div class="an-table-wrap"><table class="an-table">
                 <thead><tr><th>Customer</th><th class="num">Orders</th><th class="num">Units</th><th class="num">Spent</th><th class="num">Last order</th></tr></thead>
                 <tbody>${d.buyers.map((b) => `<tr${b.buyer_id ? ` class="is-link" data-buyer="${b.buyer_id}" tabindex="0"` : ""}>
@@ -413,7 +376,7 @@
 
           <h2 class="an-section-title">Listings</h2>
           <section class="an-card" style="margin-bottom:14px">
-            <div class="an-card-head"><div><h2>How each listing is doing</h2><p>${plural(d.stock.listings, "listing")}: ${AN.int(d.stock.live)} live, ${AN.int(d.stock.in_review)} in review, ${AN.int(d.stock.verified)} verified. Numbers are for ${words}.</p></div>
+            <div class="an-card-head"><div><h2>How each listing is doing</h2><p>${plural(d.stock.listings, "listing")}: ${AN.int(d.stock.live)} live, ${AN.int(d.stock.in_review)} in review, ${AN.int(d.stock.verified)} verified.</p></div>
               <a href="/admin/livestock?new=1&seller_id=${s.id}">Add listing</a></div>
             <div class="an-table-wrap" data-listings></div>
           </section>

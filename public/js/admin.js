@@ -40,7 +40,6 @@ async function initAdminPage(active) {
   const topbar = document.getElementById("admin-topbar");
   if (topbar) {
     const section = document.querySelector(".app-sidebar-nav > a.active span")?.textContent.trim() || "Dashboard";
-    const today = new Date().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
     topbar.innerHTML = `
       <header id="page-topnav" class="adm-topbar">
         <div class="adm-topbar-in">
@@ -50,8 +49,6 @@ async function initAdminPage(active) {
           </a>
           <nav class="adm-top-crumb" aria-label="You are here"><a href="/admin/">Admin</a><span aria-hidden="true">/</span><b>${escapeHtml(section)}</b></nav>
           <div class="adm-top-right">
-            <span class="adm-live" title="New orders, payments and inquiries appear as they happen"><i></i>Live</span>
-            <span class="adm-top-date">${escapeHtml(today)}</span>
             <a href="/" target="_blank" rel="noopener" class="adm-top-btn">${uiIcon("external")}<span>View website</span></a>
             <button type="button" data-logout class="adm-top-out">Sign out</button>
           </div>

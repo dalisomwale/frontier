@@ -62,6 +62,7 @@ router.patch("/me/password", requireAdmin, async (req, res, next) => {
     const current = String(req.body.current_password || "");
     const next_ = String(req.body.new_password || "");
     if (next_.length < 10) throw badRequest("New password must be at least 10 characters.");
+    if (next_.length > 200) throw badRequest("New password must be 200 characters at most.");
 
     const [[row]] = await pool.query("SELECT password_hash FROM admins WHERE id = ?", [req.admin.id]);
     if (!(await bcrypt.compare(current, row.password_hash))) {
