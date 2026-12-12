@@ -27,12 +27,32 @@
     <main class="app-content-shifted tx-page-wide mx-auto px-3 sm:px-4 py-6">
       <div class="mb-6">
         <h1 class="text-xl sm:text-2xl font-bold text-gray-900">Pricing &amp; Settings</h1>
-        <p class="text-sm text-gray-500 mt-1">What buyers pay for transport, by road distance.</p>
+        <p class="text-sm text-gray-500 mt-1">What buyers pay for transport: by distance bands, or by each vehicle type's own rates.</p>
       </div>
       <div id="routing" class="mb-4"></div>
+      <form class="acc-card mb-4" id="rates" novalidate>
+        <h2 class="txd-card-title">How Transport Is Priced</h2>
+        <div class="rt-modes" role="radiogroup" aria-label="How transport is priced">
+          <label class="rt-mode"><input type="radio" name="pricing_mode" value="bands"><span><b>Distance bands</b><small>Base fee + price per km for the band the journey falls in, times each vehicle type's percentage.</small></span></label>
+          <label class="rt-mode"><input type="radio" name="pricing_mode" value="rates"><span><b>Rates per vehicle type</b><small>Each vehicle type has its own base fee and rates per km, per minute and per kg.</small></span></label>
+        </div>
+        <p class="field-error hidden" data-error-for="pricing_mode"></p>
+        <h3 class="field-label mt-5">Rates Per Vehicle Type</h3>
+        <p class="text-xs text-gray-500 mb-2">Fee = base fee + per km × road distance + per minute × driving time + per kg × the load's weight, and never less than the minimum charge. Leave a rate at 0 to not charge for it. A type with no rates at all isn't offered to buyers.</p>
+        <p class="rt-note hidden" data-rates-off>Not in use: transport is priced by the distance bands. You can set rates now and switch when ready.</p>
+        <div class="overflow-x-auto"><table class="admin-table rt-table" data-rate-table></table></div>
+        <div class="rt-example">
+          <span>Example journey:</span>
+          <label><input type="number" min="0" step="any" data-ex="km" value="50" aria-label="Example distance in km"> km</label>
+          <label><input type="number" min="0" step="any" data-ex="min" value="60" aria-label="Example driving time in minutes"> min</label>
+          <label><input type="number" min="0" step="any" data-ex="kg" value="500" aria-label="Example load in kg"> kg</label>
+        </div>
+        <button type="submit" class="acc-btn mt-4">Save Pricing</button>
+      </form>
       <div class="tr-two">
         <div class="space-y-4 min-w-0">
-          <section class="acc-card">
+          <section class="acc-card" id="bands-card">
+            <p class="rt-note hidden" data-bands-off>Not in use: transport is priced by the vehicle types' rates above.</p>
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3"><h2 class="txd-card-title !mb-0">Distance Price Bands</h2><button type="button" class="acc-mini-btn" id="add-band">Add A Band</button></div>
             <p class="text-sm text-gray-600">A journey of <i>d</i> km uses the active band where <i>from</i> ≤ <i>d</i> &lt; <i>to</i> (no <i>to</i> means no upper limit). Fee = base fee + price per km × <i>d</i>.</p>
             <div id="gaps" class="mt-3"></div>
@@ -40,11 +60,14 @@
           </section>
           <section class="acc-card">
             <h2 class="txd-card-title">Check A Price</h2>
+            <p class="text-xs text-gray-500 mb-3">What a journey would cost in each vehicle type, the way transport is priced now.</p>
             <form id="price-check" class="flex flex-wrap items-end gap-3" novalidate>
-              <div><label class="field-label" for="pc-km">Road distance (km)</label><input id="pc-km" name="km" type="number" min="0" step="0.1" class="field-input" style="max-width:160px"></div>
+              <div><label class="field-label" for="pc-km">Road distance (km)</label><input id="pc-km" name="km" type="number" min="0" step="0.1" class="field-input" style="max-width:140px"></div>
+              <div><label class="field-label" for="pc-min">Driving time (min) <span class="text-gray-400 font-normal">optional</span></label><input id="pc-min" name="minutes" type="number" min="0" step="1" class="field-input" style="max-width:140px"></div>
+              <div><label class="field-label" for="pc-kg">Load (kg) <span class="text-gray-400 font-normal">optional</span></label><input id="pc-kg" name="kg" type="number" min="0" step="any" class="field-input" style="max-width:140px"></div>
               <button type="submit" class="acc-mini-btn">Check</button>
-              <p id="pc-out" class="text-sm text-gray-700"></p>
             </form>
+            <div id="pc-out" class="text-sm text-gray-700 mt-3 overflow-x-auto"></div>
           </section>
           <section class="acc-card" id="sellers">
             <h2 class="txd-card-title">Sellers' Pickup Points</h2>
@@ -69,7 +92,7 @@
             </div>
             <p class="text-xs text-gray-500 mt-2">Not accepted within the window: the team is emailed (nothing is cancelled). No GPS for the quiet time during a delivery: the team is emailed. Commission comes off the fee; the rest is the provider's earning. A delivered order completes by itself after the hours set, unless the buyer reports a problem (0 = as soon as it's delivered).</p>
             <h3 class="field-label mt-5" id="sizes">Price By Vehicle Size</h3>
-            <p class="text-xs text-gray-500 mb-2">Each vehicle size costs this percentage of the distance price above (100% = the band price; 150% = half as much again).</p>
+            <p class="text-xs text-gray-500 mb-2">Each vehicle size costs this percentage of the distance price above (100% = the band price; 150% = half as much again). Only used with distance bands.</p>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-4" data-size-fields></div>
             <h3 class="field-label mt-5" id="capacity">What Each Vehicle Size Carries</h3>
             <p class="text-xs text-gray-500 mb-2">The total weight each size carries, and the most animals it has room for. Checkout picks the smallest size that carries the order (by weight and by number), and only transporters with a vehicle that big get the request. Buyers and transporters see each size's weight range. A mixed load adds up. 0 = that size doesn't carry it.</p>
@@ -147,10 +170,84 @@
       document.getElementById("price-check").addEventListener("submit", async (e) => {
         e.preventDefault();
         const out = document.getElementById("pc-out");
+        const f = e.target;
         try {
-          const r = (await adminApi(`/api/admin/transport/bands/price?km=${encodeURIComponent(e.target.km.value)}`)).data;
-          out.innerHTML = r ? `<b>${kwacha(r.fee)}</b> (${escapeHtml(r.band)} band) · commission ${kwacha(r.commission)} · provider ${kwacha(r.earning)}` : "No active band covers this distance.";
+          const q = new URLSearchParams({ km: f.km.value, minutes: f.minutes.value, kg: f.kg.value });
+          const r = (await adminApi(`/api/admin/transport/price-check?${q}`)).data;
+          const rows = r.types.map((t) => {
+            const p = t.price;
+            const how = !p ? (r.pricing_mode === "rates" ? "No rates set" : "No band covers this distance")
+              : p.parts ? [p.parts.base ? `${kwacha(p.parts.base)} base` : "", p.parts.distance ? `${kwacha(p.parts.distance)} distance` : "", p.parts.time ? `${kwacha(p.parts.time)} time` : "", p.parts.weight ? `${kwacha(p.parts.weight)} weight` : ""].filter(Boolean).join(" + ") + (p.minimum_applied ? " (minimum charge)" : "")
+              : `${escapeHtml(p.band)} band`;
+            return `<tr><td class="font-semibold">${escapeHtml(t.label)}${t.too_heavy ? `<small class="block text-amber-700 font-normal">Load is over its weight limit</small>` : ""}</td>
+              <td><b>${p ? kwacha(p.fee) : "-"}</b></td><td class="text-gray-600">${how}</td>
+              <td class="text-gray-600 whitespace-nowrap">${p ? `${kwacha(p.commission)} / ${kwacha(p.earning)}` : "-"}</td></tr>`;
+          }).join("");
+          out.innerHTML = `${r.pricing_mode === "rates" ? `<p class="mb-2 text-xs text-gray-500">Driving time used: ${r.minutes} min${r.minutes_estimated ? " (estimated at 50 km/h; checkout uses the route's real time)" : ""}.</p>` : ""}
+            <table class="admin-table"><thead><tr><th>Vehicle type</th><th>Fee</th><th>Made up of</th><th>Commission / provider</th></tr></thead><tbody>${rows}</tbody></table>`;
         } catch (error) { out.textContent = error.message; }
+      });
+
+      // ------------------------------------------- how transport is priced
+      let rateData = null;
+      const RATE_FIELDS = [
+        ["base_fee", "Base fee", "K"],
+        ["per_km", "Per km", "K"],
+        ["per_min", "Per minute", "K"],
+        ["per_kg", "Per kg", "K"],
+        ["min_fee", "Minimum charge", "K"],
+      ];
+      function rateExample(form, key) {
+        const v = (k) => Number(form.querySelector(`[name="rate_${k}_${key}"]`).value) || 0;
+        const ex = (k) => Number(form.querySelector(`[data-ex="${k}"]`).value) || 0;
+        if (!RATE_FIELDS.some(([k]) => v(k) > 0)) return `<span class="text-gray-400">Not offered</span>`;
+        const sum = v("base_fee") + v("per_km") * ex("km") + v("per_min") * ex("min") + v("per_kg") * ex("kg");
+        const fee = Math.max(sum, v("min_fee"));
+        return `<b>${kwacha(Math.round(fee * 100) / 100)}</b>${fee > sum ? `<small class="block text-gray-500">minimum</small>` : ""}`;
+      }
+      function paintRates() {
+        const f = document.getElementById("rates");
+        const d = rateData;
+        f.querySelectorAll("[name=pricing_mode]").forEach((r) => (r.checked = r.value === d.pricing_mode));
+        f.querySelector("[data-rate-table]").innerHTML = `<thead><tr><th>Vehicle type</th>${RATE_FIELDS.map(([, label, unit]) => `<th>${label} <span class="text-gray-400 font-normal">(${unit})</span></th>`).join("")}<th>Example</th></tr></thead>
+          <tbody>${d.types.map((t) => `<tr class="${t.active ? "" : "rt-hidden"}">
+            <th scope="row">${escapeHtml(t.label)}${t.active ? (t.range ? `<small>${escapeHtml(t.range)}</small>` : "") : `<small>Hidden type</small>`}</th>
+            ${RATE_FIELDS.map(([k, label]) => `<td><input name="rate_${k}_${t.key}" type="number" min="0" step="any" inputmode="decimal" class="field-input rt-input" aria-label="${escapeHtml(`${t.label}: ${label}`)}" value="${Number(t.rates[k]) || 0}"><p class="field-error hidden" data-error-for="rate_${k}_${t.key}"></p></td>`).join("")}
+            <td data-example="${t.key}" class="whitespace-nowrap"></td></tr>`).join("")}</tbody>`;
+        const refresh = () => {
+          d.types.forEach((t) => { f.querySelector(`[data-example="${t.key}"]`).innerHTML = rateExample(f, t.key); });
+          const mode = f.querySelector("[name=pricing_mode]:checked")?.value;
+          f.querySelector("[data-rates-off]").classList.toggle("hidden", mode !== "bands");
+          const bandsOff = mode === "rates";
+          document.querySelector("[data-bands-off]").classList.toggle("hidden", !bandsOff);
+          document.getElementById("bands-card").classList.toggle("rt-unused", bandsOff);
+        };
+        f.querySelectorAll("input").forEach((i) => i.addEventListener("input", refresh));
+        f.querySelectorAll("[name=pricing_mode]").forEach((i) => i.addEventListener("change", refresh));
+        refresh();
+      }
+      async function loadRates() {
+        rateData = (await adminApi("/api/admin/transport/rates")).data;
+        paintRates();
+      }
+      document.getElementById("rates").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const f = e.target;
+        const mode = f.querySelector("[name=pricing_mode]:checked")?.value || "";
+        const rates = Object.fromEntries(rateData.types.map((t) => [t.key, Object.fromEntries(RATE_FIELDS.map(([k]) => [k, f.querySelector(`[name="rate_${k}_${t.key}"]`).value]))]));
+        if (mode !== rateData.pricing_mode && !(await confirmAction({
+          title: mode === "rates" ? "Price transport by vehicle type?" : "Price transport by distance bands?",
+          message: mode === "rates"
+            ? "New checkouts will be priced with each vehicle type's rates. Deliveries already booked keep their price."
+            : "New checkouts will be priced with the distance bands. Deliveries already booked keep their price.",
+          confirmText: "Switch",
+        }))) return;
+        try {
+          const res = await withBusy(f.querySelector("button[type=submit]"), "Saving…", () => adminApi("/api/admin/transport/rates", { method: "PUT", body: { pricing_mode: mode, rates } }));
+          rateData = res.data;
+          paintRates();
+          showNotification(res.message, "success");
+        } catch (error) { showFieldErrors(f, error); showNotification(error.message, "error"); }
       });
 
       async function loadSettings() {
@@ -252,6 +349,7 @@
             types = res.data;
             paintTypes();
             loadSettings();
+            loadRates();
           } catch (error) { showNotification(error.message, "error"); }
         }));
         box.querySelectorAll("[data-type-delete]").forEach((b) => b.addEventListener("click", async () => {
@@ -263,6 +361,7 @@
             types = res.data;
             paintTypes();
             loadSettings();
+            loadRates();
           } catch (error) { showNotification(error.message, "error"); }
         }));
       }
@@ -287,6 +386,7 @@
             types = res.data;
             paintTypes();
             loadSettings();
+            loadRates();
           },
         });
       }
@@ -327,7 +427,8 @@
 
       (async () => {
         await initAdminPage("transport-pricing");
-        await Promise.all([loadBands(), loadSettings(), loadSellers(), loadTypes()]);
+        await Promise.all([loadRates(), loadBands(), loadSettings(), loadSellers(), loadTypes()]);
+        if (location.hash === "#rates") document.getElementById("rates").scrollIntoView();
         if (location.hash) document.querySelector(location.hash)?.scrollIntoView();
       })();
     </script>

@@ -81,6 +81,10 @@ const DEFAULT_UNIT_KG = { cattle: 400, goat: 35, sheep: 40, pig: 80, poultry: 2.
 
 const DEFAULT_SETTINGS = {
   enabled: "1",
+  // How transport is priced: "bands" (distance bands x each vehicle type's
+  // %) or "rates" (each vehicle type's own base fee, per km, per minute and
+  // per kg rates, with a minimum charge).
+  pricing_mode: "bands",
   accept_window_minutes: "60",
   gps_stale_minutes: "15",
   commission_pct: "0",
@@ -148,8 +152,13 @@ function useTypes(list) {
 const typeOfRow = (r) => {
   let cap = {};
   try { cap = r.capacity ? JSON.parse(r.capacity) : {}; } catch { cap = {}; }
-  return { key: r.type_key, label: r.label, art: ARTS.includes(r.art) ? r.art : "small", max_kg: Number(r.max_kg), price_pct: Number(r.price_pct), capacity: capacityOf(cap, r.type_key), active: Boolean(r.is_active), hint: "" };
+  return { key: r.type_key, label: r.label, art: ARTS.includes(r.art) ? r.art : "small", max_kg: Number(r.max_kg), price_pct: Number(r.price_pct), rates: ratesOfRow(r), capacity: capacityOf(cap, r.type_key), active: Boolean(r.is_active), hint: "" };
 };
+// A type's rates (0 when not set, or before the columns exist).
+const RATE_KEYS = ["base_fee", "per_km", "per_min", "per_kg", "min_fee"];
+function ratesOfRow(r) {
+  return Object.fromEntries(RATE_KEYS.map((k) => [k, Number.isFinite(Number(r[k])) ? Number(r[k]) : 0]));
+}
 // The first time: the five built-in types, with what was set for them before.
 async function seedTypes(conn) {
   const [rows] = await conn.query("SELECT name, value FROM transport_settings WHERE name LIKE 'size\\_%'");
@@ -184,7 +193,7 @@ async function loadTypes(conn = pool, { force = false } = {}) {
   }
   return SIZES;
 }
-useTypes(DEFAULT_TYPES.map((t) => ({ ...t, max_kg: DEFAULT_MAX_KG[t.key], price_pct: 100, capacity: capacityOf({}, t.key), active: true, hint: "" })));
+useTypes(DEFAULT_TYPES.map((t) => ({ ...t, max_kg: DEFAULT_MAX_KG[t.key], price_pct: 100, rates: ratesOfRow({}), capacity: capacityOf({}, t.key), active: true, hint: "" })));
 
 // ------------------------------------------------------------- weights
 // A list of kg values: positive, to 0.1 kg, smallest first.
@@ -273,6 +282,7 @@ async function saveTypeLimits(changes, conn = pool) {
     if (c.price_pct !== undefined) { sets.push("price_pct = ?"); vals.push(c.price_pct); }
     if (c.max_kg !== undefined) { sets.push("max_kg = ?"); vals.push(c.max_kg); }
     if (c.capacity !== undefined) { sets.push("capacity = ?"); vals.push(JSON.stringify(c.capacity)); }
+    if (c.rates) RATE_KEYS.forEach((k) => { if (c.rates[k] !== undefined) { sets.push(`${k} = ?`); vals.push(c.rates[k]); } });
     if (sets.length) await conn.query(`UPDATE transport_vehicle_types SET ${sets.join(", ")} WHERE type_key = ?`, [...vals, key]);
   }
   await loadTypes(conn, { force: true });
@@ -287,12 +297,14 @@ async function getSettings(conn = pool) {
   const num = (v, d) => (Number.isFinite(Number(v)) && String(v) !== "" ? Number(v) : d);
   return {
     enabled: out.enabled === "1",
+    pricing_mode: out.pricing_mode === "rates" ? "rates" : "bands",
     accept_window_minutes: Math.max(5, num(out.accept_window_minutes, 60)),
     gps_stale_minutes: Math.max(2, num(out.gps_stale_minutes, 15)),
     commission_pct: Math.min(100, Math.max(0, num(out.commission_pct, 0))),
     auto_complete_hours: Math.min(168, Math.max(0, Math.round(num(out.auto_complete_hours, 24)))),
     // Per vehicle type (hidden ones too, for vehicles and orders that have them).
     size_pct: Object.fromEntries(all.map((t) => [t.key, t.price_pct])),
+    rates: Object.fromEntries(all.map((t) => [t.key, t.rates || ratesOfRow({})])),
     capacity: Object.fromEntries(all.map((t) => [t.key, t.capacity])),
     weight_bounds: readBounds(out.weight_bounds),
     weight_ranges: rangesByKind(readBounds(out.weight_bounds)),
@@ -358,6 +370,55 @@ function priceFor(km, bands, commissionPct = 0, pct = 100) {
   const commission = round2((fee * commissionPct) / 100);
   return { band, fee, commission, earning: round2(fee - commission) };
 }
+
+// ------------------------------------------------------- rates per type
+// A type has rates when anything at all would be charged.
+const hasRates = (r) => Boolean(r) && RATE_KEYS.some((k) => Number(r[k]) > 0);
+// Minutes for a journey: the route's time, else about 50 km/h.
+const journeyMinutes = (km, minutes) => (Number.isFinite(Number(minutes)) && Number(minutes) > 0 ? Math.round(Number(minutes)) : Math.max(1, Math.round((Number(km) / 50) * 60)));
+
+// The fee with a vehicle type's rates, with each part shown.
+function priceByRates({ km, minutes, kg }, rates, commissionPct = 0, label = "Vehicle rates") {
+  if (!hasRates(rates)) return null;
+  const mins = journeyMinutes(km, minutes);
+  const parts = {
+    base: round2(rates.base_fee),
+    distance: round2(rates.per_km * km),
+    time: round2(rates.per_min * mins),
+    weight: round2(rates.per_kg * (Number(kg) || 0)),
+  };
+  const sum = round2(parts.base + parts.distance + parts.time + parts.weight);
+  const fee = round2(Math.max(sum, Number(rates.min_fee) || 0));
+  const commission = round2((fee * commissionPct) / 100);
+  return {
+    mode: "rates",
+    // Stored on the booking in the band's place.
+    band: { id: null, min_km: 0, max_km: null, base_fee: round2(rates.base_fee), per_km: round2(rates.per_km), label },
+    rates: { ...rates },
+    minutes: mins,
+    kg: Math.round(Number(kg) || 0),
+    parts,
+    minimum_applied: fee > sum,
+    fee,
+    commission,
+    earning: round2(fee - commission),
+  };
+}
+
+// The price of one journey in a vehicle type, the way Frontier prices now.
+// journey: { km, minutes, kg }. Returns null when it can't be priced.
+function quote(settings, bands, journey, typeKey) {
+  if (settings.pricing_mode === "rates") {
+    if (!typeKey) return null;
+    const t = ALL_TYPES.get(typeKey);
+    return priceByRates(journey, settings.rates[typeKey], settings.commission_pct, `${t ? t.label : "Vehicle"} rates`);
+  }
+  const pct = typeKey ? settings.size_pct[typeKey] || 100 : 100;
+  const p = priceFor(journey.km, bands, settings.commission_pct, pct);
+  return p ? { ...p, mode: "bands", size_pct: pct } : null;
+}
+// Types that can be priced now (rates mode: those with rates).
+const pricedTypes = (settings) => (settings.pricing_mode === "rates" ? SIZE_KEYS.filter((k) => hasRates(settings.rates[k])) : [...SIZE_KEYS]);
 
 // Active bands must not overlap. Returns a message, or null.
 function overlapProblem(bands) {
@@ -631,6 +692,7 @@ function point(lat, lng) {
 module.exports = {
   DEFAULT_SETTINGS, getSettings, saveSettings,
   activeBands, bandView, bandLabel, bandFor, priceFor, overlapProblem, bandGaps, round2,
+  RATE_KEYS, hasRates, priceByRates, quote, pricedTypes, journeyMinutes,
   STATUS_LABELS, TRANSITIONS, GROUPS, VEHICLE_BUSY, BEFORE_COLLECTION,
   logEvent, transition, withBooking, conflict,
   cargoKeyOf, loadOf, vehicleFits, cargoLabels, loadText, bookingOrders,

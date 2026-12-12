@@ -244,15 +244,21 @@ async function insertBookings(conn, { checkoutId, buyerId, dest, plan, created }
       `INSERT INTO transport_bookings
          (checkout_id, buyer_id, seller_id, pickup_label, pickup_address, pickup_district, pickup_province, pickup_phone, pickup_lat, pickup_lng,
           dest_province, dest_district, dest_address, dest_notes, dest_lat, dest_lng, contact_name, contact_phone,
-          distance_km, duration_min, route_geometry, routing_provider, band_id, band_min_km, band_max_km, base_fee, per_km, fee,
+          distance_km, duration_min, route_geometry, routing_provider, band_id, band_min_km, band_max_km, base_fee, per_km,
+          pricing_mode, per_min, per_kg, min_fee, load_kg, fee,
           commission_pct, platform_commission, provider_earning, cargo_summary, vehicle_size, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_payment')`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_payment')`,
       [checkoutId, buyerId || null, g.seller_id || null, String(g.pickup.label).slice(0, 150), g.pickup.address, g.pickup.district, g.pickup.province, g.pickup.phone,
         g.pickup.lat, g.pickup.lng, dest.province, dest.district, dest.address, dest.notes, dest.lat, dest.lng, dest.contact_name, dest.contact_phone,
         // Google's terms don't allow keeping its route lines: they are drawn
         // fresh when the delivery is viewed (views.plannedRoute).
         g.distance_km, g.duration_min, g.geometry && g.geometry.length && g.routing_provider !== "google" ? JSON.stringify(g.geometry) : null, g.routing_provider,
-        g.band.id, g.band.min_km, g.band.max_km, g.band.base_fee, g.band.per_km, g.fee,
+        g.band.id, g.band.min_km, g.band.max_km, g.band.base_fee, g.band.per_km,
+        g.pricing ? g.pricing.mode : "bands",
+        g.pricing && g.pricing.mode === "rates" ? g.pricing.rates.per_min : null,
+        g.pricing && g.pricing.mode === "rates" ? g.pricing.rates.per_kg : null,
+        g.pricing && g.pricing.mode === "rates" ? g.pricing.rates.min_fee : null,
+        g.kg || null, g.fee,
         g.commission_pct || 0, g.commission || 0, g.earning, String(g.cargo_summary || "").slice(0, 500), plan.vehicle_size || null],
     );
     const bookingId = r.insertId;
@@ -264,7 +270,7 @@ async function insertBookings(conn, { checkoutId, buyerId, dest, plan, created }
     }
     await core.logEvent(conn, bookingId, {
       to: "pending_payment", event: "created", actor: "customer",
-      detail: `Transport booked at checkout ${checkoutRef(checkoutId)}: ${core.placeText(g.pickup.address, g.pickup.district, g.pickup.province) || g.pickup.label} → ${core.placeText(dest.address, dest.district, dest.province)}. ${g.routing_provider === "estimate" ? `about ${g.distance_km} km (estimated: no road route could be found, so the straight line x 1.3)` : `${g.distance_km} km by road (${g.routing_provider})`}, ${g.band.label} band, fee ${kwacha(g.fee)}${plan.vehicle_size ? `, ${core.sizeLabel(plan.vehicle_size)} vehicle` : ""}.`,
+      detail: `Transport booked at checkout ${checkoutRef(checkoutId)}: ${core.placeText(g.pickup.address, g.pickup.district, g.pickup.province) || g.pickup.label} → ${core.placeText(dest.address, dest.district, dest.province)}. ${g.routing_provider === "estimate" ? `about ${g.distance_km} km (estimated: no road route could be found, so the straight line x 1.3)` : `${g.distance_km} km by road (${g.routing_provider})`}, ${g.pricing && g.pricing.mode === "rates" ? `${g.band.label}: ${kwacha(g.pricing.parts.base)} base + ${kwacha(g.pricing.parts.distance)} distance + ${kwacha(g.pricing.parts.time)} time (${g.pricing.minutes} min) + ${kwacha(g.pricing.parts.weight)} weight (${g.pricing.kg} kg)${g.pricing.minimum_applied ? `, minimum charge applied` : ""}` : `${g.band.label} band`}, fee ${kwacha(g.fee)}${plan.vehicle_size ? `, ${core.sizeLabel(plan.vehicle_size)} vehicle` : ""}.`,
     });
   }
   return ids;

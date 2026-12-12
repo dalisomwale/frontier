@@ -84,7 +84,9 @@
         const alerts = [];
         if (!o.routing.enabled) alerts.push(["warn", `Transport is not offered at checkout: ${escapeHtml(o.routing.problem || "no road-distance service set up")}. Set ROUTING_PROVIDER and its key in .env.`]);
         if (!o.enabled) alerts.push(["warn", `Transport is switched off in <a class="underline" href="/admin/transport-pricing">Pricing &amp; Settings</a>.`]);
-        if (!o.bands) alerts.push(["warn", `There are no active price bands: <a class="underline" href="/admin/transport-pricing">add them</a> to offer transport.`]);
+        if (o.pricing_mode === "rates" ? !o.rated_types : !o.bands) alerts.push(["warn", o.pricing_mode === "rates"
+          ? `No vehicle type has rates: <a class="underline" href="/admin/transport-pricing#rates">set them</a> to offer transport.`
+          : `There are no active price bands: <a class="underline" href="/admin/transport-pricing">add them</a> to offer transport.`]);
         if (!o.frontier_pickup_set) alerts.push(["note", `Frontier's own pickup point isn't set, so transport isn't offered for Frontier's stock. <a class="underline" href="/admin/transport-pricing#pickup">Set it</a>.`]);
         if (o.alerts.sellers_without_pickup) alerts.push(["note", `${o.alerts.sellers_without_pickup} approved seller${o.alerts.sellers_without_pickup === 1 ? " has" : "s have"} no pickup point, so buyers can't choose transport for their listings. <a class="underline" href="/admin/transport-pricing#sellers">See sellers</a>.`]);
         if (o.alerts.unaccepted) alerts.push(["warn", `<button type="button" class="underline" data-alert="unaccepted">${o.alerts.unaccepted} paid deliver${o.alerts.unaccepted === 1 ? "y hasn't" : "ies haven't"} been accepted</button> within the acceptance window. Assign a provider.`]);
@@ -237,7 +239,9 @@
               <div class="acc-card"><h2 class="txd-card-title">Buyer</h2>${d.customer ? `<dl class="sv-facts"><div><dt>Name</dt><dd>${escapeHtml(d.customer.name)}</dd></div><div><dt>Phone</dt><dd><a href="tel:${escapeHtml(String(d.customer.phone).replace(/[^\d+]/g, ""))}">${escapeHtml(d.customer.phone)}</a></dd></div><div><dt>Email</dt><dd><a href="mailto:${escapeHtml(d.customer.email)}">${escapeHtml(d.customer.email)}</a></dd></div></dl>` : "-"}</div>
               <div class="acc-card"><h2 class="txd-card-title">Money</h2><dl class="sv-facts">
                 <div><dt>Fee charged</dt><dd>${kwacha(d.money.fee)}</dd></div>
-                <div><dt>Price band</dt><dd>${escapeHtml(d.band)}: ${kwacha(d.money.base_fee)}${d.money.per_km ? ` + ${kwacha(d.money.per_km)}/km` : ""}</dd></div>
+                ${d.money.pricing_mode === "rates"
+                  ? `<div><dt>Priced by</dt><dd>Vehicle type rates: ${[d.money.base_fee ? `${kwacha(d.money.base_fee)} base` : "", d.money.per_km ? `${kwacha(d.money.per_km)}/km` : "", d.money.per_min ? `${kwacha(d.money.per_min)}/min${d.money.duration_min ? ` (${d.money.duration_min} min)` : ""}` : "", d.money.per_kg ? `${kwacha(d.money.per_kg)}/kg${d.money.load_kg ? ` (${d.money.load_kg} kg)` : ""}` : ""].filter(Boolean).join(" + ") || "-"}${d.money.min_fee ? `, minimum ${kwacha(d.money.min_fee)}` : ""}</dd></div>`
+                  : `<div><dt>Price band</dt><dd>${escapeHtml(d.band)}: ${kwacha(d.money.base_fee)}${d.money.per_km ? ` + ${kwacha(d.money.per_km)}/km` : ""}</dd></div>`}
                 <div><dt>Commission (${d.money.commission_pct}%)</dt><dd>${kwacha(d.money.platform_commission)}</dd></div>
                 <div><dt>Provider earning</dt><dd>${kwacha(d.money.provider_earning)}</dd></div>
                 ${d.money.provider_paid_at ? `<div><dt>Provider paid</dt><dd>${escapeHtml(when(d.money.provider_paid_at))} · ${escapeHtml(d.money.provider_paid_ref || "")}</dd></div>` : ""}

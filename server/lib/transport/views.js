@@ -141,7 +141,7 @@ async function detail(b, role, { offer = null, conn = pool } = {}) {
     cargo_summary: b.cargo_summary,
     vehicle_size: b.vehicle_size || null,
     vehicle_size_label: core.sizeLabel(b.vehicle_size),
-    band: b.band_max_km === null ? `Above ${Number(b.band_min_km)} km` : `${Number(b.band_min_km)} – ${Number(b.band_max_km)} km`,
+    band: b.pricing_mode === "rates" ? "Vehicle type rates" : b.band_max_km === null ? `Above ${Number(b.band_min_km)} km` : `${Number(b.band_min_km)} – ${Number(b.band_max_km)} km`,
     fee: role === "provider" ? undefined : num(b.fee),
     provider_earning: role === "provider" || isAdmin ? num(b.provider_earning) : undefined,
     // The delivery code: never shown to the provider or the seller.
@@ -245,6 +245,7 @@ async function detail(b, role, { offer = null, conn = pool } = {}) {
     out.offers = offers.map((o) => ({ provider_id: o.provider_id, name: o.name, status: o.status, reason: o.reason, pickup_km: num(o.pickup_km), dest_km: num(o.dest_km), offered_at: o.offered_at, responded_at: o.responded_at }));
     out.money = {
       fee: num(b.fee), base_fee: num(b.base_fee), per_km: num(b.per_km), commission_pct: num(b.commission_pct),
+      pricing_mode: b.pricing_mode || "bands", per_min: num(b.per_min), per_kg: num(b.per_kg), min_fee: num(b.min_fee), load_kg: num(b.load_kg), duration_min: num(b.duration_min),
       platform_commission: num(b.platform_commission), provider_earning: num(b.provider_earning),
       provider_paid_at: b.provider_paid_at, provider_paid_ref: b.provider_paid_ref, provider_paid_by: b.provider_paid_by,
       refund_ref: b.refund_ref, cancel_reason: b.cancel_reason,

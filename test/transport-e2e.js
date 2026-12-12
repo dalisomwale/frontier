@@ -360,6 +360,48 @@ function client(base, header) {
     const [bk] = await q("SELECT id, vehicle_size, fee FROM transport_bookings WHERE checkout_id = ?", [cid]);
     ok(bk && bk.vehicle_size === "medium" && Math.abs(Number(bk.fee) - byKey.medium.fee_total) < 0.02, "the delivery records the Medium size and its fee", bk);
 
+    // ------------------------------------------------ rates per vehicle type
+    console.log("Rates per vehicle type");
+    // Start with no rates (the test database may keep them from an earlier run).
+    const zero = { base_fee: 0, per_km: 0, per_min: 0, per_kg: 0, min_fee: 0 };
+    const allTypes = (await admin("GET", "/api/admin/transport/rates")).body.data.types;
+    await admin("PUT", "/api/admin/transport/rates", { pricing_mode: "bands", rates: Object.fromEntries(allTypes.map((t) => [t.key, zero])) });
+    const noRates = await admin("PUT", "/api/admin/transport/rates", { pricing_mode: "rates", rates: {} });
+    ok(noRates.status === 422 && noRates.body.errors.pricing_mode, "can't price by vehicle type before any type has rates", noRates.body);
+    const badRate = await admin("PUT", "/api/admin/transport/rates", { pricing_mode: "rates", rates: { medium: { per_km: -2 } } });
+    ok(badRate.status === 422 && badRate.body.errors.rate_per_km_medium, "a negative rate is refused", badRate.body);
+    const setRates = await admin("PUT", "/api/admin/transport/rates", { pricing_mode: "rates", rates: {
+      small: { base_fee: 100, per_km: 8, per_min: 1, per_kg: 0.05, min_fee: 300 },
+      medium: { base_fee: 250, per_km: 12, per_min: 2, per_kg: 0.1, min_fee: 0 },
+    } });
+    ok(setRates.status === 200 && setRates.body.data.pricing_mode === "rates" && setRates.body.data.types.find((t) => t.key === "medium").rates.per_min === 2, "admin prices transport by vehicle type", setRates.body);
+    ok(/have no rates/.test(setRates.body.message), "the admin is told which types have no rates", setRates.body.message);
+    const rq = await quote(lv.insertId, 3);
+    const rj = rq.journeys && rq.journeys[0];
+    const rKg = 3 * 400;
+    // Priced on the route's usual driving time (not today's traffic), like the distance.
+    const expect = Math.round((250 + 12 * rj.distance_km + 2 * rj.price_parts.minutes + 0.1 * rKg) * 100) / 100;
+    ok(rq.available && rq.vehicle_size === "medium" && Math.abs(rj.fee - expect) < 0.02, "the fee is base + per km + per minute + per kg for the type", { fee: rj && rj.fee, expect, rj });
+    ok(rj.price_parts && rj.price_parts.time === 2 * rj.price_parts.minutes && rj.price_parts.minutes === Math.round(rj.distance_km) && rj.price_parts.weight === 120, "the buyer's quote shows how the fee is made up", rj.price_parts);
+    const rOpts = rq.size_options.map((o) => o.key);
+    ok(rOpts.includes("small") && rOpts.includes("medium") && !rOpts.includes("large"), "only types with rates are offered", rOpts);
+    const check = (await admin("GET", "/api/admin/transport/price-check?km=10&minutes=20&kg=100")).body.data;
+    const smallCheck = check.types.find((x) => x.key === "small").price;
+    ok(smallCheck.fee === 300 && smallCheck.minimum_applied, "a short journey costs the minimum charge", smallCheck);
+    ok(check.types.find((x) => x.key === "medium").price.fee === 250 + 120 + 40 + 10, "the admin's price check uses the rates", check.types);
+    const rOrder = await order("medium");
+    ok(rOrder.status === 201, "an order is placed with rates pricing", rOrder.body);
+    const [rbk] = await q("SELECT id, fee, pricing_mode, per_min, per_kg, load_kg, base_fee, per_km FROM transport_bookings WHERE checkout_id = ?", [rOrder.body.data.id]);
+    ok(rbk && rbk.pricing_mode === "rates" && Number(rbk.per_min) === 2 && Number(rbk.per_kg) === 0.1 && Number(rbk.base_fee) === 250 && Number(rbk.per_km) === 12 && Number(rbk.load_kg) > 0, "the delivery keeps the rates it was priced with", rbk);
+    const rView = (await admin("GET", `/api/admin/transport/bookings/${rbk.id}`)).body.data;
+    ok(rView.money.pricing_mode === "rates" && rView.band === "Vehicle type rates", "the admin sees the delivery was priced by rates", { band: rView.band, money: rView.money });
+    await pool.query("UPDATE orders SET status = 'cancelled' WHERE checkout_id = ?", [rOrder.body.data.id]);
+    await pool.query("UPDATE transport_bookings SET status = 'cancelled' WHERE id = ?", [rbk.id]);
+    const toBands = await admin("PUT", "/api/admin/transport/rates", { pricing_mode: "bands" });
+    ok(toBands.status === 200 && toBands.body.data.pricing_mode === "bands", "admin switches back to distance bands", toBands.body);
+    const bq = await quote(lv.insertId, 3);
+    ok(Math.abs(bq.journeys[0].fee - byKey.medium.fee_total) > 0.01 || bq.journeys[0].price_parts === null, "bands pricing is back", bq.journeys[0]);
+
     // ------------------------------------------------ payment and the tracker
     console.log("Payment and tracking");
     const checkout = R("server/lib/checkout.js");

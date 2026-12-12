@@ -604,6 +604,14 @@ CREATE TABLE IF NOT EXISTS transport_vehicle_types (
   art         VARCHAR(20) NOT NULL DEFAULT 'small',
   max_kg      DECIMAL(10,2) NOT NULL,
   price_pct   DECIMAL(6,2) NOT NULL DEFAULT 100,
+  -- Rates, used when Admin > Transport pricing is set to "Rates per vehicle
+  -- type": fee = base_fee + per_km x km + per_min x minutes + per_kg x kg,
+  -- and never less than min_fee.
+  base_fee    DECIMAL(12,2) NOT NULL DEFAULT 0,
+  per_km      DECIMAL(10,2) NOT NULL DEFAULT 0,
+  per_min     DECIMAL(10,2) NOT NULL DEFAULT 0,
+  per_kg      DECIMAL(10,4) NOT NULL DEFAULT 0,
+  min_fee     DECIMAL(12,2) NOT NULL DEFAULT 0,
   capacity    TEXT NULL,
   is_active   TINYINT(1) NOT NULL DEFAULT 1,
   created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -717,6 +725,12 @@ CREATE TABLE IF NOT EXISTS transport_bookings (
   band_max_km              DECIMAL(7,1) NULL,
   base_fee                 DECIMAL(12,2) NOT NULL,
   per_km                   DECIMAL(10,2) NOT NULL DEFAULT 0,
+  -- 'bands' (distance band x vehicle %) or 'rates' (the vehicle type's rates).
+  pricing_mode             VARCHAR(10) NULL,
+  per_min                  DECIMAL(10,2) NULL,
+  per_kg                   DECIMAL(10,4) NULL,
+  min_fee                  DECIMAL(12,2) NULL,
+  load_kg                  INT UNSIGNED NULL,
   fee                      DECIMAL(12,2) NOT NULL,
   commission_pct           DECIMAL(5,2) NOT NULL DEFAULT 0,
   platform_commission      DECIMAL(12,2) NOT NULL DEFAULT 0,

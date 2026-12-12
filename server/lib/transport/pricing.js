@@ -1,5 +1,6 @@
 // Transport at checkout: where the goods are picked up, how far they travel
-// by road, and what that costs under Frontier's price bands.
+// by road, and what that costs: Frontier's distance bands, or each vehicle
+// type's own rates (per km, per minute, per kg), as set in Admin > Transport pricing.
 //
 // A cart is split by pickup point: one journey (and later one booking) per
 // seller, from that seller's pickup point to the buyer's destination. Frontier's
@@ -88,6 +89,10 @@ async function unavailableReason() {
   const settings = await core.getSettings();
   if (!settings.enabled) return { reason: "Transport isn't available at the moment. Please choose self-collection.", settings };
   if (!routing.enabled()) return { reason: "Transport isn't available at the moment. Please choose self-collection.", admin: routing.problem(), settings };
+  if (settings.pricing_mode === "rates") {
+    if (!core.pricedTypes(settings).length) return { reason: "Transport isn't available at the moment. Please choose self-collection.", admin: "No vehicle type has rates.", settings };
+    return { reason: null, settings, bands: [] };
+  }
   const bands = await core.activeBands();
   if (!bands.length) return { reason: "Transport isn't available at the moment. Please choose self-collection.", admin: "No active transport price bands.", settings };
   return { reason: null, settings, bands };
@@ -157,16 +162,20 @@ async function plan(items, dest, { checkProviders = true, size = null } = {}) {
     } catch {
       out.fast = null;
     }
-    const price = core.priceFor(r.km, bands, settings.commission_pct);
-    if (!price) {
-      out.problem = `Transport isn't priced for a ${r.km} km journey. Please choose self-collection or contact us.`;
-      continue;
-    }
-    out.band = price.band;
-    out.fee = price.fee;
-    out.commission = price.commission;
-    out.earning = price.earning;
     out.commission_pct = settings.commission_pct;
+    // Distance bands: the journey must fall in one. (Rates are applied once
+    // the vehicle type is known, below.)
+    if (settings.pricing_mode !== "rates") {
+      const price = core.priceFor(r.km, bands, settings.commission_pct);
+      if (!price) {
+        out.problem = `Transport isn't priced for a ${r.km} km journey. Please choose self-collection or contact us.`;
+        continue;
+      }
+      out.band = price.band;
+      out.fee = price.fee;
+      out.commission = price.commission;
+      out.earning = price.earning;
+    }
   }
   const labels = await core.cargoLabels();
   groups.forEach((g) => { g.cargo_summary = `${core.loadText(g.load, labels)}${g.kg ? ` (about ${core.kgText(g.kg)})` : ""}`; });
@@ -187,21 +196,26 @@ async function plan(items, dest, { checkProviders = true, size = null } = {}) {
   // Sizes the whole order can have (one size for every journey), and the size used.
   const priced = groups.filter((g) => !g.problem);
   // Only sizes that carry every journey's load (and, when checked, that a
-  // provider covering each journey has free).
-  const possible = checkProviders
+  // provider covering each journey has free), and that have a price.
+  const priceable = core.pricedTypes(settings);
+  const possible = (checkProviders
     ? core.SIZE_KEYS.filter((k) => priced.length && priced.every((g) => (g.sizes || []).includes(k)))
-    : core.SIZE_KEYS.filter((k) => priced.every((g) => core.sizeFits(k, g.load, fit, g.kg)));
+    : core.SIZE_KEYS.filter((k) => priced.every((g) => core.sizeFits(k, g.load, fit, g.kg)))).filter((k) => priceable.includes(k));
   if (checkProviders && priced.length === groups.length && groups.length && !possible.length) {
     groups[0].problem = "There isn't one vehicle size that can collect from every seller in your cart right now. Please order from one seller at a time, or choose self-collection.";
   }
   const chosen = possible.includes(size) ? size : possible[0] || null;
-  const pctOf = (k) => settings.size_pct[k] || 100;
+  const journey = (g) => ({ km: g.distance_km, minutes: g.duration_min, kg: g.kg });
   for (const g of groups.filter((x) => !x.problem && x.distance_km !== null)) {
-    const p = core.priceFor(g.distance_km, bands, settings.commission_pct, chosen ? pctOf(chosen) : 100);
-    Object.assign(g, { fee: p.fee, commission: p.commission, earning: p.earning, size_pct: chosen ? pctOf(chosen) : 100 });
+    const p = core.quote(settings, bands, journey(g), chosen);
+    if (!p) {
+      g.problem = "There isn't a vehicle type priced for this order right now. Please choose self-collection or contact us.";
+      continue;
+    }
+    Object.assign(g, { band: p.band, fee: p.fee, commission: p.commission, earning: p.earning, size_pct: p.size_pct || null, pricing: p });
   }
   const ok = groups.length > 0 && groups.every((g) => !g.problem);
-  const totalFor = (k) => core.round2(priced.reduce((s, g) => s + core.priceFor(g.distance_km, bands, settings.commission_pct, pctOf(k)).fee, 0));
+  const totalFor = (k) => core.round2(priced.reduce((s, g) => s + ((core.quote(settings, bands, journey(g), k) || {}).fee || 0), 0));
   return {
     available: ok,
     reason: ok ? null : (groups.find((g) => g.problem) || {}).problem || "Transport isn't available for this cart.",
@@ -209,7 +223,8 @@ async function plan(items, dest, { checkProviders = true, size = null } = {}) {
     vehicle_size: ok ? chosen : null,
     // Every type, with why one can't be chosen: too small for the load, or
     // no transporter covering the journey has one free.
-    size_options: core.SIZES.map((x) => {
+    // Rates: only the types that have rates are offered.
+    size_options: core.SIZES.filter((x) => priceable.includes(x.key)).map((x) => {
       const can = ok && possible.includes(x.key);
       const fits = priced.length > 0 && priced.every((g) => core.sizeFits(x.key, g.load, fit, g.kg));
       return {
@@ -270,6 +285,8 @@ function publicPlan(p) {
       duration_min: g.fast && g.fast.minutes ? g.fast.minutes : g.duration_min,
       traffic: Boolean(g.fast && g.fast.traffic),
       band: g.band ? g.band.label : null,
+      // Rates: how the fee was made up (base, distance, time, weight).
+      price_parts: g.pricing && g.pricing.mode === "rates" ? { ...g.pricing.parts, minutes: g.pricing.minutes, kg: g.pricing.kg, minimum: g.pricing.minimum_applied ? g.pricing.rates.min_fee : null } : null,
       fee: g.fee,
       problem: g.problem,
       route: g.problem ? null : buyerRoute(g),

@@ -356,6 +356,23 @@ async function main() {
   await addColumns("transport_bookings", [
     ["vehicle_size", "VARCHAR(30) NULL AFTER cargo_summary"],
   ], "deliveries record the vehicle size the buyer chose");
+  // Rates per vehicle type (Admin > Transport pricing, "Rates per vehicle type").
+  if (await tableExists(conn, "transport_vehicle_types")) {
+    await addColumns("transport_vehicle_types", [
+      ["base_fee", "DECIMAL(12,2) NOT NULL DEFAULT 0 AFTER price_pct"],
+      ["per_km", "DECIMAL(10,2) NOT NULL DEFAULT 0 AFTER base_fee"],
+      ["per_min", "DECIMAL(10,2) NOT NULL DEFAULT 0 AFTER per_km"],
+      ["per_kg", "DECIMAL(10,4) NOT NULL DEFAULT 0 AFTER per_min"],
+      ["min_fee", "DECIMAL(12,2) NOT NULL DEFAULT 0 AFTER per_kg"],
+    ], "vehicle types can have their own rates (per km, per minute, per kg)");
+  }
+  await addColumns("transport_bookings", [
+    ["pricing_mode", "VARCHAR(10) NULL AFTER per_km"],
+    ["per_min", "DECIMAL(10,2) NULL AFTER pricing_mode"],
+    ["per_kg", "DECIMAL(10,4) NULL AFTER per_min"],
+    ["min_fee", "DECIMAL(12,2) NULL AFTER per_kg"],
+    ["load_kg", "INT UNSIGNED NULL AFTER min_fee"],
+  ], "deliveries record the rates they were priced with");
   // Providers state how far they'd like to travel; Frontier sets the coverage.
   await addColumns("transport_providers", [
     ["preferred_coverage_km", "DECIMAL(7,1) NULL AFTER coverage_active"],

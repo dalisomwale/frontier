@@ -74,6 +74,8 @@ router.get("/overview", async (req, res, next) => {
         geocoder: routing.geocoderName(),
         enabled: settings.enabled,
         bands: bands.length,
+        pricing_mode: settings.pricing_mode,
+        rated_types: core.pricedTypes(settings).length,
         frontier_pickup_set: Boolean(core.point(settings.frontier_pickup.lat, settings.frontier_pickup.lng)),
         statuses: core.STATUS_LABELS,
         group_statuses: core.GROUPS,
@@ -882,6 +884,112 @@ router.get("/bands/price", async (req, res, next) => {
     const settings = await core.getSettings();
     const price = core.priceFor(km, await core.activeBands(), settings.commission_pct);
     res.json({ success: true, data: price ? { band: price.band.label, fee: price.fee, commission: price.commission, earning: price.earning } : null });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// ------------------------------------------------- rates per vehicle type
+// How transport is priced ("bands" or "rates") and each type's rates.
+async function ratesView() {
+  await core.loadTypes(pool, { force: true });
+  const settings = await core.getSettings();
+  const ranges = core.sizeRanges(settings.max_kg);
+  return {
+    pricing_mode: settings.pricing_mode,
+    commission_pct: settings.commission_pct,
+    bands: (await core.activeBands()).length,
+    types: [...core.ALL_TYPES.values()].map((t) => ({
+      key: t.key, label: t.label, art: t.art, active: t.active, range: t.active ? ranges[t.key] : null,
+      max_kg: t.max_kg, price_pct: t.price_pct, rates: settings.rates[t.key],
+    })),
+  };
+}
+
+router.get("/rates", async (req, res, next) => {
+  try {
+    res.json({ success: true, data: await ratesView() });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Body: { pricing_mode: "bands" | "rates", rates: { <type>: { base_fee, per_km, per_min, per_kg, min_fee } } }
+const RATE_LIMITS = { base_fee: 1e6, per_km: 1e4, per_min: 1e4, per_kg: 1e4, min_fee: 1e6 };
+router.put("/rates", async (req, res, next) => {
+  try {
+    const b = req.body || {};
+    const mode = b.pricing_mode === "rates" ? "rates" : b.pricing_mode === "bands" ? "bands" : null;
+    const errors = {};
+    if (!mode) errors.pricing_mode = "Choose how transport is priced.";
+    await core.loadTypes(pool, { force: true });
+    const changes = {};
+    const after = {};
+    const settings = await core.getSettings();
+    for (const t of core.ALL_TYPES.values()) {
+      const given = (b.rates || {})[t.key];
+      after[t.key] = { ...settings.rates[t.key] };
+      if (!given) continue;
+      const out = {};
+      for (const k of core.RATE_KEYS) {
+        const raw = given[k];
+        if (raw === undefined) continue;
+        const v = raw === "" || raw === null ? 0 : Number(raw);
+        if (!Number.isFinite(v) || v < 0 || v > RATE_LIMITS[k]) errors[`rate_${k}_${t.key}`] = "0 or more.";
+        else out[k] = k === "per_kg" ? Math.round(v * 10000) / 10000 : Math.round(v * 100) / 100;
+      }
+      changes[t.key] = { rates: out };
+      Object.assign(after[t.key], out);
+    }
+    if (mode === "rates" && ![...core.ALL_TYPES.values()].some((t) => t.active && core.hasRates(after[t.key]))) {
+      errors.pricing_mode = "Give at least one vehicle type its rates before pricing by vehicle type.";
+    }
+    if (Object.keys(errors).length) throw validationError(errors);
+    if (Object.keys(changes).length) await core.saveTypeLimits(changes);
+    await core.saveSettings({ pricing_mode: mode });
+    const unpriced = [...core.ALL_TYPES.values()].filter((t) => t.active && !core.hasRates(after[t.key])).map((t) => t.label);
+    res.json({
+      success: true,
+      message: mode === "rates"
+        ? `Saved. Transport is now priced by vehicle type.${unpriced.length ? ` ${unpriced.join(", ")} ${unpriced.length === 1 ? "has" : "have"} no rates, so buyers can't choose ${unpriced.length === 1 ? "it" : "them"}.` : ""}`
+        : "Saved. Transport is priced by the distance bands.",
+      data: await ratesView(),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// What a journey would cost in each vehicle type, the way transport is priced
+// now: ?km=&minutes=&kg= (minutes and kg optional).
+router.get("/price-check", async (req, res, next) => {
+  try {
+    const km = Number(req.query.km);
+    if (!Number.isFinite(km) || km <= 0 || km > 5000) throw badRequest("Enter the road distance in km.");
+    const minutes = req.query.minutes === undefined || req.query.minutes === "" ? null : Number(req.query.minutes);
+    const kg = req.query.kg === undefined || req.query.kg === "" ? 0 : Number(req.query.kg);
+    if (minutes !== null && (!Number.isFinite(minutes) || minutes < 0)) throw badRequest("Minutes must be 0 or more.");
+    if (!Number.isFinite(kg) || kg < 0) throw badRequest("Weight must be 0 or more.");
+    await core.loadTypes(pool, { force: true });
+    const settings = await core.getSettings();
+    const bands = settings.pricing_mode === "rates" ? [] : await core.activeBands();
+    const journey = { km, minutes, kg };
+    res.json({
+      success: true,
+      data: {
+        pricing_mode: settings.pricing_mode,
+        minutes: core.journeyMinutes(km, minutes),
+        minutes_estimated: minutes === null,
+        types: core.SIZES.map((t) => {
+          const p = core.quote(settings, bands, journey, t.key);
+          return {
+            key: t.key, label: t.label,
+            too_heavy: kg > t.max_kg,
+            price: p ? { fee: p.fee, commission: p.commission, earning: p.earning, band: p.band.label, parts: p.parts || null, minimum_applied: Boolean(p.minimum_applied) } : null,
+          };
+        }),
+      },
+    });
   } catch (error) {
     next(error);
   }
