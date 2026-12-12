@@ -51,7 +51,7 @@
           <div class="sl-toolbar tp-hist-bar">
             <h2 class="txd-card-title !mb-0">Previous</h2>
             <input type="search" id="history-q" class="field-input" placeholder="Search" aria-label="Search previous deliveries">
-            <button type="button" id="history-export" class="tx-export">Export Excel</button>
+            <button type="button" id="history-export" class="tx-export tx-export-icon" title="Export Excel" aria-label="Export Excel"><span data-icon="download"></span></button>
           </div>
           <div id="history-totals" class="tp-hist-totals"></div>
           <div id="history-list" class="overflow-x-auto"></div>
@@ -667,7 +667,7 @@
                   ${me.kind === "company" && !v.driver_name ? `<p class="tr-note-box mt-3">Give this vehicle a driver in the Drivers tab.</p>` : ""}
                 </div>
                 ${v.documents.length ? `<div class="acc-card"><h2 class="txd-card-title">Documents</h2><ul class="tr-qty">${v.documents.map((d0) => `<li><a class="acc-link" href="/api/transport/vehicles/${v.id}/files/${d0.id}" target="_blank" rel="noopener">${escapeHtml(d0.original_name || "Document")}</a><span class="text-gray-500">${escapeHtml(formatDateShort(d0.created_at))}</span></li>`).join("")}</ul></div>` : ""}
-                <div class="acc-card"><div class="tr-actions"><button type="button" class="acc-btn" data-v-edit>Edit Vehicle</button><button type="button" class="acc-mini-btn" data-v-toggle>${v.status === "active" ? "Deactivate" : "Activate"}</button><button type="button" class="acc-mini-btn tp-v-delete" data-v-delete>Delete Vehicle</button></div></div>
+                <div class="acc-card"><div class="tr-actions"><button type="button" class="sv-icon-btn sv-icon-primary" data-v-edit title="Edit vehicle" aria-label="Edit vehicle"><span>${uiIcon("edit")}</span></button><button type="button" class="sv-icon-btn${v.status === "active" ? "" : " sv-icon-on"}" data-v-toggle title="${v.status === "active" ? "Deactivate" : "Activate"}" aria-label="${v.status === "active" ? "Deactivate" : "Activate"}"><span>${uiIcon("power")}</span></button><button type="button" class="sv-icon-btn sv-icon-danger tp-v-delete" data-v-delete title="Delete vehicle" aria-label="Delete vehicle"><span>${uiIcon("trash")}</span></button></div></div>
               </div>
             </div>`;
           view.body.querySelector("[data-v-edit]").addEventListener("click", () => openVehicle(v, { onSaved: paint }));
@@ -761,13 +761,13 @@
               <div class="min-w-0 flex-1"><b class="block text-gray-900 truncate">${escapeHtml(x.name)}</b><a class="text-sm acc-link" href="tel:${escapeHtml(x.phone.replace(/[^\d+]/g, ""))}">${escapeHtml(x.phone)}</a></div>
               <span class="so-pill ${!x.is_active ? "so-off" : x.busy_booking ? "so-act" : "so-done"}">${!x.is_active ? "Off" : x.busy_booking ? `On ${escapeHtml(x.busy_booking.reference)}` : "Free"}</span>
             </div>
-            <p class="text-sm text-gray-700 mt-3 tp-driver-veh">${x.vehicle ? `${uiIcon("truck")} <b>${escapeHtml(x.vehicle.registration)}</b> · ${escapeHtml(x.vehicle.vehicle_type)}${x.vehicle.size_label ? ` · ${escapeHtml(x.vehicle.size_label)}` : ""}` : `<span class="text-amber-700 font-semibold">No vehicle yet (Edit)</span>`}</p>
+            <p class="text-sm text-gray-700 mt-3 tp-driver-veh">${x.vehicle ? `${uiIcon("truck")} <b>${escapeHtml(x.vehicle.registration)}</b> · ${escapeHtml(x.vehicle.vehicle_type)}${x.vehicle.size_label ? ` · ${escapeHtml(x.vehicle.size_label)}` : ""}` : `<span class="text-amber-700 font-semibold">No vehicle yet</span>`}</p>
             <div class="tp-driver-docs">${["nrc", "drivers_licence"].map((t) => { const doc = x.documents.find((d0) => d0.doc_type === t); const label = t === "nrc" ? "NRC" : "Driver's Licence"; return doc ? `<a href="/api/transport/me/documents/${doc.id}" target="_blank" rel="noopener">${label} ✓</a>` : `<span class="is-missing">${label} missing</span>`; }).join("")}${x.documents.filter((d0) => !["nrc", "drivers_licence"].includes(d0.doc_type)).map((d0) => `<a href="/api/transport/me/documents/${d0.id}" target="_blank" rel="noopener">${escapeHtml(d0.type_label)} ✓</a>`).join("")}</div>
             <p class="text-sm text-gray-600 mt-2">${!x.has_code ? `<span class="text-amber-700 font-semibold">No sign-in code yet</span>` : x.last_login_at ? `Last signed in ${escapeHtml(timeAgo(x.last_login_at))}` : "Hasn't signed in yet"} · ${x.completed} completed</p>
             <div class="tr-actions mt-3">
-              <button type="button" class="acc-mini-btn" data-code="${x.id}">${x.has_code ? "New Sign-In Code" : "Get Sign-In Code"}</button>
-              <button type="button" class="acc-mini-btn" data-edit-driver="${x.id}">Edit</button>
-              <button type="button" class="acc-mini-btn" data-driver-toggle="${x.id}">${x.is_active ? "Switch Off" : "Switch On"}</button>
+              <button type="button" class="sv-icon-btn" data-code="${x.id}" title="${x.has_code ? "New sign-in code" : "Get sign-in code"}" aria-label="${x.has_code ? "New sign-in code" : "Get sign-in code"}"><span>${uiIcon("key")}</span></button>
+              <button type="button" class="sv-icon-btn" data-edit-driver="${x.id}" title="Edit" aria-label="Edit"><span>${uiIcon("edit")}</span></button>
+              <button type="button" class="sv-icon-btn${x.is_active ? "" : " sv-icon-on"}" data-driver-toggle="${x.id}" title="${x.is_active ? "Switch off" : "Switch on"}" aria-label="${x.is_active ? "Switch off" : "Switch on"}"><span>${uiIcon("power")}</span></button>
             </div>
           </div>`).join("")
           : `<div class="empty-state">${emptyArt("badge")}<p class="font-semibold text-gray-800">No drivers yet</p><p class="text-sm mt-1">Add your drivers. Each signs in with their phone number and a code you give them.</p></div>`;
@@ -807,7 +807,7 @@
             <h1 class="admin-view-title">Sign-In Code for ${escapeHtml(x.name)}</h1>
             <p class="text-sm text-gray-600">Send it to ${escapeHtml(x.name)}. They sign in with their phone number <b>${escapeHtml(x.phone)}</b> and this code. It's shown only now.</p>
             <div class="tp-code" data-code-text>${escapeHtml(code)}</div>
-            <div class="tr-actions"><a class="acc-btn" href="${escapeHtml(wa)}" target="_blank" rel="noopener" style="width:auto">Send By WhatsApp</a><button type="button" class="acc-mini-btn" data-copy>Copy Message</button><button type="button" class="acc-mini-btn" data-done>Done</button></div>
+            <div class="tr-actions"><a class="acc-btn" href="${escapeHtml(wa)}" target="_blank" rel="noopener" style="width:auto">Send By WhatsApp</a><button type="button" class="sv-icon-btn" data-copy title="Copy message" aria-label="Copy message"><span>${uiIcon("copy")}</span></button><button type="button" class="acc-mini-btn" data-done>Done</button></div>
           </div>`;
         view.body.querySelector("[data-copy]").addEventListener("click", async () => {
           try { await navigator.clipboard.writeText(message); showNotification("Copied. Paste it in a message to the driver.", "success"); }

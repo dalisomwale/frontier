@@ -31,7 +31,7 @@
         <div class="tx-filters">
           <input type="search" id="q" class="field-input nl-search" placeholder="Search email" aria-label="Search email">
           <div class="seg" id="status-tabs"></div>
-          <button type="button" id="export" class="tx-export">Export Excel</button>
+          <button type="button" id="export" class="tx-export tx-export-icon" title="Export Excel" aria-label="Export Excel"><span data-icon="download"></span></button>
         </div>
         <div id="list" class="overflow-x-auto"></div>
       </section>
@@ -125,7 +125,7 @@
             <td><span class="so-pill ${r.status === "subscribed" ? "so-done" : "so-off"}">${r.status === "subscribed" ? "Subscribed" : "Unsubscribed"}</span></td>
             <td class="hidden md:table-cell whitespace-nowrap text-gray-600">${escapeHtml(when(r.subscribed_at))}</td>
             <td class="hidden md:table-cell whitespace-nowrap text-gray-600">${escapeHtml(when(r.unsubscribed_at))}</td>
-            <td class="text-right"><button type="button" class="acc-mini-btn" data-remove="${r.id}" data-email="${escapeHtml(r.email)}">Remove</button></td></tr>`).join("")}</tbody></table>`;
+            <td class="text-right"><button type="button" class="tbl-icon tbl-icon-danger" data-remove="${r.id}" data-email="${escapeHtml(r.email)}" title="Remove" aria-label="Remove">${uiIcon("trash")}</button></td></tr>`).join("")}</tbody></table>`;
         list.querySelectorAll("[data-remove]").forEach((b) => b.addEventListener("click", async () => {
           if (!(await confirmAction({ title: "Remove from the list?", message: `${b.dataset.email} will be deleted from the newsletter list. They can subscribe again later.`, confirmText: "Remove", variant: "danger" }))) return;
           try {

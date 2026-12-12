@@ -52,7 +52,7 @@
             <span class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" data-icon="search"></span>
             <input id="search" type="search" placeholder="Order, payment reference, Lipila ID, buyer" class="field-input !py-2 !pl-9 !text-sm" />
           </div>
-            <button type="button" id="export" class="tx-export tx-export-bar">Export Excel</button>
+            <button type="button" id="export" class="tx-export tx-export-icon tx-export-bar" title="Export Excel" aria-label="Export Excel"><span data-icon="download"></span></button>
           </div>
         </div>
         <div id="list"></div>
@@ -252,7 +252,7 @@
           bindBack();
           return;
         }
-        const row = (label, value, copy) => value ? `<div class="txd-row"><dt>${label}</dt><dd>${value}${copy ? `<button type="button" class="txd-copy" data-copy="${escapeHtml(copy)}" aria-label="Copy ${label}">Copy</button>` : ""}</dd></div>` : "";
+        const row = (label, value, copy) => value ? `<div class="txd-row"><dt>${label}</dt><dd>${value}${copy ? `<button type="button" class="tbl-icon txd-copy" data-copy="${escapeHtml(copy)}" title="Copy" aria-label="Copy ${label}">${uiIcon("copy")}</button>` : ""}</dd></div>` : "";
         const mono = (v) => `<span class="txd-mono">${escapeHtml(v)}</span>`;
         const failedNote = t.payment_status === "failed" && t.payment_failure;
         const payment = [
@@ -289,7 +289,7 @@
             </section>
             <div class="txd-sep" aria-hidden="true"></div>
             <section class="txd-card txd-history">
-              <h2 class="txd-h2-row"><span>Payment history</span><button type="button" class="txd-pdf" data-pdf title="Download PDF" aria-label="Download PDF">${uiIcon("download")}<span>PDF</span></button></h2>
+              <h2 class="txd-h2-row"><span>Payment history</span><button type="button" class="txd-pdf" data-pdf title="Download PDF" aria-label="Download PDF">${uiIcon("download")}</button></h2>
               <div class="txd-receipt-top"><b>${escapeHtml(t.reference)}</b><span>${formatDate(t.created_at)}</span></div>
               <div class="txd-parts">
                 <div class="txd-part txd-c-payment"><h3>Payment</h3><dl class="txd-list">${payment}</dl></div>
@@ -309,8 +309,8 @@
           try { receiptPdf(t); } catch (error) { showNotification(`Could not make the PDF: ${error.message}`, "error"); }
         });
         box.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", async () => {
-          try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = "Copied"; } catch { b.textContent = "Select it"; }
-          setTimeout(() => { b.textContent = "Copy"; }, 1500);
+          try { await navigator.clipboard.writeText(b.dataset.copy); b.innerHTML = uiIcon("check"); b.title = "Copied"; } catch { showNotification("Couldn't copy. Select it instead.", "error"); return; }
+          setTimeout(() => { b.innerHTML = uiIcon("copy"); b.title = "Copy"; }, 1500);
         }));
         bindBack();
         document.title = `${t.reference} - Transactions - Frontier Marketplace Admin`;

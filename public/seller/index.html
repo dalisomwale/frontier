@@ -519,8 +519,8 @@
                   <img src="${escapeHtml(p.src)}" alt="Photo ${i + 1}">
                   ${i === 0 ? '<span class="cover-badge">Cover</span>' : ""}
                   <div class="photo-actions">
-                    ${i === 0 ? "<span></span>" : `<button type="button" data-cover="${i}">Make Cover</button>`}
-                    <button type="button" data-remove="${i}" aria-label="Remove photo">Remove</button>
+                    ${i === 0 ? "<span></span>" : `<button type="button" data-cover="${i}" title="Make cover" aria-label="Make cover">${uiIcon("star")}</button>`}
+                    <button type="button" data-remove="${i}" title="Remove photo" aria-label="Remove photo">${uiIcon("trash")}</button>
                   </div>
                 </div>`).join("") +
                 (photos.length < MAX_PHOTOS
@@ -1101,7 +1101,7 @@
                 <div><dt>Quantity</dt><dd>${escapeHtml(o.price_unit === "lot" ? `Whole lot (${o.units})` : o.units)}</dd></div>
                 <div><dt>Total</dt><dd>${kwacha(o.total)}</dd></div>
                 <div><dt>Payment</dt><dd>${o.paid ? "Paid" : "Arranged by Frontier"}</dd></div>
-                ${o.livestock_id ? `<div><dt>Listing</dt><dd><a href="/listing?id=${o.livestock_id}" target="_blank" rel="noopener" class="font-semibold text-green-800">View</a></dd></div>` : ""}
+                ${o.livestock_id ? `<div><dt>Listing</dt><dd><a href="/listing?id=${o.livestock_id}" target="_blank" rel="noopener" class="tbl-icon" title="View listing" aria-label="View listing">${uiIcon("external")}</a></dd></div>` : ""}
               </dl>
             </div>
             <div class="space-y-4 min-w-0">${stepCard(o)}</div>

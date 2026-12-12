@@ -304,7 +304,7 @@
         row.className = "ob-row";
         row.dataset.driverRow = "1";
         row.docs = {};
-        row.innerHTML = `<div class="ob-row-head"><b></b><button type="button" class="ob-row-rm" data-rm>Remove</button></div>
+        row.innerHTML = `<div class="ob-row-head"><b></b><button type="button" class="ob-row-rm" data-rm title="Remove" aria-label="Remove">${uiIcon("trash")}</button></div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div><label class="field-label">Full Name</label><input data-f="name" class="field-input" maxlength="120" autocomplete="off"></div>
             <div><label class="field-label">Phone Number</label><input data-f="phone" type="tel" inputmode="tel" class="field-input" maxlength="30" autocomplete="off"></div>

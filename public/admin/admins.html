@@ -22,7 +22,7 @@
       <div class="adm-head">
         <h1>Admin Users</h1>
         <div class="adm-head-actions">
-          <button type="button" class="an-btn" id="my-password">Change My Password</button>
+          <button type="button" class="an-btn an-btn-icon" id="my-password" title="Change my password" aria-label="Change my password"><span data-icon="key"></span></button>
           <button type="button" class="btn-grad inline-flex items-center gap-2 px-4 py-2.5 rounded-lg font-semibold" id="add"><span class="w-5 h-5" data-icon="plus"></span> Add Admin</button>
         </div>
       </div>
@@ -58,10 +58,10 @@
             <td class="hidden md:table-cell">${escapeHtml(a.email)}</td>
             <td class="hidden lg:table-cell">${a.last_login_at ? timeAgo(a.last_login_at) : `<span class="muted">Never</span>`}</td>
             <td class="hidden lg:table-cell">${formatDateShort(a.created_at)}</td>
-            <td class="text-right adm-acts">
-              <button type="button" class="tbl-act" data-edit="${a.id}">Edit</button>
-              ${a.is_me ? "" : `<button type="button" class="tbl-act" data-pass="${a.id}">Set Password</button>
-              <button type="button" class="tbl-act tbl-act-danger" data-del="${a.id}">Remove</button>`}
+            <td class="text-right whitespace-nowrap">
+              <button type="button" class="tbl-icon" data-edit="${a.id}" title="Edit" aria-label="Edit">${uiIcon("edit")}</button>
+              ${a.is_me ? "" : `<button type="button" class="tbl-icon" data-pass="${a.id}" title="Set password" aria-label="Set password">${uiIcon("key")}</button>
+              <button type="button" class="tbl-icon tbl-icon-danger" data-del="${a.id}" title="Remove" aria-label="Remove">${uiIcon("trash")}</button>`}
             </td></tr>`).join("")}</tbody></table>`;
         const find = (id) => rows.find((a) => String(a.id) === String(id));
         document.querySelectorAll("[data-edit]").forEach((b) => b.addEventListener("click", () => edit(find(b.dataset.edit))));

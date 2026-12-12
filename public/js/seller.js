@@ -145,7 +145,9 @@ function showFieldErrors(form, error) {
 async function withBusy(button, busyText, task) {
   const label = button.innerHTML;
   button.disabled = true;
-  button.innerHTML = `<span class="btn-spinner"></span> ${escapeHtml(busyText)}`;
+  // Icon buttons keep their size: just the spinner (the label is in title).
+  const iconOnly = button.matches(".tbl-icon, .sv-icon-btn, .icon-act");
+  button.innerHTML = iconOnly ? `<span class="btn-spinner"></span>` : `<span class="btn-spinner"></span> ${escapeHtml(busyText)}`;
   try {
     return await task();
   } finally {

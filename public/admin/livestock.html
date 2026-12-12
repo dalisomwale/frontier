@@ -51,7 +51,7 @@
               <span class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" data-icon="search"></span>
               <input id="search" type="search" placeholder="Search title, breed, location" class="field-input !py-2 !pl-9 !text-sm" />
             </div>
-              <button type="button" id="export" class="tx-export tx-export-bar">Export Excel</button>
+              <button type="button" id="export" class="tx-export tx-export-icon tx-export-bar" title="Export Excel" aria-label="Export Excel"><span data-icon="download"></span></button>
             </div>
           </div>
         </div>
@@ -541,8 +541,8 @@
                   <img src="${escapeHtml(p.src)}" alt="Photo ${i + 1}">
                   ${i === 0 ? '<span class="cover-badge">Cover</span>' : ""}
                   <div class="photo-actions">
-                    ${i === 0 ? "<span></span>" : `<button type="button" data-cover="${i}">Make Cover</button>`}
-                    <button type="button" data-remove="${i}" aria-label="Remove photo">Remove</button>
+                    ${i === 0 ? "<span></span>" : `<button type="button" data-cover="${i}" title="Make cover" aria-label="Make cover">${uiIcon("star")}</button>`}
+                    <button type="button" data-remove="${i}" title="Remove photo" aria-label="Remove photo">${uiIcon("trash")}</button>
                   </div>
                 </div>`).join("") +
                 (photos.length < MAX_PHOTOS

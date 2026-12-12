@@ -38,7 +38,7 @@
             <input id="search" type="search" placeholder="Search business, owner or province" autocomplete="off" />
           </label>
           <span class="flex-1"></span>
-          <button type="button" class="an-btn" id="export"><span data-icon="download"></span>Export CSV</button>
+          <button type="button" class="an-btn an-btn-icon" id="export" title="Export CSV" aria-label="Export CSV"><span data-icon="download"></span></button>
         </div>
         <div class="an-table-wrap" id="table"></div>
       </section>
@@ -273,7 +273,7 @@
             <p style="margin:0">${r === "all" ? "All time" : `${fmtDate(d.from)} – ${fmtDate(d.to)}`}</p>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <div class="an-range" data-biz-range></div>
-              <button type="button" class="an-btn" data-export>${uiIcon("download")}Export CSV</button>
+              <button type="button" class="an-btn an-btn-icon" data-export title="Export CSV" aria-label="Export CSV">${uiIcon("download")}</button>
             </div>
           </div>
 

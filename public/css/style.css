@@ -1307,15 +1307,21 @@ body.modal-open {
 }
 
 .photo-item .photo-actions button {
-  font-size: 11px;
-  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
   color: #fff;
-  background: rgba(0, 0, 0, 0.35);
+  background: rgba(0, 0, 0, 0.45);
   border: none;
-  border-radius: 6px;
-  padding: 2px 6px;
+  border-radius: 7px;
+  padding: 0;
   cursor: pointer;
 }
+
+.photo-item .photo-actions button svg { width: 15px; height: 15px; }
+.photo-item .photo-actions button:hover { background: rgba(0, 0, 0, 0.65); }
 
 .photo-item .cover-badge {
   position: absolute;
@@ -5780,6 +5786,8 @@ a.btn-checkout { text-decoration: none; }
 .tx-export { display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 10px; border: 1px solid #166534; background: #fff; color: #166534; font-size: 14px; font-weight: 600; }
 .tx-export:hover { background: #f3f7f1; }
 .tx-export:disabled { opacity: .6; }
+.tx-export.tx-export-icon { width: 40px; height: 40px; padding: 0; justify-content: center; flex-shrink: 0; }
+.tx-export-icon span, .tx-export-icon svg { width: 18px; height: 18px; display: block; }
 .tx-facts b { word-break: normal; overflow-wrap: anywhere; }
 
 /* Transactions: the payment's journey at a glance */
@@ -5853,8 +5861,8 @@ a.btn-checkout { text-decoration: none; }
 .txd-row dd { margin: 0; color: #111827; font-weight: 600; text-align: right; display: flex; align-items: center; gap: 8px; justify-content: flex-end; min-width: 0; overflow-wrap: anywhere; }
 .txd-row dd a { color: #166534; text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
 .txd-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; font-weight: 600; }
-.txd-copy { flex-shrink: 0; font-size: 11px; font-weight: 600; color: #166534; border: 1px solid #d6dfd2; background: #fff; border-radius: 6px; padding: 2px 7px; }
-.txd-copy:hover { background: #f3f7f1; }
+.txd-copy { flex-shrink: 0; width: 26px; height: 26px; }
+.txd-copy svg { width: 15px; height: 15px; }
 .txd-items { list-style: none; margin: 0; padding: 0; }
 .txd-item { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid #f3f4f6; }
 .txd-item:first-child { border-top: 0; padding-top: 0; }
@@ -7484,7 +7492,9 @@ body:has(> #site-footer) > main.max-w-7xl, body:has(> #site-footer) > main[class
 .ob-row { border: 1px solid #e5e7eb; border-radius: 14px; padding: 14px; background: #fcfcfd; }
 .ob-row-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .ob-row-head b { font-size: 14px; color: #111827; }
-.ob-row-rm { font-size: 13px; font-weight: 600; color: #b91c1c; background: none; border: 0; padding: 2px 4px; cursor: pointer; }
+.ob-row-rm { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; color: #b91c1c; background: none; border: 0; border-radius: 8px; padding: 0; cursor: pointer; }
+.ob-row-rm svg { width: 17px; height: 17px; }
+.ob-row-rm:hover { background: #fef2f2; }
 .ob-row-rm[hidden] { display: none; }
 .ob-add { margin-top: 10px; font-size: 14px; font-weight: 700; color: var(--ob, #166534); background: none; border: 1px dashed currentColor; border-radius: 12px; padding: 10px 14px; width: 100%; cursor: pointer; }
 .ob-add:hover { background: var(--ob-soft, #f0fdf4); }

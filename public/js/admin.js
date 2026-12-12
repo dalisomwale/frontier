@@ -641,8 +641,8 @@ function bindPhotosField(form, existing = []) {
           <img src="${escapeHtml(p.src)}" alt="Photo ${i + 1}">
           ${i === 0 ? '<span class="cover-badge">First</span>' : ""}
           <div class="photo-actions">
-            ${i === 0 ? "<span></span>" : `<button type="button" data-first="${i}">Make First</button>`}
-            <button type="button" data-remove="${i}" aria-label="Remove photo">Remove</button>
+            ${i === 0 ? "<span></span>" : `<button type="button" data-first="${i}" title="Make first" aria-label="Make first">${uiIcon("star")}</button>`}
+            <button type="button" data-remove="${i}" title="Remove photo" aria-label="Remove photo">${uiIcon("trash")}</button>
           </div>
         </div>`).join("") +
       (items.length < MAX_PURPOSE_PHOTOS

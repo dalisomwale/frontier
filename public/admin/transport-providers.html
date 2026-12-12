@@ -49,7 +49,7 @@
               <span class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" data-icon="search"></span>
               <input id="search" type="search" placeholder="Name, phone, district, vehicle" class="field-input !py-2 !pl-9 !text-sm" />
             </div>
-            <button type="button" id="export" class="tx-export tx-export-bar">Export Excel</button>
+            <button type="button" id="export" class="tx-export tx-export-icon tx-export-bar" title="Export Excel" aria-label="Export Excel"><span data-icon="download"></span></button>
           </div>
         </div>
         <div id="list" class="overflow-x-auto"></div>
@@ -112,11 +112,11 @@
       function paint(p) {
         const perf = p.performance;
         const actions = [
-          p.status === "pending" ? `<button type="button" class="acc-btn" data-status="approve">Approve</button><button type="button" class="acc-mini-btn text-red-700" data-status="reject">Reject</button>` : "",
-          p.status === "rejected" ? `<button type="button" class="acc-btn" data-status="approve">Approve After All</button>` : "",
-          p.status === "approved" ? `<button type="button" class="acc-mini-btn text-red-700" data-status="suspend">Suspend</button>` : "",
-          p.status === "suspended" ? `<button type="button" class="acc-btn" data-status="reinstate">Reinstate</button>` : "",
-          `<button type="button" class="acc-mini-btn" data-active>${p.is_active ? "Deactivate" : "Activate"}</button>`,
+          p.status === "pending" ? `<button type="button" class="sv-icon-btn sv-icon-primary" data-status="approve" title="Approve" aria-label="Approve"><span>${uiIcon("check")}</span></button><button type="button" class="sv-icon-btn sv-icon-danger" data-status="reject" title="Reject" aria-label="Reject"><span>${uiIcon("close")}</span></button>` : "",
+          p.status === "rejected" ? `<button type="button" class="sv-icon-btn sv-icon-primary" data-status="approve" title="Approve after all" aria-label="Approve after all"><span>${uiIcon("check")}</span></button>` : "",
+          p.status === "approved" ? `<button type="button" class="sv-icon-btn sv-icon-danger" data-status="suspend" title="Suspend" aria-label="Suspend"><span>${uiIcon("ban")}</span></button>` : "",
+          p.status === "suspended" ? `<button type="button" class="sv-icon-btn sv-icon-primary" data-status="reinstate" title="Reinstate" aria-label="Reinstate"><span>${uiIcon("check")}</span></button>` : "",
+          `<button type="button" class="sv-icon-btn${p.is_active ? "" : " sv-icon-on"}" data-active title="${p.is_active ? "Deactivate" : "Activate"}" aria-label="${p.is_active ? "Deactivate" : "Activate"}"><span>${uiIcon("power")}</span></button>`,
         ].join("");
         view.body.innerHTML = `
           <div class="sv-head"><h1 class="admin-view-title !mb-0">${escapeHtml(p.name)}</h1><span>${pill(p)}</span></div>
@@ -136,22 +136,22 @@
                 </div>
                 <div class="mt-4" data-map></div>
               </form>
-              <div class="acc-card"><div class="flex items-center justify-between gap-2 mb-2"><h2 class="txd-card-title !mb-0">Vehicles</h2><button type="button" class="acc-mini-btn" data-add-vehicle>Add Vehicle</button></div>${p.vehicle_list.length ? `<div class="tp-vehicles">${p.vehicle_list.map((v) => `
+              <div class="acc-card"><div class="flex items-center justify-between gap-2 mb-2"><h2 class="txd-card-title !mb-0">Vehicles</h2><button type="button" class="tbl-icon" data-add-vehicle title="Add vehicle" aria-label="Add vehicle">${uiIcon("plus")}</button></div>${p.vehicle_list.length ? `<div class="tp-vehicles">${p.vehicle_list.map((v) => `
                 <div class="tp-vehicle">${v.photos[0] ? `<a href="${escapeHtml(v.photos[0].image_path)}" target="_blank" rel="noopener"><img src="${escapeHtml(v.photos[0].thumb_path)}" alt=""></a>` : ""}
                   <div class="tp-vehicle-body"><div class="flex justify-between gap-2"><b>${escapeHtml(v.registration)}</b><span class="so-pill ${v.status === "active" ? "so-done" : "so-off"}">${v.status === "active" ? (v.busy_booking ? `On ${escapeHtml(v.busy_booking.reference)}` : "Active") : "Inactive"}</span></div>
                   <p class="text-sm text-gray-600">${v.size_label ? `<span class="tp-size">${escapeHtml(v.size_label)}</span> ` : `<span class="text-amber-700">No size set · </span>`}${escapeHtml(v.vehicle_type)}</p>
                   ${p.kind === "company" ? `<p class="text-sm ${v.driver_name ? "text-gray-700" : "text-amber-700"}">${v.driver_name ? `Driver: ${escapeHtml(v.driver_name)}` : "No driver"}</p>` : ""}
                   ${v.photos.length > 1 ? `<div class="acc-photos mt-2">${v.photos.slice(1).map((ph) => `<a href="${escapeHtml(ph.image_path)}" target="_blank" rel="noopener"><img src="${escapeHtml(ph.thumb_path)}" alt=""></a>`).join("")}</div>` : ""}
                   ${v.documents.length ? `<p class="text-sm mt-2">${v.documents.map((f) => `<a class="acc-link" href="/api/admin/transport/vehicle-files/${f.id}" target="_blank" rel="noopener">${escapeHtml(f.original_name || "Document")}</a>`).join(" · ")}</p>` : ""}
-                  <div class="tr-actions mt-2"><button type="button" class="acc-mini-btn" data-edit-vehicle="${v.id}">Edit</button><button type="button" class="acc-mini-btn" data-vehicle="${v.id}" data-to="${v.status === "active" ? "inactive" : "active"}">${v.status === "active" ? "Deactivate" : "Activate"}</button></div></div></div>`).join("")}</div>` : `<p class="text-sm text-gray-600">No vehicles registered. Add one so this provider can receive requests.</p>`}</div>
-              ${p.kind === "company" ? `<div class="acc-card"><div class="flex items-center justify-between gap-2 mb-2"><h2 class="txd-card-title !mb-0">Drivers</h2><button type="button" class="acc-mini-btn" data-add-driver>Add Driver</button></div>${(p.drivers || []).length ? `<div class="space-y-3">${p.drivers.map((d) => `
+                  <div class="tr-actions mt-2"><button type="button" class="tbl-icon" data-edit-vehicle="${v.id}" title="Edit" aria-label="Edit">${uiIcon("edit")}</button><button type="button" class="tbl-icon" data-vehicle="${v.id}" data-to="${v.status === "active" ? "inactive" : "active"}" title="${v.status === "active" ? "Deactivate" : "Activate"}" aria-label="${v.status === "active" ? "Deactivate" : "Activate"}">${uiIcon("power")}</button></div></div></div>`).join("")}</div>` : `<p class="text-sm text-gray-600">No vehicles registered. Add one so this provider can receive requests.</p>`}</div>
+              ${p.kind === "company" ? `<div class="acc-card"><div class="flex items-center justify-between gap-2 mb-2"><h2 class="txd-card-title !mb-0">Drivers</h2><button type="button" class="tbl-icon" data-add-driver title="Add driver" aria-label="Add driver">${uiIcon("plus")}</button></div>${(p.drivers || []).length ? `<div class="space-y-3">${p.drivers.map((d) => `
                 <div class="tp-vehicle"><div class="tp-vehicle-body">
                   <div class="flex justify-between gap-2"><b>${escapeHtml(d.name)}</b><span class="so-pill ${!d.is_active ? "so-off" : d.busy_booking ? "so-act" : "so-done"}">${!d.is_active ? "Off" : d.busy_booking ? `On ${escapeHtml(d.busy_booking.reference)}` : "Active"}</span></div>
                   <p class="text-sm text-gray-600"><a class="acc-link" href="tel:${escapeHtml(String(d.phone).replace(/[^\d+]/g, ""))}">${escapeHtml(d.phone)}</a></p>
                   <p class="text-sm ${d.vehicle ? "text-gray-700" : "text-amber-700"}">${d.vehicle ? `${escapeHtml(d.vehicle.registration)} · ${escapeHtml(d.vehicle.vehicle_type)}${d.vehicle.size_label ? ` · ${escapeHtml(d.vehicle.size_label)}` : ""}` : "No vehicle"}</p>
                   <p class="text-sm">${d.documents.length ? d.documents.map((x) => `<a class="acc-link" href="/api/admin/transport/documents/${x.id}" target="_blank" rel="noopener">${escapeHtml(x.type_label)}</a>`).join(" · ") : `<span class="text-amber-700">No documents</span>`}</p>
                   <p class="text-xs text-gray-500">${d.last_login_at ? `Signed in ${escapeHtml(formatDateShort(d.last_login_at))}` : d.has_code ? "Not signed in yet" : "No sign-in code yet"}</p>
-                  <div class="tr-actions mt-2"><button type="button" class="acc-mini-btn" data-edit-driver="${d.id}">Edit</button><button type="button" class="acc-mini-btn" data-driver-code="${d.id}">${d.has_code ? "New Sign-In Code" : "Get Sign-In Code"}</button><button type="button" class="acc-mini-btn" data-driver-on="${d.id}">${d.is_active ? "Switch Off" : "Switch On"}</button></div>
+                  <div class="tr-actions mt-2"><button type="button" class="tbl-icon" data-edit-driver="${d.id}" title="Edit" aria-label="Edit">${uiIcon("edit")}</button><button type="button" class="tbl-icon" data-driver-code="${d.id}" title="${d.has_code ? "New sign-in code" : "Get sign-in code"}" aria-label="${d.has_code ? "New sign-in code" : "Get sign-in code"}">${uiIcon("key")}</button><button type="button" class="tbl-icon" data-driver-on="${d.id}" title="${d.is_active ? "Switch off" : "Switch on"}" aria-label="${d.is_active ? "Switch off" : "Switch on"}">${uiIcon("power")}</button></div>
                 </div></div>`).join("")}</div>` : `<p class="text-sm text-gray-600">No drivers yet.</p>`}</div>` : ""}
               <div class="acc-card"><h2 class="txd-card-title">Delivery History</h2>${p.history.length ? `<table class="admin-table"><tbody>${p.history.map((b) => `<tr class="cursor-pointer" data-booking="${b.id}"><td class="font-semibold">${escapeHtml(b.reference)}</td><td>${escapeHtml(b.from)} → ${escapeHtml(b.to)}</td><td>${trPill(b)}</td><td class="whitespace-nowrap">${kwacha(b.provider_earning)}</td></tr>`).join("")}</tbody></table>` : `<p class="text-sm text-gray-600">No deliveries yet.</p>`}</div>
             </div>
@@ -168,8 +168,8 @@
               </dl>
               ${p.base_lat === null ? `<p class="tr-warn-box mt-3">The address couldn't be found on the map, so this provider has no operating location and can't receive requests. Set it before approving.</p>`
                 : p.base_label && p.base_label.startsWith("Approximate") ? `<p class="tr-warn-box mt-3">The operating location is only approximate: the exact address wasn't found on the map (${escapeHtml(p.base_label.replace(/^Approximate:\s*/, ""))} was used). Check it before approving.</p>` : ""}
-              <div class="tr-actions mt-3"><button type="button" class="acc-mini-btn" data-edit-details>Edit Details</button><button type="button" class="acc-mini-btn" data-edit-base>Change Operating Location</button><button type="button" class="acc-mini-btn" data-password-link>Send Password Link</button></div></div>
-              <div class="acc-card"><div class="flex items-center justify-between gap-2 mb-2"><h2 class="txd-card-title !mb-0">Documents</h2><button type="button" class="acc-mini-btn" data-add-docs>Add Documents</button></div>${p.documents.length ? `<ul class="tr-qty">${p.documents.map((d) => `<li><a class="acc-link" href="/api/admin/transport/documents/${d.id}" target="_blank" rel="noopener">${escapeHtml(d.original_name || d.type_label)}</a><span class="text-gray-500">${escapeHtml(d.type_label)}${d.driver_name ? ` · ${escapeHtml(d.driver_name)}` : ""} · ${escapeHtml(formatDateShort(d.created_at))}</span></li>`).join("")}</ul>` : `<p class="text-sm text-gray-600">No documents uploaded.</p>`}</div>
+              <div class="tr-actions mt-3"><button type="button" class="sv-icon-btn" data-edit-details title="Edit details" aria-label="Edit details"><span>${uiIcon("edit")}</span></button><button type="button" class="sv-icon-btn" data-edit-base title="Change operating location" aria-label="Change operating location"><span>${uiIcon("location")}</span></button><button type="button" class="sv-icon-btn" data-password-link title="Send password link" aria-label="Send password link"><span>${uiIcon("key")}</span></button></div></div>
+              <div class="acc-card"><div class="flex items-center justify-between gap-2 mb-2"><h2 class="txd-card-title !mb-0">Documents</h2><button type="button" class="tbl-icon" data-add-docs title="Add documents" aria-label="Add documents">${uiIcon("upload")}</button></div>${p.documents.length ? `<ul class="tr-qty">${p.documents.map((d) => `<li><a class="acc-link" href="/api/admin/transport/documents/${d.id}" target="_blank" rel="noopener">${escapeHtml(d.original_name || d.type_label)}</a><span class="text-gray-500">${escapeHtml(d.type_label)}${d.driver_name ? ` · ${escapeHtml(d.driver_name)}` : ""} · ${escapeHtml(formatDateShort(d.created_at))}</span></li>`).join("")}</ul>` : `<p class="text-sm text-gray-600">No documents uploaded.</p>`}</div>
               <div class="acc-card"><h2 class="txd-card-title">Performance</h2><dl class="sv-facts">
                 <div><dt>Rating</dt><dd>${trStarsHtml(p.rating, p.ratings)}</dd></div>
                 <div><dt>Requests received</dt><dd>${perf.offered}</dd></div>
@@ -179,7 +179,7 @@
                 <div><dt>Average trip</dt><dd>${perf.avg_trip_min !== null ? `${trDuration(perf.avg_trip_min)} (route estimate ${trDuration(perf.avg_route_min)})` : "-"}</dd></div>
                 <div><dt>Owed / paid</dt><dd>${kwacha(perf.owed)} / ${kwacha(perf.paid)}</dd></div>
               </dl></div>
-              <div class="acc-card"><h2 class="txd-card-title">Ratings From Buyers</h2>${p.rating_list.length ? p.rating_list.map((r) => `<div class="tr-ev"><header><span>${trStarsHtml(r.stars)}</span><span>${escapeHtml(r.reference)} · ${escapeHtml(formatDateShort(r.created_at))}</span></header>${r.feedback ? `<p class="tr-ev-note">"${escapeHtml(r.feedback)}"</p>` : ""}<button type="button" class="acc-mini-btn mt-2" data-rating="${r.id}" data-hide="${r.hidden ? 0 : 1}">${r.hidden ? "Show again" : "Hide"}</button>${r.hidden ? ` <small class="text-gray-500">Hidden: not counted</small>` : ""}</div>`).join("") : `<p class="text-sm text-gray-600">No ratings yet.</p>`}</div>
+              <div class="acc-card"><h2 class="txd-card-title">Ratings From Buyers</h2>${p.rating_list.length ? p.rating_list.map((r) => `<div class="tr-ev"><header><span>${trStarsHtml(r.stars)}</span><span>${escapeHtml(r.reference)} · ${escapeHtml(formatDateShort(r.created_at))}</span></header>${r.feedback ? `<p class="tr-ev-note">"${escapeHtml(r.feedback)}"</p>` : ""}<button type="button" class="tbl-icon mt-1" data-rating="${r.id}" data-hide="${r.hidden ? 0 : 1}" title="${r.hidden ? "Show again" : "Hide"}" aria-label="${r.hidden ? "Show again" : "Hide"}">${uiIcon(r.hidden ? "eye" : "eyeOff")}</button>${r.hidden ? ` <small class="text-gray-500">Hidden: not counted</small>` : ""}</div>`).join("") : `<p class="text-sm text-gray-600">No ratings yet.</p>`}</div>
             </div>
           </div>`;
         const refresh = () => { openProvider(p.id, { replace: true }); load(); };
@@ -313,11 +313,11 @@
         const add = (type) => {
           const row = document.createElement("div");
           row.className = "tp-doc-row";
-          row.innerHTML = `${docTypeSelect(type)}<input type="file" name="documents" accept="application/pdf,image/jpeg,image/png,image/webp" class="text-sm"><button type="button" class="acc-mini-btn" data-rm-row aria-label="Remove this document">×</button>`;
+          row.innerHTML = `${docTypeSelect(type)}<input type="file" name="documents" accept="application/pdf,image/jpeg,image/png,image/webp" class="text-sm"><button type="button" class="tbl-icon tbl-icon-danger" data-rm-row title="Remove this document" aria-label="Remove this document">${uiIcon("close")}</button>`;
           row.querySelector("[data-rm-row]").addEventListener("click", () => row.remove());
           holder.querySelector("[data-doc-list]").appendChild(row);
         };
-        holder.innerHTML = `<div data-doc-list class="space-y-2"></div><button type="button" class="acc-mini-btn mt-2" data-add-doc>Add Another Document</button>${errFor("documents")}`;
+        holder.innerHTML = `<div data-doc-list class="space-y-2"></div><button type="button" class="tbl-icon mt-2" data-add-doc title="Add another document" aria-label="Add another document">${uiIcon("plus")}</button>${errFor("documents")}`;
         holder.querySelector("[data-add-doc]").addEventListener("click", () => add("other"));
         add("nrc");
         add("drivers_licence");
@@ -346,7 +346,7 @@
           const card = document.createElement("div");
           card.className = "ob-row";
           card.dataset.driverCard = "1";
-          card.innerHTML = `<div class="ob-row-head"><b data-n></b><button type="button" class="ob-row-rm" data-rm>Remove</button></div>
+          card.innerHTML = `<div class="ob-row-head"><b data-n></b><button type="button" class="ob-row-rm" data-rm title="Remove" aria-label="Remove">${uiIcon("trash")}</button></div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div><label class="field-label">Full Name</label><input data-f="name" class="field-input" maxlength="120"></div>
               <div><label class="field-label">Phone Number</label><input data-f="phone" type="tel" class="field-input" maxlength="30"></div>

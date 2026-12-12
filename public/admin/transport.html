@@ -46,7 +46,7 @@
           <select id="f-seller" class="field-input !py-2 !text-sm" aria-label="Seller"><option value="">All sellers</option><option value="frontier">Frontier's own stock</option></select>
           <label class="text-sm text-gray-600">From <input id="f-from" type="date" class="field-input !py-2 !text-sm"></label>
           <label class="text-sm text-gray-600">To <input id="f-to" type="date" class="field-input !py-2 !text-sm"></label>
-          <button type="button" id="export" class="tx-export">Export Excel</button>
+          <button type="button" id="export" class="tx-export tx-export-icon" title="Export Excel" aria-label="Export Excel"><span data-icon="download"></span></button>
         </div>
         <div id="list" class="overflow-x-auto"></div>
         <div id="live" class="p-3" hidden></div>
@@ -169,7 +169,7 @@
           if (at) {
             pts.push(at);
             L.marker(at, { icon: trPin(b.stale || b.delayed ? "dest" : "live", b.reference) }).addTo(liveLayer)
-              .bindPopup(`<b>${escapeHtml(b.reference)}</b><br>${escapeHtml(b.provider_name || "")} · ${escapeHtml(b.vehicle_registration || "")}<br>${escapeHtml(b.status_label)}<br>Last position ${escapeHtml(when(b.last.at))}<br><a href="#" data-pop="${b.id}">Open</a>`);
+              .bindPopup(`<b>${escapeHtml(b.reference)}</b><br>${escapeHtml(b.provider_name || "")} · ${escapeHtml(b.vehicle_registration || "")}<br>${escapeHtml(b.status_label)}<br>Last position ${escapeHtml(when(b.last.at))}<br><a href="#" data-pop="${b.id}" class="tbl-icon" title="Open" aria-label="Open">${uiIcon("external")}</a>`);
           }
           L.marker([b.dest.lat, b.dest.lng], { icon: trPin("finish", "Destination"), opacity: 0.6 }).addTo(liveLayer).bindTooltip(`${b.reference} destination`);
         });
@@ -200,17 +200,17 @@
         const c = d.can;
         const dispute = d.disputes.find((x) => x.status === "open") || d.disputes[d.disputes.length - 1];
         const actions = [
-          c.send ? `<button type="button" class="acc-btn" data-act="offer">${d.on_hold ? "Release hold and send to providers" : "Send to eligible providers"}</button>` : "",
-          c.assign ? `<button type="button" class="acc-mini-btn" data-act="assign">Assign A Provider</button>` : "",
-          c.seller_ready ? `<button type="button" class="acc-mini-btn" data-act="seller-ready">Goods ready (Frontier stock)</button>` : "",
-          c.seller_record ? `<button type="button" class="acc-mini-btn" data-act="seller-record">Record handover (Frontier stock)</button>` : "",
-          c.confirm_collection ? `<button type="button" class="acc-btn" data-act="confirm-collection">Confirm collection${d.seller_id ? " for the seller" : ""}</button>` : "",
-          c.resolve ? `<button type="button" class="acc-btn" data-act="resolve">Resolve The Dispute</button>` : "",
-          c.refunded ? `<button type="button" class="acc-btn" data-act="refunded">Mark Refunded</button>` : "",
-          c.pay_provider ? `<button type="button" class="acc-btn" data-act="provider-paid">Mark provider paid · ${kwacha(d.money.provider_earning)}</button>` : "",
-          c.release ? `<button type="button" class="acc-mini-btn" data-act="release">Reassign (take back from provider)</button>` : "",
-          c.mark_delivered ? `<button type="button" class="acc-mini-btn" data-act="delivered">Mark Delivered (Buyer Confirmed)</button>` : "",
-          c.cancel ? `<button type="button" class="acc-mini-btn text-red-700" data-act="cancel">${d.status === "pending_payment" ? "Cancel" : "Cancel and refund the fee"}</button>` : "",
+          c.send ? `<button type="button" class="sv-icon-btn sv-icon-primary" data-act="offer" title="${d.on_hold ? "Release hold and send to providers" : "Send to eligible providers"}" aria-label="${d.on_hold ? "Release hold and send to providers" : "Send to eligible providers"}"><span>${uiIcon("send")}</span></button>` : "",
+          c.assign ? `<button type="button" class="sv-icon-btn" data-act="assign" title="Assign a provider" aria-label="Assign a provider"><span>${uiIcon("users")}</span></button>` : "",
+          c.seller_ready ? `<button type="button" class="sv-icon-btn" data-act="seller-ready" title="Goods ready (Frontier stock)" aria-label="Goods ready (Frontier stock)"><span>${uiIcon("archive")}</span></button>` : "",
+          c.seller_record ? `<button type="button" class="sv-icon-btn" data-act="seller-record" title="Record handover (Frontier stock)" aria-label="Record handover (Frontier stock)"><span>${uiIcon("receipt")}</span></button>` : "",
+          c.confirm_collection ? `<button type="button" class="sv-icon-btn sv-icon-primary" data-act="confirm-collection" title="Confirm collection${d.seller_id ? " for the seller" : ""}" aria-label="Confirm collection${d.seller_id ? " for the seller" : ""}"><span>${uiIcon("truck")}</span></button>` : "",
+          c.resolve ? `<button type="button" class="sv-icon-btn sv-icon-primary" data-act="resolve" title="Resolve the dispute" aria-label="Resolve the dispute"><span>${uiIcon("alert")}</span></button>` : "",
+          c.refunded ? `<button type="button" class="sv-icon-btn sv-icon-primary" data-act="refunded" title="Mark refunded" aria-label="Mark refunded"><span>${uiIcon("refresh")}</span></button>` : "",
+          c.pay_provider ? `<button type="button" class="sv-icon-btn sv-icon-primary" data-act="provider-paid" title="Mark provider paid · ${kwacha(d.money.provider_earning)}" aria-label="Mark provider paid · ${kwacha(d.money.provider_earning)}"><span>${uiIcon("wallet")}</span></button>` : "",
+          c.release ? `<button type="button" class="sv-icon-btn" data-act="release" title="Reassign (take back from provider)" aria-label="Reassign (take back from provider)"><span>${uiIcon("undo")}</span></button>` : "",
+          c.mark_delivered ? `<button type="button" class="sv-icon-btn" data-act="delivered" title="Mark delivered (buyer confirmed)" aria-label="Mark delivered (buyer confirmed)"><span>${uiIcon("check")}</span></button>` : "",
+          c.cancel ? `<button type="button" class="sv-icon-btn sv-icon-danger" data-act="cancel" title="${d.status === "pending_payment" ? "Cancel" : "Cancel and refund the fee"}" aria-label="${d.status === "pending_payment" ? "Cancel" : "Cancel and refund the fee"}"><span>${uiIcon("close")}</span></button>` : "",
         ].filter(Boolean).join("");
         view.body.innerHTML = `
           <div class="sv-head"><h1 class="admin-view-title !mb-0">${escapeHtml(d.reference)} · ${escapeHtml(d.pickup.address || d.pickup.district || d.pickup.label)} → ${escapeHtml(d.destination.address || d.destination.district)}</h1>${trPill(d, true)}</div>
@@ -249,7 +249,7 @@
               </dl></div>
               <div class="acc-card"><h2 class="txd-card-title">Requests Sent</h2>
                 ${d.offers.length ? `<ul class="tr-qty">${d.offers.map((o) => `<li><span>${escapeHtml(o.name)}${o.pickup_km !== null ? ` <small class="text-gray-500 inline">(${trKm(o.pickup_km)} to pickup)</small>` : ""}</span><b>${escapeHtml(o.status)}</b>${o.reason ? `<small>${escapeHtml(o.reason)}</small>` : ""}</li>`).join("")}</ul>` : `<p class="text-sm text-gray-600">Not sent to any provider yet.</p>`}
-                <button type="button" class="acc-mini-btn mt-3" data-eligibility>Check Every Provider</button>
+                <button type="button" class="sv-icon-btn mt-3" data-eligibility title="Check every provider" aria-label="Check every provider"><span>${uiIcon("search")}</span></button>
                 <div data-elig class="mt-3"></div>
               </div>
             </div>

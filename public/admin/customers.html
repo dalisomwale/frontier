@@ -43,7 +43,7 @@
               <span class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" data-icon="search"></span>
               <input id="search" type="search" placeholder="Search name, email, phone" class="field-input !py-2 !pl-9 !text-sm" />
             </div>
-            <button type="button" id="export" class="tx-export tx-export-bar">Export Excel</button>
+            <button type="button" id="export" class="tx-export tx-export-icon tx-export-bar" title="Export Excel" aria-label="Export Excel"><span data-icon="download"></span></button>
           </div>
         </div>
         <div id="list"></div>
@@ -180,9 +180,9 @@
                     <div><dt>Orders</dt><dd>${c.orders}${c.spent ? ` · ${kwacha(c.spent)} paid` : ""}</dd></div>
                   </dl>
                   <div class="tr-actions mt-4">
-                    <button type="button" class="acc-mini-btn" data-edit>Edit Details</button>
-                    <button type="button" class="acc-mini-btn" data-link>Send Password Link</button>
-                    <button type="button" class="acc-mini-btn" data-toggle>${c.active ? "Switch Off" : "Switch On"}</button>
+                    <button type="button" class="sv-icon-btn sv-icon-primary" data-edit title="Edit details" aria-label="Edit details"><span>${uiIcon("edit")}</span></button>
+                    <button type="button" class="sv-icon-btn" data-link title="Send password link" aria-label="Send password link"><span>${uiIcon("key")}</span></button>
+                    <button type="button" class="sv-icon-btn${c.active ? "" : " sv-icon-on"}" data-toggle title="${c.active ? "Switch off" : "Switch on"}" aria-label="${c.active ? "Switch off" : "Switch on"}"><span>${uiIcon("power")}</span></button>
                   </div>
                 </div>
               </div>

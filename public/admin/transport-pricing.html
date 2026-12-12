@@ -52,7 +52,7 @@
         <div class="space-y-4 min-w-0">
           <section class="acc-card" id="bands-card">
             <p class="rt-note hidden" data-bands-off>Not in use. Vehicle type rates are active.</p>
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-3"><h2 class="txd-card-title !mb-0">Distance Price Bands</h2><button type="button" class="acc-mini-btn" id="add-band">Add A Band</button></div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3"><h2 class="txd-card-title !mb-0">Distance Price Bands</h2><button type="button" class="tbl-icon" id="add-band" title="Add a band" aria-label="Add a band"><span data-icon="plus"></span></button></div>
             <div id="gaps" class="mt-3"></div>
             <div id="bands" class="overflow-x-auto mt-3"></div>
           </section>
@@ -73,7 +73,7 @@
         </div>
         <div class="space-y-4 min-w-0">
           <section class="acc-card" id="types">
-            <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="txd-card-title !mb-0">Vehicle Types</h2><button type="button" class="acc-mini-btn" data-add-type>Add Type</button></div>
+            <div class="flex flex-wrap items-center justify-between gap-2"><h2 class="txd-card-title !mb-0">Vehicle Types</h2><button type="button" class="tbl-icon" data-add-type title="Add type" aria-label="Add type"><span data-icon="plus"></span></button></div>
             <div data-type-list></div>
           </section>
           <form class="acc-card" id="settings" novalidate>
@@ -328,9 +328,9 @@
           <span class="vt-art">${trVehicleArt(t.art)}</span>
           <span class="vt-name"><b>${escapeHtml(t.label)}</b><small>${t.active ? escapeHtml(t.range || "") : "Hidden"} · ${t.vehicles} vehicle${t.vehicles === 1 ? "" : "s"}</small></span>
           <span class="vt-actions">
-            <button type="button" class="acc-mini-btn" data-type-edit="${escapeHtml(t.key)}">Edit</button>
-            <button type="button" class="acc-mini-btn" data-type-toggle="${escapeHtml(t.key)}">${t.active ? "Hide" : "Show"}</button>
-            ${t.vehicles || t.deliveries ? "" : `<button type="button" class="acc-mini-btn vt-del" data-type-delete="${escapeHtml(t.key)}">Delete</button>`}
+            <button type="button" class="tbl-icon" data-type-edit="${escapeHtml(t.key)}" title="Edit" aria-label="Edit">${uiIcon("edit")}</button>
+            <button type="button" class="tbl-icon" data-type-toggle="${escapeHtml(t.key)}" title="${t.active ? "Hide" : "Show"}" aria-label="${t.active ? "Hide" : "Show"}">${uiIcon(t.active ? "eyeOff" : "eye")}</button>
+            ${t.vehicles || t.deliveries ? "" : `<button type="button" class="tbl-icon tbl-icon-danger vt-del" data-type-delete="${escapeHtml(t.key)}" title="Delete" aria-label="Delete">${uiIcon("trash")}</button>`}
           </span></li>`).join("")}</ul>`;
         const find = (k) => types.find((t) => t.key === k);
         box.querySelectorAll("[data-type-edit]").forEach((b) => b.addEventListener("click", () => openType(find(b.dataset.typeEdit))));
@@ -392,7 +392,7 @@
         box.innerHTML = rows.length ? `<table class="admin-table"><thead><tr><th>Seller</th><th>Pickup point</th><th></th></tr></thead><tbody>${rows.map((s) => `
           <tr><td><b>${escapeHtml(s.business_name || s.name)}</b><small class="block text-gray-500">${escapeHtml(s.province || "")}${s.account_status !== "approved" ? ` · ${escapeHtml(s.account_status)}` : ""}</small></td>
           <td>${s.has_pickup ? `${escapeHtml(s.pickup_district || "")} · ${escapeHtml(s.pickup_address || "")}` : `<span class="so-pill so-open">Not set</span>`}</td>
-          <td><button type="button" class="acc-mini-btn" data-seller="${s.id}">${s.has_pickup ? "Change" : "Set"}</button></td></tr>`).join("")}</tbody></table>` : `<p class="text-sm text-gray-600">No sellers.</p>`;
+          <td class="text-right"><button type="button" class="tbl-icon" data-seller="${s.id}" title="${s.has_pickup ? "Change pickup point" : "Set pickup point"}" aria-label="${s.has_pickup ? "Change pickup point" : "Set pickup point"}">${uiIcon(s.has_pickup ? "edit" : "location")}</button></td></tr>`).join("")}</tbody></table>` : `<p class="text-sm text-gray-600">No sellers.</p>`;
         box.querySelectorAll("[data-seller]").forEach((b) => b.addEventListener("click", () => editSellerPickup(rows.find((x) => String(x.id) === b.dataset.seller))));
       }
 

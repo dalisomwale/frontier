@@ -37,7 +37,7 @@
             <span class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" data-icon="search"></span>
             <input id="search" type="search" placeholder="Search order, name, phone, listing" class="field-input !py-2 !pl-9 !text-sm" />
           </div>
-            <button type="button" id="export" class="tx-export tx-export-bar">Export Excel</button>
+            <button type="button" id="export" class="tx-export tx-export-icon tx-export-bar" title="Export Excel" aria-label="Export Excel"><span data-icon="download"></span></button>
           </div>
         </div>
         <div id="list" class="overflow-x-auto"></div>
@@ -566,8 +566,8 @@
         const rrow = (label, value) => (value ? `<div class="txd-row"><dt>${label}</dt><dd>${value}</dd></div>` : "");
         const checkPay = o.checkout_payment && o.checkout_payment.can_check && o.payment_status !== "paid" && o.status !== "cancelled"
           ? `<div class="order-check-pay">
-               <button type="button" data-check-pay class="btn-secondary" style="padding:.5rem .9rem;font-size:.85rem">Check Payment With Lipila</button>
-               <span>Asks Lipila now. If it was paid, the order is marked Paid and the buyer and seller are emailed.</span>
+               <button type="button" data-check-pay class="sv-icon-btn" title="Check payment with Lipila" aria-label="Check payment with Lipila"><span>${uiIcon("refresh")}</span></button>
+               <span>Check payment with Lipila</span>
              </div>`
           : "";
 
@@ -582,7 +582,7 @@
             </div>
             <div class="txd-sep" aria-hidden="true"></div>
             <section class="txd-card txd-history">
-              <h2 class="txd-h2-row"><span>Payment history</span><button type="button" class="txd-pdf" data-pdf title="Download PDF" aria-label="Download PDF">${uiIcon("download")}<span>PDF</span></button></h2>
+              <h2 class="txd-h2-row"><span>Payment history</span><button type="button" class="txd-pdf" data-pdf title="Download PDF" aria-label="Download PDF">${uiIcon("download")}</button></h2>
               <div class="txd-receipt-top"><b>${escapeHtml(o.reference)}</b><span>${when(o.created_at)}</span></div>
               <div class="txd-parts">
                 <div class="txd-part txd-c-items"><h3>Item</h3>
@@ -634,8 +634,8 @@
         if (checkBtn) {
           checkBtn.addEventListener("click", async () => {
             checkBtn.disabled = true;
-            const label = checkBtn.textContent;
-            checkBtn.innerHTML = `<span class="btn-spinner"></span> Checking…`;
+            const label = checkBtn.innerHTML;
+            checkBtn.innerHTML = `<span class="btn-spinner"></span>`;
             try {
               const res = await adminApi(`/api/admin/orders/${o.id}/check-payment`, { method: "POST" });
               showNotification(res.message, res.data.payment_status === "paid" ? "success" : "info");
@@ -643,7 +643,7 @@
             } catch (error) {
               showNotification(error.message, "error");
               checkBtn.disabled = false;
-              checkBtn.textContent = label;
+              checkBtn.innerHTML = label;
             }
           });
         }
