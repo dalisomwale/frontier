@@ -349,6 +349,7 @@ function notifBellHtml() {
 // "section" says which group each item starts (a small heading in the sidebar).
 const SELLER_NAV = [
   { key: "overview", icon: "dashboard", label: "Dashboard", short: "Overview" },
+  { key: "analytics", icon: "chart", label: "Analytics", short: "Analytics" },
   { key: "listings", icon: "listings", label: "My Listings", short: "Listings", section: "Selling" },
   { key: "orders", icon: "cart", label: "Orders", short: "Orders", badge: "orders" },
   { key: "messages", icon: "inbox", label: "Messages", short: "Messages", badge: "unread", section: "Inbox" },

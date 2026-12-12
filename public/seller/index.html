@@ -8,6 +8,7 @@
     <link rel="icon" href="/images/logo-icon.jpg" />
     <link rel="stylesheet" href="/css/tailwind.css" />
     <link rel="stylesheet" href="/css/style.css" />
+    <link rel="stylesheet" href="/css/analytics.css" />
     <script src="/js/main.js"></script>
     <script src="/js/icons.js"></script>
     <script src="/js/admin.js"></script>
@@ -16,6 +17,8 @@
     <script src="/js/password-rules.js"></script>
     <script src="/vendor/chart-4.4.1.umd.min.js"></script>
     <script src="/js/seller-insights.js"></script>
+    <script src="/js/admin-analytics.js"></script>
+    <script src="/js/business-report.js"></script>
     <link rel="stylesheet" href="/vendor/leaflet-1.9.4/leaflet.css" />
     <script src="/vendor/leaflet-1.9.4/leaflet.js"></script>
     <script src="/js/zambia-districts.js"></script>
@@ -69,6 +72,7 @@
         </section>
       </section>
 
+      <section id="tab-analytics" class="sl-analytics" hidden></section>
       <section id="tab-listings" hidden></section>
       <section id="tab-orders" hidden>
         <div class="sl-card">
@@ -887,7 +891,7 @@
           </div>`;
       }
 
-      const TAB_TITLES = { overview: "Dashboard", listings: "My Listings", orders: "Orders", messages: "Messages", notifications: "Notifications", profile: "Profile" };
+      const TAB_TITLES = { overview: "Dashboard", analytics: "Analytics", listings: "My Listings", orders: "Orders", messages: "Messages", notifications: "Notifications", profile: "Profile" };
 
       // Phones, Overview: Add Listing sits on the period filter's line, on its right.
       const addHome = document.getElementById("add-btn").parentElement;
@@ -923,6 +927,7 @@
           if (window.initSellerInsights) initSellerInsights();
         }
         if (name === "orders") loadOrders().catch((e) => showNotification(e.message, "error"));
+        if (name === "analytics") loadAnalytics();
         if (name === "notifications") {
           sellerNotifications.render();
           setTimeout(() => sellerNotifications.markAllRead(), 1500);
@@ -935,6 +940,39 @@
         e.preventDefault();
         setTab(link.dataset.tabLink);
       });
+
+      // Analytics: the seller's own business in depth (same report admins see,
+      // without buyers' details).
+      const AN_RANGES = [["7d", "7 days"], ["30d", "30 days"], ["90d", "90 days"], ["12m", "12 months"], ["all", "All time"]];
+      const AN_KEY = "frontier.seller.analytics.range";
+      let anRange = (() => { try { return localStorage.getItem(AN_KEY) || "30d"; } catch { return "30d"; } })();
+      let anSeq = 0;
+      async function loadAnalytics() {
+        const box = document.getElementById("tab-analytics");
+        const seq = ++anSeq;
+        if (!box.firstChild) BusinessReport.skeleton(box);
+        box.classList.add("an-loading");
+        try {
+          const { data } = await sellerApi(`/api/seller/analytics?range=${encodeURIComponent(anRange)}`);
+          if (box.hidden || seq !== anSeq) return;
+          BusinessReport.render(box, data, {
+            audience: "seller",
+            ranges: AN_RANGES,
+            range: anRange,
+            storeKey: AN_KEY,
+            onRange: (next) => { anRange = next; loadAnalytics(); },
+            onListing: (id) => goTo({ tab: "listings", listing: id }),
+            onAddListing: approved() ? () => goTo({ tab: "listings", new: 1 }) : null,
+            onOrders: () => setTab("orders"),
+            onOrder: (id) => goTo({ tab: "orders", id }),
+            onMessages: () => setTab("messages"),
+          });
+        } catch (error) {
+          showNotification(error.message, "error");
+        } finally {
+          if (seq === anSeq) box.classList.remove("an-loading");
+        }
+      }
 
       // The dashboard's lists were removed; the charts load in initSellerInsights.
       async function loadOverview() {}

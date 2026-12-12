@@ -286,18 +286,19 @@ router.get("/businesses", async (req, res, next) => {
 // ---------------------------------------------------------------------------
 // One business in depth.
 // ---------------------------------------------------------------------------
-router.get("/businesses/:id", async (req, res, next) => {
-  try {
-    const id = positiveInt(req.params.id);
+// The full report for one business. Used by admins (any business) and by
+// sellers (their own, without the admin-only parts: see routes/seller.js).
+async function businessReport(id, rangeKey) {
+  {
     const [[seller]] = await pool.query(
       `SELECT id, name, business_name, phone, email, province, address, status, account_status,
          pickup_lat IS NOT NULL AS has_pickup, approved_at, last_login_at, created_at
        FROM sellers WHERE id = ?`,
       [id],
     );
-    if (!seller) throw notFound("Business not found.");
+    if (!seller) return null;
 
-    const p = period(String(req.query.range || ""), seller.created_at);
+    const p = period(String(rangeKey || ""), seller.created_at);
     const { start: from, end: to } = p;
     const q = async (sql, args) => (await pool.query(sql, args))[0];
 
@@ -457,9 +458,7 @@ router.get("/businesses/:id", async (req, res, next) => {
     );
 
     const mins = (v) => (v === null || v === undefined ? null : Math.round(Number(v)));
-    res.json({
-      success: true,
-      data: {
+    return {
         seller: { ...seller, has_pickup: Boolean(seller.has_pickup) },
         range: p.key,
         bucket: p.bucket,
@@ -535,8 +534,15 @@ router.get("/businesses/:id", async (req, res, next) => {
         })),
         buyers: buyers.map((b) => ({ name: b.name, buyer_id: b.buyer_id, orders: num(b.orders), units: num(b.units), revenue: num(b.revenue), last_order: b.last_order })),
         recent_orders: recent.map((o) => ({ ...o, ref: orderRef(o.id), total: num(o.total) })),
-      },
-    });
+    };
+  }
+}
+
+router.get("/businesses/:id", async (req, res, next) => {
+  try {
+    const data = await businessReport(positiveInt(req.params.id), req.query.range);
+    if (!data) throw notFound("Business not found.");
+    res.json({ success: true, data });
   } catch (error) {
     next(error);
   }
@@ -547,5 +553,6 @@ module.exports.period = period;
 module.exports.bucketSql = bucketSql;
 module.exports.fillSeries = fillSeries;
 module.exports.headline = headline;
+module.exports.businessReport = businessReport;
 module.exports.SOLD = SOLD;
 module.exports.SALE_AT = SALE_AT;

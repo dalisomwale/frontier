@@ -20,6 +20,7 @@ const transportCore = require("../lib/transport/core");
 const { readPickup } = require("../lib/transport/pickup");
 const transport = require("../lib/transport/bookings");
 const transportViews = require("../lib/transport/views");
+const { businessReport } = require("./admin/analytics");
 
 const router = express.Router();
 const DUMMY_HASH = bcrypt.hashSync("frontier-seller-timing-guard", 12);
@@ -376,6 +377,26 @@ router.get("/summary", requireSeller, async (req, res, next) => {
 // best-selling listings. Only orders the seller has
 // been told about count (paid or confirmed by Frontier).
 const INSIGHT_RANGES = { "7d": 7, "30d": 30, "90d": 90 };
+// The seller's own business in depth: the same report admins see, without
+// buyers' names (sellers never get buyer details), the marketplace-wide
+// figures (rank, share of all sales) or account details only admins use.
+router.get("/analytics", requireSeller, async (req, res, next) => {
+  try {
+    const d = await businessReport(req.seller.id, req.query.range);
+    if (!d) throw notFound("Seller not found.");
+    const { buyers, rank, share, seller, ...rest } = d;
+    res.json({
+      success: true,
+      data: {
+        ...rest,
+        seller: { id: seller.id, name: seller.name, business_name: seller.business_name, province: seller.province, created_at: seller.created_at, has_pickup: seller.has_pickup },
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.get("/insights", requireSeller, async (req, res, next) => {
   try {
     const range = Object.prototype.hasOwnProperty.call(INSIGHT_RANGES, req.query.range) ? req.query.range : "30d";
