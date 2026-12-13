@@ -97,8 +97,16 @@ async function trBaseMap(el, { center = ZAMBIA_CENTER, zoom = 6, scroll = false 
   const osm = () => L.tileLayer(cfg.tiles, { attribution: cfg.attribution, maxZoom: 19 }).addTo(map);
   if (cfg.google && cfg.google.key) trGoogleBase(map, cfg.google.key, osm);
   else osm();
-  // Maps inside views that were hidden while building need a size check.
+  // Maps inside views that were hidden while building need a size check,
+  // and so does any map whose box changes size later (layout, rotation).
   setTimeout(() => map.invalidateSize(), 60);
+  if (window.ResizeObserver) {
+    let seen = "";
+    new ResizeObserver(() => {
+      const size = `${el.offsetWidth}x${el.offsetHeight}`;
+      if (el.offsetWidth && size !== seen) { seen = size; map.invalidateSize({ animate: false }); }
+    }).observe(el);
+  }
   return map;
 }
 

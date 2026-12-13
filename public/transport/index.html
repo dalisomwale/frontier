@@ -16,6 +16,7 @@
     <script src="/js/seller.js"></script>
     <script src="/js/password-rules.js"></script>
     <script src="/vendor/leaflet-1.9.4/leaflet.js"></script>
+    <script src="/js/zambia-districts.js"></script>
     <script src="/js/transport-ui.js"></script>
     <script src="/js/transport.js"></script>
     <script src="/js/xlsx-lite.js"></script>
@@ -942,8 +943,19 @@
                 ${me.licence_number ? `<div><dt>Licence / permit</dt><dd>${escapeHtml(me.licence_number)}</dd></div>` : ""}
                 ${me.registration_number ? `<div><dt>Business registration</dt><dd>${escapeHtml(me.registration_number)}</dd></div>` : ""}
               </dl>
-              <p class="text-sm text-gray-500 mt-3">Your coverage is measured from your physical address. To change your address or area, please contact Frontier.</p>
             </div>
+            <form class="acc-card" data-location novalidate><h2 class="txd-card-title">Operating Location</h2>
+              <p class="text-sm text-gray-600">Where you work from. New requests are matched from here, and your coverage is measured from it.</p>
+              ${me.base_lat === null ? `<p class="tr-warn-box mt-3">Your location isn't on the map yet, so you can't get requests. Mark it below.</p>` : ""}
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-3">
+                <div><label class="field-label" for="p-prov">Province</label><select id="p-prov" name="province" class="field-input">${ZAMBIA_PROVINCES.map((x) => `<option ${x === me.province ? "selected" : ""}>${escapeHtml(x)}</option>`).join("")}</select><p class="field-error hidden" data-error-for="province"></p></div>
+                <div><label class="field-label" for="p-dist">District</label><input id="p-dist" name="district" class="field-input" maxlength="80" value="${escapeHtml(me.district || "")}"><p class="field-error hidden" data-error-for="district"></p></div>
+                <div class="sm:col-span-2"><label class="field-label" for="p-addr">Physical address</label><input id="p-addr" name="address" class="field-input" maxlength="255" value="${escapeHtml(me.address || "")}"><p class="field-error hidden" data-error-for="address"></p></div>
+              </div>
+              <div data-map class="mt-3"></div>
+              <p class="field-error hidden" data-error-for="base_point"></p>
+              <button type="submit" class="acc-btn mt-4">Save Location</button>
+            </form>
             <form class="acc-card" data-coverage novalidate><h2 class="txd-card-title">Coverage Radius</h2>
               <p class="text-sm text-gray-600">How far you're willing to travel, by road from your address. Frontier confirms a change before it applies to new requests.</p>
               <label class="field-label mt-3" for="p-km">Preferred coverage</label>
@@ -957,7 +969,6 @@
                 ${me.kind === "company" ? `<div><label class="field-label" for="p-cp">Contact person</label><input id="p-cp" name="contact_person" class="field-input" maxlength="120" value="${escapeHtml(me.contact_person || "")}"></div>` : ""}
                 <div><label class="field-label" for="p-phone">Phone</label><input id="p-phone" name="phone" class="field-input" maxlength="30" value="${escapeHtml(me.phone)}"><p class="field-error hidden" data-error-for="phone"></p></div>
                 <div><label class="field-label" for="p-email">Email</label><input id="p-email" name="email" type="email" class="field-input" maxlength="255" value="${escapeHtml(me.email)}"><p class="field-error hidden" data-error-for="email"></p></div>
-                <div><label class="field-label" for="p-addr">Physical address</label><input id="p-addr" name="address" class="field-input" maxlength="255" value="${escapeHtml(me.address)}"><p class="field-error hidden" data-error-for="address"></p></div>
               </div>
               <button type="submit" class="acc-btn mt-4">Save Details</button>
             </form>
@@ -992,6 +1003,24 @@
             me = { ...me, ...res.data };
             showNotification(res.message, "success");
           } catch (error) { showFieldErrors(contact, error); showNotification(error.message, "error"); }
+        });
+        const loc = box.querySelector("[data-location]");
+        let locPicker = null;
+        trPlaceFields({ province: loc.province, district: loc.district, address: loc.address, picker: () => locPicker });
+        trPointPicker(loc.querySelector("[data-map]"), { kind: "base", lat: me.base_lat, lng: me.base_lng, label: "Operating location" })
+          .then((p) => { locPicker = p; })
+          .catch(() => {});
+        loc.addEventListener("submit", async (e) => {
+          e.preventDefault();
+          const pt = locPicker && locPicker.get();
+          try {
+            const res = await withBusy(loc.querySelector("button[type=submit]"), "Saving…", () => transportApi("/api/transport/me/location", { method: "PUT", body: {
+              province: loc.province.value, district: loc.district.value.trim(), address: loc.address.value.trim(), base_lat: pt ? pt.lat : "", base_lng: pt ? pt.lng : "",
+            } }));
+            me = { ...me, ...res.data };
+            showNotification(res.message, "success");
+            renderProfile();
+          } catch (error) { showFieldErrors(loc, error); showNotification(error.message, "error"); }
         });
         const cov = box.querySelector("[data-coverage]");
         cov.addEventListener("submit", async (e) => {

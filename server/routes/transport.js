@@ -25,6 +25,7 @@ const views = require("../lib/transport/views");
 const drivers = require("../lib/transport/drivers");
 const passwordRules = require("../../public/js/password-rules");
 const zambiaDistricts = require("../../public/js/zambia-districts");
+const { inZambia } = require("../lib/transport/pickup");
 
 const router = express.Router();
 const DUMMY_HASH = bcrypt.hashSync("frontier-transport-timing-guard", 12);
@@ -451,23 +452,60 @@ router.get("/auth/me", requireProvider, async (req, res) => {
   res.json({ success: true, data: { ...req.provider, role: req.driver ? "driver" : "owner", driver: req.driver || null, unread: await notifications.providerUnreadCount(req.provider.id) } });
 });
 
-// The provider can change how to reach them. Their operating location, area
-// and coverage are Frontier's to change (Admin > Transport providers).
+// The provider can change how to reach them (the address moves with the
+// operating location: PUT /me/location). Coverage is Frontier's to change.
 router.put("/me", requireProvider, ownerOnly, async (req, res, next) => {
   try {
     const contactPerson = text(req.body.contact_person, 120);
     const phone = text(req.body.phone, 30);
     const email = text(req.body.email, 255);
-    const address = text(req.body.address, 255);
     const errors = {};
     if (contactPerson === undefined) errors.contact_person = "Must be 120 characters or fewer.";
     if (!phone || !isPhone(phone)) errors.phone = "Please enter a valid phone number.";
     if (!email || !isEmail(email)) errors.email = "Please enter a valid email address.";
     else if (await emailTaken(email, req.provider.id)) errors.email = "Another transport account uses this email.";
-    if (!address || address.length < 3) errors.address = "Please enter your physical address.";
     if (Object.keys(errors).length) throw validationError(errors);
-    await pool.query("UPDATE transport_providers SET contact_person = ?, phone = ?, email = ?, address = ? WHERE id = ?", [contactPerson || null, phone, email.toLowerCase(), address, req.provider.id]);
+    await pool.query("UPDATE transport_providers SET contact_person = ?, phone = ?, email = ? WHERE id = ?", [contactPerson || null, phone, email.toLowerCase(), req.provider.id]);
     res.json({ success: true, message: "Saved.", data: await loadProvider(req.provider.id) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// The provider moves their operating location: where requests are matched
+// from and coverage is measured. Province, district, address and the point
+// on the map change together. Frontier is told by email.
+router.put("/me/location", requireProvider, ownerOnly, async (req, res, next) => {
+  try {
+    const province = text(req.body.province, 50);
+    const district = text(req.body.district, 80);
+    const address = text(req.body.address, 255);
+    const base = core.point(req.body.base_lat, req.body.base_lng);
+    const errors = {};
+    if (!province || !PROVINCES.includes(province)) errors.province = "Choose your province.";
+    if (!district) errors.district = "Choose your district.";
+    else if (province && !zambiaDistricts.match(province, district)) errors.district = `Choose one of ${province} Province's districts.`;
+    if (!address || address.length < 3) errors.address = "Please enter your physical address.";
+    if (!base) errors.base_point = "Mark your operating location on the map.";
+    else if (!inZambia(base)) errors.base_point = "Your operating location must be in Zambia.";
+    if (Object.keys(errors).length) throw validationError(errors);
+    const p = req.provider;
+    const cleanDistrict = zambiaDistricts.match(province, district);
+    await pool.query(
+      "UPDATE transport_providers SET province = ?, district = ?, address = ?, base_lat = ?, base_lng = ?, base_label = ? WHERE id = ?",
+      [province, cleanDistrict, address, base.lat, base.lng, address, p.id],
+    );
+    const before = p.base_lat === null || p.base_lat === undefined ? "Not set" : `${p.address || ""} (${p.district}, ${p.province})`;
+    sendEmail({
+      to: recipients(),
+      subject: `${p.name} moved their operating location`,
+      heading: "A transport provider changed their operating location",
+      paragraphs: [`${p.name} set a new operating location. New requests are matched from it, and their coverage is measured from it. Open their page to check it.`],
+      rows: [["Provider", p.name], ["Phone", p.phone], ["New location", `${address} (${cleanDistrict}, ${province})`], ["Before", before]],
+      button: { label: "Open provider", url: appUrl(`/admin/transport-providers?id=${p.id}`) },
+    });
+    notifications.broadcastAdmin("transport", { change: "provider_location", provider_id: p.id });
+    res.json({ success: true, message: "Operating location saved. New requests are matched from here.", data: await loadProvider(p.id) });
   } catch (error) {
     next(error);
   }

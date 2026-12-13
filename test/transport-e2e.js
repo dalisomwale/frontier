@@ -170,6 +170,21 @@ function client(base, header) {
     const setPw = await provider("POST", "/api/transport/auth/reset", { token, password: "Truck#Pass123" });
     ok(setPw.status === 200, "the provider chooses a password with the link", setPw.body);
     ok((await provider("POST", "/api/transport/auth/login", { email: `swift${stamp}@test.zm`, password: "Truck#Pass123" })).status === 200, "the provider signs in");
+    // The provider moves their operating location themselves (then back, as
+    // the deliveries below are matched from the original one).
+    const locHome = (await provider("GET", "/api/transport/auth/me")).body.data;
+    const locNoPin = await provider("PUT", "/api/transport/me/location", { province: "Copperbelt", district: "Ndola", address: "Plot 5, Broadway" });
+    ok(locNoPin.status === 422 && locNoPin.body.errors.base_point, "moving needs a point on the map", locNoPin.body);
+    const locWrong = await provider("PUT", "/api/transport/me/location", { province: "Copperbelt", district: "Chongwe", address: "Plot 5, Broadway", base_lat: -12.96, base_lng: 28.64 });
+    ok(locWrong.status === 422 && locWrong.body.errors.district, "and a district in the chosen province", locWrong.body);
+    const locAbroad = await provider("PUT", "/api/transport/me/location", { province: "Copperbelt", district: "Ndola", address: "Plot 5, Broadway", base_lat: -26.2, base_lng: 28.04 });
+    ok(locAbroad.status === 422 && locAbroad.body.errors.base_point, "and a point in Zambia", locAbroad.body);
+    const locMoved = await provider("PUT", "/api/transport/me/location", { province: "Copperbelt", district: "Ndola", address: "Plot 5, Broadway", base_lat: -12.9587, base_lng: 28.6366 });
+    ok(locMoved.status === 200 && locMoved.body.data.district === "Ndola" && Math.abs(locMoved.body.data.base_lat + 12.9587) < 1e-4 && locMoved.body.data.address === "Plot 5, Broadway", "the provider moves their operating location", locMoved.body);
+    const locContact = await provider("PUT", "/api/transport/me", { contact_person: locHome.contact_person || "", phone: locHome.phone, email: locHome.email });
+    ok(locContact.status === 200 && locContact.body.data.address === "Plot 5, Broadway", "saving contact details leaves the location alone", locContact.body);
+    const locBack = await provider("PUT", "/api/transport/me/location", { province: locHome.province, district: locHome.district, address: locHome.address, base_lat: locHome.base_lat, base_lng: locHome.base_lng });
+    ok(locBack.status === 200 && locBack.body.data.base_lat === locHome.base_lat && locBack.body.data.base_lng === locHome.base_lng, "and back again", locBack.body);
     const det = await admin("PUT", `/api/admin/transport/providers/${pid}/details`, { kind: "company", name: "Swift Haulage Ltd", contact_person: "John Tembo", phone: "0977111999", email: `swift${stamp}@test.zm`, licence_number: "TL-999", registration_number: "PACRA-1" });
     ok(det.status === 200 && det.body.data.name === "Swift Haulage Ltd" && det.body.data.phone === "0977111999", "admin edits the provider's details", det.body);
     const docs = await admin("POST", `/api/admin/transport/providers/${pid}/documents`, pf({}, [["documents", pdf, "permit.pdf", "application/pdf", "permit"]]), { form: true });
