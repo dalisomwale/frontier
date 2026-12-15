@@ -1,0 +1,158 @@
+// 09 Order tracking: where the order is (Ordered, Paid, Handed over,
+// Receive), the delivery code while it's on the way, and confirming receipt
+// with photos ("All good") or reporting a problem.
+import { useCallback, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { api, API_URL, ApiError, appendFile } from "@/lib/api";
+import { kwacha, fullDate } from "@/lib/format";
+import { headline, Order, stepOf } from "@/lib/orders";
+import { Button, ErrorNote, Field, H2, LinkText, Loading, Note, Screen, Small, Txt } from "@/ui/kit";
+import PhotoSlots, { Photo } from "@/ui/PhotoSlots";
+import { C, F, R, S } from "@/ui/theme";
+
+const STEPS = ["Ordered", "Paid", "Handed over", "Receive"];
+
+export default function OrderTracking() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const [o, setO] = useState<Order | null>(null);
+  const [d, setD] = useState<any>(null); // the delivery, for transport orders
+  const [error, setError] = useState("");
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [note, setNote] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState("");
+
+  const load = useCallback(async () => {
+    setError("");
+    try {
+      const { data } = await api<Order>("buyer", `/api/buyer/orders/${id}`);
+      setO(data);
+      if (data.transport) setD((await api("buyer", `/api/buyer/deliveries/${data.transport.id}`)).data);
+    } catch (e: any) {
+      setError(e.message);
+    }
+  }, [id]);
+
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  if (error && !o) return <Screen back="back"><ErrorNote message={error} onRetry={load} /></Screen>;
+  if (!o) return <Screen back="back"><Loading /></Screen>;
+
+  const step = stepOf(o);
+  // Transport: the buyer confirms the delivery. Collection or the seller's
+  // own delivery: the buyer confirms receipt of the order (photo needed).
+  const canConfirm = d ? Boolean(d.can?.confirm) : o.stage === "sent" && !o.received_at;
+  const canReport = d ? Boolean(d.can?.dispute) : false;
+  const code: string | null = d?.handover_code || null;
+
+  async function confirm() {
+    setBusy(true);
+    setErrors({});
+    setError("");
+    try {
+      const form = new FormData();
+      for (const p of photos) await appendFile(form, "images", p);
+      if (note.trim()) form.append("note", note.trim());
+      if (d) {
+        await api("buyer", `/api/buyer/deliveries/${d.id}/confirm`, { body: form, form: true });
+      } else {
+        form.append("method", o!.sent_method || "collected");
+        form.append("agree", "1");
+        await api("buyer", `/api/buyer/orders/${o!.id}/confirm`, { body: form, form: true });
+      }
+      setDone("Thank you. Your order is complete.");
+      setPhotos([]);
+      load();
+    } catch (e) {
+      const err = e as ApiError;
+      setErrors(err.errors || {});
+      if (!Object.keys(err.errors || {}).length) setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // pay_url is a website path (/pay?id=..&token=..): the token lets the app open the payment screen.
+  const payToken = (() => { try { return o.pay_url ? new URL(o.pay_url, API_URL).searchParams.get("token") : null; } catch { return null; } })();
+
+  return (
+    <Screen
+      back="back"
+      title={headline(o)}
+      subtitle={`${o.title} × ${o.quantity} · ${o.reference}`}
+      footer={canConfirm ? (
+        <>
+          <Button title="All good" onPress={confirm} loading={busy} />
+          {canReport ? <View style={{ alignItems: "center", paddingVertical: 6 }}><LinkText title="Report a problem" tone="orange" onPress={() => router.push({ pathname: "/shop/report/[id]", params: { id: String(d.id), title: o.title } })} /></View> : null}
+        </>
+      ) : o.stage === "unpaid" && payToken ? (
+        <Button title="Pay now" onPress={() => router.push({ pathname: "/shop/pay/[id]", params: { id: String(o.checkout_id), token: payToken } })} />
+      ) : null}
+    >
+      <View style={st.bar}>
+        {STEPS.map((label, i) => {
+          const reached = i < step;
+          const now = i === step - 1 || (i === 3 && canConfirm);
+          return (
+            <View key={label} style={{ flex: 1 }}>
+              <View style={[st.seg, reached && { backgroundColor: C.green }]} />
+              <Text style={[st.segLabel, now && i === 3 && canConfirm && { color: C.orange, fontFamily: F.bold }]}>{label}</Text>
+            </View>
+          );
+        })}
+      </View>
+
+      {error ? <ErrorNote message={error} /> : null}
+      {done ? <Note tone="good">{done}</Note> : null}
+      {o.stage === "cancelled" ? <Note tone="warn">This order was cancelled.</Note> : null}
+
+      {code ? (
+        <View style={st.code}>
+          <Small>Your delivery code</Small>
+          <Text style={st.codeText} accessibilityLabel={`Delivery code ${code.split("").join(" ")}`}>{code}</Text>
+          <Small>Give it to the driver once the animals have arrived and you've checked them.</Small>
+        </View>
+      ) : null}
+
+      {canConfirm ? (
+        <View style={{ marginTop: S.xl }}>
+          <H2 style={{ fontSize: 20, fontFamily: F.heavy, marginBottom: S.md }}>Confirm receipt</H2>
+          <PhotoSlots photos={photos} onChange={setPhotos} size={130} error={errors.images} />
+          <Field placeholder="Anything to add? (optional)" value={note} onChangeText={setNote} multiline box={{ marginTop: S.md }} error={errors.note} />
+          {!d ? <Small>Add at least one photo of what you received.</Small> : null}
+        </View>
+      ) : null}
+
+      {d?.status === "disputed" ? <Note tone="warn">You reported a problem. Frontier is looking into it and will contact you.</Note> : null}
+
+      <View style={{ marginTop: S.xl }}>
+        <Line label="Total" value={kwacha(o.total)} />
+        <Line label="Ordered" value={fullDate(o.ordered_at)} />
+        {o.paid_at ? <Line label="Paid" value={`${fullDate(o.paid_at)}${o.paid_with ? ` · ${o.paid_with}` : ""}`} /> : null}
+        <Line label="Delivery" value={o.transport ? `Frontier transport · ${o.transport.reference}` : "You collect it"} />
+        {d?.provider?.name ? <Line label="Transporter" value={d.provider.name} /> : null}
+        {d?.destination?.address ? <Line label="Deliver to" value={d.destination.address} /> : null}
+      </View>
+    </Screen>
+  );
+}
+
+function Line({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={st.line}>
+      <Small>{label}</Small>
+      <Txt style={{ fontFamily: F.semibold, flexShrink: 1, textAlign: "right", fontSize: 14 }}>{value}</Txt>
+    </View>
+  );
+}
+
+const st = StyleSheet.create({
+  bar: { flexDirection: "row", gap: 4, marginTop: S.sm },
+  seg: { height: 4, borderRadius: 2, backgroundColor: "#DDE3D8" },
+  segLabel: { fontFamily: F.medium, fontSize: 11.5, color: C.muted, marginTop: 6 },
+  code: { marginTop: S.xl, backgroundColor: C.fill, borderRadius: R.lg, padding: S.lg, gap: 4 },
+  codeText: { fontFamily: F.heavy, fontSize: 34, letterSpacing: 8, color: C.ink },
+  line: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
+});

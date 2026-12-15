@@ -20,6 +20,7 @@ const { uploadTransportPhotos } = require("../middleware/upload");
 const transportCore = require("../lib/transport/core");
 const transport = require("../lib/transport/bookings");
 const transportViews = require("../lib/transport/views");
+const resetCode = require("../lib/reset-code");
 const passwordRules = require("../../public/js/password-rules");
 
 const router = express.Router();
@@ -212,6 +213,11 @@ router.post("/auth/forgot", async (req, res, next) => {
     const [[buyer]] = await pool.query("SELECT id, full_name, email FROM buyers WHERE email = ? AND status = 'active'", [email.toLowerCase()]);
     if (buyer) {
       const token = await newToken(buyer.id, "reset", RESET_HOURS);
+      const code = resetCode.newCode();
+      await pool.query(
+        "INSERT INTO buyer_tokens (buyer_id, purpose, token_hash, expires_at) VALUES (?, 'reset', ?, DATE_ADD(NOW(), INTERVAL ? HOUR))",
+        [buyer.id, resetCode.codeHash("buyer", buyer.email, code), resetCode.CODE_HOURS],
+      );
       const mail = await sendEmail({
         to: buyer.email,
         subject: "Reset your Frontier Marketplace password",
@@ -219,6 +225,7 @@ router.post("/auth/forgot", async (req, res, next) => {
         paragraphs: [
           `Hi ${String(buyer.full_name).split(/\s+/)[0]},`,
           `Use the button below to choose a new password. The link works for ${RESET_HOURS} hours.`,
+          resetCode.codeLine(code),
           "If you didn't ask for this, you can ignore this email.",
         ],
         button: { label: "Choose a new password", url: appUrl(`/account/reset?token=${token}`) },
@@ -234,8 +241,11 @@ router.post("/auth/forgot", async (req, res, next) => {
 
 router.post("/auth/reset", async (req, res, next) => {
   try {
-    const row = await useToken(req.body.token, "reset");
-    if (!row) throw badRequest("This reset link is invalid or has expired.");
+    const look = resetCode.resetLookup("buyer", req.body);
+    if (look.error) throw badRequest(look.error);
+    const [[row]] = await pool.query("SELECT id, buyer_id FROM buyer_tokens WHERE token_hash = ? AND purpose = 'reset' AND expires_at > NOW()", [look.hash]);
+    if (look.viaCode) resetCode.codeResult("buyer", look.email, Boolean(row));
+    if (!row) throw badRequest(look.viaCode ? "That code is wrong or has expired." : "This reset link is invalid or has expired.");
     const buyer = await loadBuyer(row.buyer_id);
     const password = typeof req.body.password === "string" ? req.body.password : "";
     const problem = passwordRules.problem(password, { email: buyer.email, phone: buyer.phone });

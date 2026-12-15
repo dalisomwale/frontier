@@ -1,0 +1,68 @@
+{
+  "expo": {
+    "name": "Frontier Marketplace",
+    "slug": "frontier-marketplace",
+    "scheme": "frontier",
+    "version": "1.0.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FAFAF8",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "zm.co.frontierfc.marketplace",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Take photos of your animals, deliveries and documents.",
+        "NSPhotoLibraryUsageDescription": "Choose photos of your animals, deliveries and documents.",
+        "NSLocationWhenInUseUsageDescription": "Mark your farm, pickup or delivery point, and share your position on a delivery."
+      }
+    },
+    "android": {
+      "package": "zm.co.frontierfc.marketplace",
+      "adaptiveIcon": {
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "CAMERA",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 140,
+          "backgroundColor": "#FAFAF8"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose photos of your animals, deliveries and documents.",
+          "cameraPermission": "Take photos of your animals, deliveries and documents."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Mark your farm, pickup or delivery point, and share your position on a delivery."
+        }
+      ],
+      "expo-status-bar",
+      "expo-image",
+      "expo-web-browser"
+    ]
+  }
+}

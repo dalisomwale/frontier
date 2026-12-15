@@ -26,6 +26,7 @@ const router = express.Router();
 const DUMMY_HASH = bcrypt.hashSync("frontier-seller-timing-guard", 12);
 // Password rules shared with the browser: 6+ characters, no spaces, not a
 // common password, not the seller's own phone or email.
+const resetCode = require("../lib/reset-code");
 const passwordRules = require("../../public/js/password-rules");
 // "Keep me signed in": 30 days on that device; otherwise until the browser closes.
 const REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
@@ -246,6 +247,11 @@ router.post("/auth/forgot", async (req, res, next) => {
          VALUES (?, ?, DATE_ADD(NOW(), INTERVAL ${RESET_HOURS} HOUR))`,
         [seller.id, hash],
       );
+      const code = resetCode.newCode();
+      await pool.query(
+        "INSERT INTO seller_password_resets (seller_id, token_hash, expires_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL ? HOUR))",
+        [seller.id, resetCode.codeHash("seller", seller.email, code), resetCode.CODE_HOURS],
+      );
       const mail = await sendEmail({
         to: seller.email,
         subject: "Reset your Frontier Marketplace password",
@@ -253,6 +259,7 @@ router.post("/auth/forgot", async (req, res, next) => {
         paragraphs: [
           `Hi ${seller.name},`,
           `Use the button below to choose a new password. The link works for ${RESET_HOURS} hours.`,
+          resetCode.codeLine(code),
           "If you didn't ask for this, you can ignore this email.",
         ],
         button: { label: "Choose a new password", url: appUrl(`/seller/reset?token=${token}`) },
@@ -268,15 +275,15 @@ router.post("/auth/forgot", async (req, res, next) => {
 
 router.post("/auth/reset", async (req, res, next) => {
   try {
-    const token = typeof req.body.token === "string" ? req.body.token : "";
     const password = typeof req.body.password === "string" ? req.body.password : "";
-    if (!/^[a-f0-9]{64}$/.test(token)) throw badRequest("This reset link is invalid or has expired.");
-    const hash = crypto.createHash("sha256").update(token).digest("hex");
+    const look = resetCode.resetLookup("seller", req.body);
+    if (look.error) throw badRequest(look.error);
     const [[row]] = await pool.query(
       "SELECT r.id, r.seller_id, s.email, s.phone FROM seller_password_resets r JOIN sellers s ON s.id = r.seller_id WHERE r.token_hash = ? AND r.used_at IS NULL AND r.expires_at > NOW()",
-      [hash],
+      [look.hash],
     );
-    if (!row) throw badRequest("This reset link is invalid or has expired.");
+    if (look.viaCode) resetCode.codeResult("seller", look.email, Boolean(row));
+    if (!row) throw badRequest(look.viaCode ? "That code is wrong or has expired." : "This reset link is invalid or has expired.");
     const resetProblem = passwordRules.problem(password, { email: row.email, phone: row.phone });
     if (resetProblem) {
       const error = badRequest(resetProblem);

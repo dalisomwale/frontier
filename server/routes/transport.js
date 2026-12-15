@@ -23,6 +23,7 @@ const core = require("../lib/transport/core");
 const bookings = require("../lib/transport/bookings");
 const views = require("../lib/transport/views");
 const drivers = require("../lib/transport/drivers");
+const resetCode = require("../lib/reset-code");
 const passwordRules = require("../../public/js/password-rules");
 const zambiaDistricts = require("../../public/js/zambia-districts");
 const { inZambia } = require("../lib/transport/pickup");
@@ -411,11 +412,13 @@ router.post("/auth/forgot", async (req, res, next) => {
       // Earlier links stay valid until they expire or the password is changed.
       await pool.query("DELETE FROM transport_provider_resets WHERE expires_at < NOW()");
       await pool.query("INSERT INTO transport_provider_resets (provider_id, token_hash, expires_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL ? HOUR))", [p.id, hash, RESET_HOURS]);
+      const code = resetCode.newCode();
+      await pool.query("INSERT INTO transport_provider_resets (provider_id, token_hash, expires_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL ? HOUR))", [p.id, resetCode.codeHash("transport", p.email, code), resetCode.CODE_HOURS]);
       const mail = await sendEmail({
         to: p.email,
         subject: "Reset your Frontier transport password",
         heading: "Reset your password",
-        paragraphs: [`Hi ${String(p.contact_person || p.name).split(/\s+/)[0]},`, `Use the button below to choose a new password. The link works for ${RESET_HOURS} hours.`, "If you didn't ask for this, you can ignore this email."],
+        paragraphs: [`Hi ${String(p.contact_person || p.name).split(/\s+/)[0]},`, `Use the button below to choose a new password. The link works for ${RESET_HOURS} hours.`, resetCode.codeLine(code), "If you didn't ask for this, you can ignore this email."],
         button: { label: "Choose a new password", url: appUrl(`/transport/reset?token=${token}`) },
       });
       const failed = resetEmailFailed(mail);
@@ -429,15 +432,15 @@ router.post("/auth/forgot", async (req, res, next) => {
 
 router.post("/auth/reset", async (req, res, next) => {
   try {
-    const token = typeof req.body.token === "string" ? req.body.token : "";
     const password = typeof req.body.password === "string" ? req.body.password : "";
-    if (!/^[a-f0-9]{64}$/.test(token)) throw badRequest("This reset link is invalid or has expired.");
-    const hash = crypto.createHash("sha256").update(token).digest("hex");
+    const look = resetCode.resetLookup("transport", req.body);
+    if (look.error) throw badRequest(look.error);
     const [[row]] = await pool.query(
       "SELECT r.provider_id, p.email, p.phone FROM transport_provider_resets r JOIN transport_providers p ON p.id = r.provider_id WHERE r.token_hash = ? AND r.used_at IS NULL AND r.expires_at > NOW()",
-      [hash],
+      [look.hash],
     );
-    if (!row) throw badRequest("This reset link is invalid or has expired.");
+    if (look.viaCode) resetCode.codeResult("transport", look.email, Boolean(row));
+    if (!row) throw badRequest(look.viaCode ? "That code is wrong or has expired." : "This reset link is invalid or has expired.");
     const problem = passwordRules.problem(password, { email: row.email, phone: row.phone });
     if (problem) throw validationError({ password: problem });
     await pool.query("UPDATE transport_providers SET password_hash = ? WHERE id = ?", [await bcrypt.hash(password, 12), row.provider_id]);

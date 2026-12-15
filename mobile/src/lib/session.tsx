@@ -1,0 +1,156 @@
+// Who is signed in, as what. One sign-in screen serves buyers, sellers and
+// transporters (as the design asks): the email and password are tried
+// against each account type, and every one that matches is signed in.
+// A phone number signs in a company's driver. The Frontier team signs in on
+// its own screen.
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { api, ApiError, Role } from "./api";
+import { load, save } from "./storage";
+
+export type Accounts = Partial<Record<Role, any>>;
+
+type Ctx = {
+  ready: boolean;
+  accounts: Accounts;
+  active: Role;
+  setActive: (r: Role) => void;
+  signIn: (login: string, password: string) => Promise<Role[]>;
+  signInAdmin: (email: string, password: string) => Promise<void>;
+  signOut: (role?: Role) => Promise<void>;
+  refresh: (role: Role) => Promise<any>;
+  setAccount: (role: Role, data: any) => void;
+};
+
+const SessionContext = createContext<Ctx | null>(null);
+
+const ME: Record<Role, string> = {
+  buyer: "/api/buyer/auth/me",
+  seller: "/api/seller/auth/me",
+  transport: "/api/transport/auth/me",
+  admin: "/api/admin/auth/me",
+};
+const LOGOUT: Record<Role, string> = {
+  buyer: "/api/buyer/auth/logout",
+  seller: "/api/seller/auth/logout",
+  transport: "/api/transport/auth/logout",
+  admin: "/api/admin/auth/logout",
+};
+
+const looksLikePhone = (s: string) => /^[+\d][\d\s-]{6,}$/.test(s.trim()) && !s.includes("@");
+
+export function SessionProvider({ children }: { children: React.ReactNode }) {
+  const [ready, setReady] = useState(false);
+  const [accounts, setAccounts] = useState<Accounts>({});
+  const [active, setActiveState] = useState<Role>("buyer");
+
+  const setActive = useCallback((r: Role) => {
+    setActiveState(r);
+    save("active", r);
+  }, []);
+
+  const refresh = useCallback(async (role: Role) => {
+    try {
+      const { data } = await api(role, ME[role]);
+      setAccounts((a) => ({ ...a, [role]: data }));
+      return data;
+    } catch (e) {
+      if (e instanceof ApiError && (e.status === 401 || e.status === 403)) setAccounts((a) => ({ ...a, [role]: undefined }));
+      return null;
+    }
+  }, []);
+
+  const setAccount = useCallback((role: Role, data: any) => setAccounts((a) => ({ ...a, [role]: data })), []);
+
+  // On start: which sessions the phone still has.
+  useEffect(() => {
+    (async () => {
+      const roles: Role[] = ["buyer", "seller", "transport", "admin"];
+      const found = await Promise.all(roles.map((r) => api(r, ME[r]).then((x) => x.data).catch(() => null)));
+      const next: Accounts = {};
+      roles.forEach((r, i) => { if (found[i]) next[r] = found[i]; });
+      setAccounts(next);
+      const last = await load<Role | null>("active", null);
+      if (last && next[last]) setActiveState(last);
+      else setActiveState((["admin", "transport", "seller"] as Role[]).find((r) => next[r]) || "buyer");
+      setReady(true);
+    })();
+  }, []);
+
+  const signIn = useCallback(async (login: string, password: string) => {
+    const who = login.trim();
+    if (!who || !password) throw new ApiError("Enter your email or phone and your password.", 422, {
+      ...(who ? {} : { login: "Enter your email or phone number." }),
+      ...(password ? {} : { password: "Enter your password." }),
+    });
+    const signedIn: Role[] = [];
+    let blocked: ApiError | null = null;
+    if (looksLikePhone(who)) {
+      // A company's driver: phone number and the code (or password) they were given.
+      try {
+        const { data } = await api("transport", "/api/transport/auth/driver-login", { body: { phone: who, password, remember: true } });
+        setAccounts((a) => ({ ...a, transport: data }));
+        signedIn.push("transport");
+      } catch (e) {
+        // The server's message says what's wrong (no code yet, switched off).
+        if (e instanceof ApiError && e.status !== 0 && e.status !== 429) e.errors = { password: e.message, ...e.errors };
+        throw e;
+      }
+    } else {
+      const tries: [Role, string][] = [
+        ["buyer", "/api/buyer/auth/login"],
+        ["seller", "/api/seller/auth/login"],
+        ["transport", "/api/transport/auth/login"],
+      ];
+      for (const [role, path] of tries) {
+        try {
+          const { data } = await api(role, path, { body: { email: who, password, remember: true } });
+          signedIn.push(role);
+          // Some logins answer with the account; others need a second look.
+          if (data && data.id) setAccounts((a) => ({ ...a, [role]: data }));
+          else await refresh(role);
+        } catch (e) {
+          if (!(e instanceof ApiError)) throw e;
+          if (e.status === 0 || e.status === 429) throw e;
+          if (e.status === 403) blocked = e; // suspended, or waiting for approval
+        }
+      }
+    }
+    if (!signedIn.length) {
+      if (blocked) throw blocked;
+      throw new ApiError("Incorrect email, phone or password.", 401, { password: "Incorrect email, phone or password." });
+    }
+    // Open the account they most likely came for: selling or transport
+    // before buying (a seller is often also a buyer).
+    const first = (["transport", "seller", "buyer"] as Role[]).find((r) => signedIn.includes(r)) || "buyer";
+    setActive(first);
+    return signedIn;
+  }, [refresh, setActive]);
+
+  const signInAdmin = useCallback(async (email: string, password: string) => {
+    const { data } = await api("admin", "/api/admin/auth/login", { body: { email: email.trim(), password } });
+    setAccounts((a) => ({ ...a, admin: data }));
+    setActive("admin");
+  }, [setActive]);
+
+  const signOut = useCallback(async (role?: Role) => {
+    const roles = role ? [role] : (Object.keys(accounts) as Role[]).filter((r) => accounts[r]);
+    await Promise.all(roles.map((r) => api(r, LOGOUT[r], { method: "POST" }).catch(() => null)));
+    const next = { ...accounts };
+    roles.forEach((r) => delete next[r]);
+    setAccounts(next);
+    const still = (["admin", "transport", "seller", "buyer"] as Role[]).find((r) => next[r]);
+    setActive(still || "buyer");
+  }, [accounts, setActive]);
+
+  const value = useMemo(
+    () => ({ ready, accounts, active, setActive, signIn, signInAdmin, signOut, refresh, setAccount }),
+    [ready, accounts, active, setActive, signIn, signInAdmin, signOut, refresh, setAccount],
+  );
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
+}
+
+export function useSession() {
+  const ctx = useContext(SessionContext);
+  if (!ctx) throw new Error("useSession outside SessionProvider");
+  return ctx;
+}
