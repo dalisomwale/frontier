@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Frontier Marketplace",
-    "slug": "frontier-marketplace",
+    "slug": "digital-solutions",
     "scheme": "frontier",
     "version": "1.0.0",
     "orientation": "default",
@@ -63,6 +63,11 @@
       "expo-status-bar",
       "expo-image",
       "expo-web-browser"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "e1247013-3788-44d4-97cd-11896456649b"
+      }
+    }
   }
 }
