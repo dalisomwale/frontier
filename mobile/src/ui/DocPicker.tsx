@@ -1,0 +1,54 @@
+// Papers (NRC, licence, permits): a PDF or a photo from the phone, with its
+// type chosen from the list the server gives.
+import { Pressable, StyleSheet, View } from "react-native";
+import * as DocumentPicker from "expo-document-picker";
+import { FileText, X } from "lucide-react-native";
+import { Small, Txt } from "./kit";
+import Select from "./Select";
+import { C, F, R } from "./theme";
+
+export type Doc = { uri: string; name: string; mimeType: string; type: string };
+
+export async function pickFile(): Promise<{ uri: string; name: string; mimeType: string } | null> {
+  const res = await DocumentPicker.getDocumentAsync({ type: ["application/pdf", "image/jpeg", "image/png", "image/webp"], copyToCacheDirectory: true });
+  if (res.canceled || !res.assets?.length) return null;
+  const a = res.assets[0];
+  return { uri: a.uri, name: a.name || "document", mimeType: a.mimeType || (a.name?.toLowerCase().endsWith(".pdf") ? "application/pdf" : "image/jpeg") };
+}
+
+type Props = { docs: Doc[]; onChange: (d: Doc[]) => void; types: Record<string, string>; defaultType?: string; error?: string; max?: number };
+
+export default function DocPicker({ docs, onChange, types, defaultType = "other", error, max = 6 }: Props) {
+  const options = Object.entries(types).map(([value, label]) => ({ value, label }));
+  return (
+    <View style={{ gap: 8 }}>
+      {docs.map((d, i) => (
+        <View key={`${d.uri}${i}`} style={st.doc}>
+          <FileText size={18} color={C.green} />
+          <View style={{ flex: 1 }}>
+            <Txt style={{ fontFamily: F.semibold, fontSize: 14 }} numberOfLines={1}>{d.name}</Txt>
+            <Select placeholder="What is it?" title="Document type" value={d.type} options={options}
+              onChange={(v) => onChange(docs.map((x, j) => (j === i ? { ...x, type: v } : x)))} />
+          </View>
+          <Pressable onPress={() => onChange(docs.filter((_, j) => j !== i))} accessibilityRole="button" accessibilityLabel={`Remove ${d.name}`} hitSlop={8}>
+            <X size={18} color={C.muted} />
+          </Pressable>
+        </View>
+      ))}
+      {docs.length < max ? (
+        <Pressable
+          onPress={async () => { const f = await pickFile(); if (f) onChange([...docs, { ...f, type: defaultType }]); }}
+          accessibilityRole="button" style={[st.add, error ? { borderColor: "#E9A39E" } : null]}>
+          <FileText size={18} color={C.green} />
+          <Txt style={{ fontFamily: F.bold, color: C.green, fontSize: 14 }}>Add a document (PDF or photo)</Txt>
+        </Pressable>
+      ) : null}
+      {error ? <Small style={{ color: C.redText }}>{error}</Small> : null}
+    </View>
+  );
+}
+
+const st = StyleSheet.create({
+  doc: { flexDirection: "row", alignItems: "flex-start", gap: 10, backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, borderRadius: R.md, padding: 12 },
+  add: { flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1.5, borderStyle: "dashed", borderColor: "#B9C7B3", borderRadius: R.md, padding: 14, justifyContent: "center" },
+});

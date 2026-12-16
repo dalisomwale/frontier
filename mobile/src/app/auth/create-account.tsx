@@ -5,6 +5,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { api, ApiError } from "@/lib/api";
+import { setSignupDraft } from "@/lib/draft";
 import { useSession } from "@/lib/session";
 import { PROVINCES, passwordRules, zambia } from "@/shared";
 import { Button, Chips, ErrorNote, Field, H2, Label, LinkText, Screen, Small } from "@/ui/kit";
@@ -64,7 +65,8 @@ export default function CreateAccount() {
     const base = { phone: f.phone.trim(), email: f.email.trim(), password: f.password, confirm_password: f.password, accept_terms: true };
     if (kind === "buyer") return finish("buyer", { ...base, full_name: f.name.trim() });
     if (kind === "transport") {
-      return router.push({ pathname: "/auth/transporter", params: { name: f.name.trim(), phone: base.phone, email: base.email, password: f.password } });
+      setSignupDraft({ name: f.name.trim(), phone: base.phone, email: base.email, password: f.password });
+      return router.push("/auth/transporter");
     }
     setStep(2);
   }

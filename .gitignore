@@ -26,3 +26,6 @@ Thumbs.db
 .vscode/
 .idea/
 *.swp
+
+# Mobile app downloads (built with EAS, copied to the server; too big for git)
+public/app/*.apk
