@@ -14,7 +14,8 @@
       "infoPlist": {
         "NSCameraUsageDescription": "Take photos of your animals, deliveries and documents.",
         "NSPhotoLibraryUsageDescription": "Choose photos of your animals, deliveries and documents.",
-        "NSLocationWhenInUseUsageDescription": "Mark your farm, pickup or delivery point, and share your position on a delivery."
+        "NSLocationWhenInUseUsageDescription": "Mark your farm, pickup or delivery point, and share your position on a delivery.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
@@ -51,13 +52,17 @@
         "expo-image-picker",
         {
           "photosPermission": "Choose photos of your animals, deliveries and documents.",
-          "cameraPermission": "Take photos of your animals, deliveries and documents."
+          "cameraPermission": "Take photos of your animals, deliveries and documents.",
+          "microphonePermission": false
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Mark your farm, pickup or delivery point, and share your position on a delivery."
+          "locationWhenInUsePermission": "Mark your farm, pickup or delivery point, and share your position on a delivery.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": false
         }
       ],
       [
