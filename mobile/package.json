@@ -19,6 +19,7 @@
     "expo-router": "~58.1.0",
     "expo-splash-screen": "~58.0.15",
     "expo-status-bar": "~58.0.6",
+    "expo-updates": "~58.0.24",
     "expo-web-browser": "~58.1.0",
     "lucide-react-native": "^1.92.0",
     "react": "19.3.0",
@@ -47,7 +48,15 @@
     "sync-shared": "node scripts/sync-shared.js",
     "prestart": "node scripts/sync-shared.js",
     "preweb": "node scripts/sync-shared.js",
-    "preexport:web": "node scripts/sync-shared.js"
+    "preexport:web": "node scripts/sync-shared.js",
+    "publish:iphone": "node scripts/sync-shared.js && EXPO_GO_LINK=1 npx eas-cli@latest update --branch expo-go --environment preview --platform ios"
   },
-  "private": true
+  "private": true,
+  "expo": {
+    "autolinking": {
+      "exclude": [
+        "expo-updates"
+      ]
+    }
+  }
 }

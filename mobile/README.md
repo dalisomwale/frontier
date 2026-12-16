@@ -42,6 +42,18 @@ npx eas-cli@latest build --platform android   # or ios
 Google Maps on Android store builds needs a Maps API key in `app.json`
 (`react-native-maps` plugin); Expo Go needs none.
 
+## iPhone testers, without this computer
+
+```bash
+npm run publish:iphone
+```
+
+This puts the current app on Expo's servers. Testers install **Expo Go** and open
+`exp://u.expo.dev/e1247013-3788-44d4-97cd-11896456649b?channel-name=expo-go`
+(the link never changes; run the command again after changing the app). Anyone
+with the link can open it, and it uses the live site. Customers need TestFlight
+or the App Store instead.
+
 ## Layout
 
 - `src/app/` — screens (each file is a route): `auth/`, `shop/` (buyers),
