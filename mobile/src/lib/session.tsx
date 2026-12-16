@@ -36,6 +36,9 @@ const LOGOUT: Record<Role, string> = {
   admin: "/api/admin/auth/logout",
 };
 
+// Longest the splash screen waits for the server.
+const START_WAIT_MS = 6000;
+
 const looksLikePhone = (s: string) => /^[+\d][\d\s-]{6,}$/.test(s.trim()) && !s.includes("@");
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
@@ -61,17 +64,23 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const setAccount = useCallback((role: Role, data: any) => setAccounts((a) => ({ ...a, [role]: data })), []);
 
-  // On start: which sessions the phone still has.
+  // On start: which sessions the phone still has. On a slow connection the
+  // app opens after a few seconds anyway, and accounts appear as they answer.
   useEffect(() => {
+    const roles: Role[] = ["buyer", "seller", "transport", "admin"];
+    const found: Accounts = {};
+    const checks = roles.map((r) =>
+      api(r, ME[r]).then(({ data }) => {
+        found[r] = data;
+        setAccounts((a) => (a[r] ? a : { ...a, [r]: data }));
+      }).catch(() => null),
+    );
+    const limit = new Promise((done) => setTimeout(done, START_WAIT_MS));
     (async () => {
-      const roles: Role[] = ["buyer", "seller", "transport", "admin"];
-      const found = await Promise.all(roles.map((r) => api(r, ME[r]).then((x) => x.data).catch(() => null)));
-      const next: Accounts = {};
-      roles.forEach((r, i) => { if (found[i]) next[r] = found[i]; });
-      setAccounts(next);
       const last = await load<Role | null>("active", null);
-      if (last && next[last]) setActiveState(last);
-      else setActiveState((["admin", "transport", "seller"] as Role[]).find((r) => next[r]) || "buyer");
+      await Promise.race([Promise.all(checks), limit]);
+      if (last && found[last]) setActiveState(last);
+      else setActiveState((["admin", "transport", "seller"] as Role[]).find((r) => found[r]) || "buyer");
       setReady(true);
     })();
   }, []);

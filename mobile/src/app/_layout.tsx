@@ -12,8 +12,9 @@ SplashScreen.preventAutoHideAsync().catch(() => null);
 
 function Gate() {
   const { ready } = useSession();
-  const [fontsLoaded] = useFonts({ DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold, DMSans_800ExtraBold });
-  const show = ready && fontsLoaded;
+  const [fontsLoaded, fontsError] = useFonts({ DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold, DMSans_800ExtraBold });
+  // If a font can't load, the phone's own font is used.
+  const show = ready && (fontsLoaded || !!fontsError);
   useEffect(() => {
     if (show) SplashScreen.hideAsync().catch(() => null);
   }, [show]);

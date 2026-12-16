@@ -60,6 +60,14 @@
           "locationWhenInUsePermission": "Mark your farm, pickup or delivery point, and share your position on a delivery."
         }
       ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": false
+          }
+        }
+      ],
       "expo-status-bar",
       "expo-image",
       "expo-web-browser"
