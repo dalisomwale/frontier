@@ -1,20 +1,19 @@
-// 06 Checkout: the items, Deliver or Collect, how to pay (Airtel, MTN,
-// Zamtel, card: whatever is switched on), the total, Pay. Deliver asks where
-// to and who receives it, then prices the transport by vehicle size.
+// 06 Checkout: the items, Book Delivery or Self collection, how to pay
+// (Airtel, MTN, Zamtel, card: whatever is switched on), the total, Pay.
+// Book Delivery opens the delivery page (map, details, Confirm delivery);
+// back here, the delivery is summed up and priced by vehicle size.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
+import { MapPin } from "lucide-react-native";
 import { api, ApiError, fileUrl } from "@/lib/api";
+import { setMode, useBooking } from "@/lib/booking";
 import { Line, Quote, useCart } from "@/lib/cart";
 import { kwacha } from "@/lib/format";
 import { useSession } from "@/lib/session";
-import { PROVINCES, zambia } from "@/shared";
 import { Button, ErrorNote, Field, Grad, Label, Loading, Note, Options, Screen, Small, Thumb } from "@/ui/kit";
 import PayTiles, { PAY_NAMES } from "@/ui/PayTiles";
 import VehicleIcon from "@/ui/VehicleIcon";
-import PointPicker from "@/ui/PointPicker";
-import { Point } from "@/ui/place";
-import Select from "@/ui/Select";
 import { C, F, S } from "@/ui/theme";
 
 const OPERATOR: Record<string, string> = { airtel: "Airtel", mtn: "MTN", zamtel: "Zamtel" };
@@ -31,11 +30,9 @@ export default function Checkout() {
 
   const [q, setQ] = useState<Quote | null>(null);
   const [loadError, setLoadError] = useState("");
-  const [delivery, setDelivery] = useState<"transport" | "collect">("collect");
+  const { booking, mode } = useBooking();
   const [pay, setPay] = useState<string | null>(null); // airtel | mtn | zamtel | card
   const [payPhone, setPayPhone] = useState(me?.phone || "");
-  const [dest, setDest] = useState({ province: "", district: "", address: "", notes: "", contact_name: me?.full_name || "", contact_phone: me?.phone || "" });
-  const [point, setPoint] = useState<Point | null>(null);
   const [plan, setPlan] = useState<any>(null);
   const [planBusy, setPlanBusy] = useState(false);
   const [size, setSize] = useState<string | null>(null);
@@ -53,12 +50,13 @@ export default function Checkout() {
       setQ(x);
       const first = x.payment.operators[0] || (x.payment.methods.includes("card") ? "card" : null);
       setPay((p) => p || first);
-      if (!x.transport.offered) setDelivery("collect");
+      if (!x.transport.offered) setMode("collect");
     }).catch((e) => setLoadError(e.message));
   }, [lines.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Deliver: price the transport once the destination is complete.
-  const destReady = delivery === "transport" && dest.province && dest.district && dest.address.trim().length >= 3 && point;
+  // Delivery is on once a delivery point is confirmed; then priced.
+  const delivery = mode === "transport" && booking && q?.transport.offered !== false ? "transport" : "collect";
+  const destReady = delivery === "transport";
   useEffect(() => {
     if (!destReady) { setPlan(null); return; }
     const my = ++planSeq.current;
@@ -76,14 +74,22 @@ export default function Checkout() {
       }
     }, 500);
     return () => clearTimeout(t);
-  }, [destReady, dest.province, dest.district, dest.address, point?.lat, point?.lng, size]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [destReady, booking, size]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function destBody() {
+    const b = booking;
     return {
-      dest_province: dest.province, dest_district: dest.district, dest_address: dest.address.trim(), dest_notes: dest.notes.trim(),
-      dest_lat: point?.lat ?? "", dest_lng: point?.lng ?? "", contact_name: dest.contact_name.trim(), contact_phone: dest.contact_phone.trim(),
+      dest_province: b?.province || "", dest_district: b?.district || "", dest_address: b?.address || "", dest_notes: b?.notes || "",
+      dest_lat: b?.point.lat ?? "", dest_lng: b?.point.lng ?? "", contact_name: b?.contact_name || "", contact_phone: b?.contact_phone || "",
     };
   }
+  // Book Delivery: the delivery page (again, to change it, when one is booked).
+  const chooseDelivery = (v: "transport" | "collect") => {
+    if (v === "collect") return setMode("collect");
+    if (booking) setMode("transport");
+    else router.push("/shop/book-delivery");
+  };
+  const destError = ["dest_province", "dest_district", "dest_address", "dest_point", "dest_notes", "contact_name", "contact_phone"].map((k) => errors[k]).find(Boolean);
 
   const methods = q?.payment.methods || [];
   const payOptions: [string, string][] = [
@@ -151,22 +157,22 @@ export default function Checkout() {
       ))}
 
       <Label style={st.label}>Delivery</Label>
-      <Options<"transport" | "collect"> options={q.transport.offered ? [["transport", "Deliver"], ["collect", "Collect"]] : [["collect", "Collect"]]} value={delivery} onChange={setDelivery} />
+      <Options<"transport" | "collect"> options={q.transport.offered ? [["transport", "Book Delivery"], ["collect", "Self collection"]] : [["collect", "Self collection"]]} value={delivery} onChange={chooseDelivery} />
       {!q.transport.offered ? <Small style={{ marginTop: 6 }}>{q.transport.reason || "Delivery isn't available right now."}</Small> : null}
       {errors.delivery_option ? <Small style={st.err}>{errors.delivery_option}</Small> : null}
 
-      {delivery === "transport" ? (
+      {delivery === "transport" && booking ? (
         <View style={{ marginTop: S.md }}>
-          <Select placeholder="Province" title="Deliver to province" value={dest.province} error={errors.dest_province}
-            options={PROVINCES.map((p) => ({ value: p, label: p }))}
-            onChange={(v) => setDest((d) => ({ ...d, province: v, district: zambia.match(v, d.district) ? d.district : "" }))} />
-          <Select placeholder="District" title="District" value={dest.district} disabled={!dest.province} error={errors.dest_district}
-            options={(dest.province ? zambia.list(dest.province) : []).map((d) => ({ value: d, label: d }))} onChange={(v) => setDest((d) => ({ ...d, district: v }))} />
-          <Field placeholder="Delivery address or directions" value={dest.address} onChangeText={(v) => setDest((d) => ({ ...d, address: v }))} error={errors.dest_address} />
-          <PointPicker value={point} onChange={(p) => setPoint(p)} near={[dest.district, dest.province].filter(Boolean).join(", ")} error={errors.dest_point} />
-          <Field placeholder="Who receives it" value={dest.contact_name} onChangeText={(v) => setDest((d) => ({ ...d, contact_name: v }))} error={errors.contact_name} box={{ marginTop: S.md }} />
-          <Field placeholder="Their phone" value={dest.contact_phone} onChangeText={(v) => setDest((d) => ({ ...d, contact_phone: v }))} keyboardType="phone-pad" error={errors.contact_phone} />
-          <Field placeholder="Notes for the driver (optional)" value={dest.notes} onChangeText={(v) => setDest((d) => ({ ...d, notes: v }))} error={errors.dest_notes} />
+          <Pressable onPress={() => router.push("/shop/book-delivery")} accessibilityRole="button" accessibilityLabel="Change the delivery" style={[st.dest, destError ? { borderColor: C.redText } : null]}>
+            <View style={st.destIcon}><MapPin size={18} color={C.green} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={st.itemTitle} numberOfLines={1}>{booking.address}</Text>
+              <Small numberOfLines={1}>{booking.district}, {booking.province}</Small>
+              <Small numberOfLines={1}>{booking.contact_name} · {booking.contact_phone}</Small>
+            </View>
+            <Text style={st.change}>Change</Text>
+          </Pressable>
+          {destError ? <Small style={st.err}>{destError}</Small> : null}
 
           {planBusy ? <Loading style={{ paddingVertical: 16 }} /> : plan ? (
             plan.available ? (
@@ -189,8 +195,8 @@ export default function Checkout() {
                 })}
                 {errors.vehicle_size ? <Small style={st.err}>{errors.vehicle_size}</Small> : null}
               </View>
-            ) : <Note tone="warn">{plan.reason || "Transport isn't available for this delivery. Choose Collect instead."}</Note>
-          ) : <Small style={{ marginTop: 8 }}>Fill in the delivery point to see the transport price.</Small>}
+            ) : <Note tone="warn">{plan.reason || "Transport isn't available for this delivery. Choose Self collection instead."}</Note>
+          ) : null}
         </View>
       ) : null}
 
@@ -219,6 +225,9 @@ const st = StyleSheet.create({
   totalValue: { fontFamily: F.heavy, fontSize: 24, color: C.ink },
   size: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderColor: C.border, backgroundColor: "#fff", borderRadius: 16, paddingHorizontal: 12, height: 74, marginBottom: 8, overflow: "hidden" },
   sizeOn: { borderWidth: 0 },
+  dest: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderColor: C.border, backgroundColor: "#fff", borderRadius: 16, padding: 12, marginBottom: S.sm },
+  destIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.fill, alignItems: "center", justifyContent: "center" },
+  change: { fontFamily: F.semibold, fontSize: 13.5, color: C.green },
   sizeOff: { backgroundColor: C.page, opacity: 0.55 },
   sizeArt: { width: 58, height: 52, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   sizeName: { fontFamily: F.bold, fontSize: 14.5, color: C.ink },
