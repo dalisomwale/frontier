@@ -1,16 +1,18 @@
-// 03 Listing: photos, the key facts, price; ask about it, add to cart, or
-// buy now (straight to checkout with just this listing).
+// 03 Listing: photos (with Verified and Save on top), the title, price and
+// key facts, how many, the details, the description, then related listings;
+// ask about it, add to cart, or buy now (straight to checkout with just this
+// listing).
 import { useEffect, useState } from "react";
 import { Dimensions, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
-import { BadgeCheck, ChevronLeft, Heart, MessageSquare, Minus, Plus, ShoppingBag } from "lucide-react-native";
+import { BadgeCheck, CalendarDays, ChevronLeft, Heart, Layers, MapPin, MessageSquare, Minus, Plus, ShoppingBag } from "lucide-react-native";
 import { api, ApiError, fileUrl } from "@/lib/api";
 import { useCart } from "@/lib/cart";
 import { kwacha, unitLabel } from "@/lib/format";
 import { useSaved } from "@/lib/saved";
-import { Button, ErrorNote, H1, IconButton, Loading, Small, Txt } from "@/ui/kit";
+import { Button, ErrorNote, H1, H2, IconButton, Loading, Small, Txt } from "@/ui/kit";
 import { C, F, R, S } from "@/ui/theme";
 
 export default function Listing() {
@@ -23,11 +25,29 @@ export default function Listing() {
   const [qty, setQty] = useState(1);
   const [photo, setPhoto] = useState(0);
   const [added, setAdded] = useState(false);
+  const [related, setRelated] = useState<any[]>([]);
   const width = Dimensions.get("window").width;
 
   useEffect(() => {
     api(null, `/api/livestock/${id}`).then(({ data }) => setL(data)).catch((e: ApiError) => setError(e.status === 404 ? "This listing is no longer available." : e.message));
   }, [id]);
+
+  // Related: the same kind and purpose first, topped up with the same animal.
+  useEffect(() => {
+    if (!l?.animal_id) return;
+    let live = true;
+    const ask = (extra: Record<string, string>) =>
+      api<any[]>(null, `/api/livestock?${new URLSearchParams({ limit: "8", exclude: String(id), animal_id: String(l.animal_id), ...extra })}`).then((r) => r.data || []).catch(() => []);
+    (async () => {
+      let rows = l.category_id ? await ask({ category_id: String(l.category_id) }) : [];
+      if (rows.length < 4) {
+        const more = await ask({});
+        rows = [...rows, ...more.filter((m) => !rows.some((r) => r.id === m.id))];
+      }
+      if (live) setRelated(rows.slice(0, 8));
+    })();
+    return () => { live = false; };
+  }, [l?.animal_id, l?.category_id, id]);
 
   if (error) return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.page, padding: S.gutter }}>
@@ -41,10 +61,11 @@ export default function Listing() {
   const max = Math.max(1, Number(l.quantity) || 1);
   const canQty = !lot && max > 1;
   const facts = [
-    l.age_months ? `${l.age_months} months` : null,
-    l.quantity ? `${l.quantity} ${l.animal_kind === "livestock" ? "head" : unitLabel(l.price_unit) || "available"}` : null,
-    l.location,
-  ].filter(Boolean).join(" · ");
+    l.location ? { icon: MapPin, text: l.location } : null,
+    l.quantity ? { icon: Layers, text: `${l.quantity} ${l.animal_kind === "livestock" ? "head" : unitLabel(l.price_unit) || "available"}` } : null,
+    l.age_months ? { icon: CalendarDays, text: `${l.age_months} months old` } : null,
+  ].filter(Boolean) as { icon: typeof MapPin; text: string }[];
+  const verified = l.verification === "verified";
   const photos: { image_path: string; thumb_path: string }[] = l.images?.length ? l.images : [];
   const line = { id: Number(id), qty: lot ? 1 : qty };
 
@@ -78,9 +99,17 @@ export default function Listing() {
             <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace("/shop"))} style={st.round} accessibilityRole="button" accessibilityLabel="Back">
               <ChevronLeft size={22} color={C.ink} />
             </Pressable>
-            <Pressable onPress={() => saved.toggle(Number(id))} style={st.round} accessibilityRole="button" accessibilityLabel={saved.has(Number(id)) ? "Remove from saved" : "Save"}>
-              <Heart size={19} color={saved.has(Number(id)) ? C.orange : C.ink} fill={saved.has(Number(id)) ? C.orange : "transparent"} />
-            </Pressable>
+            <View style={st.topRight}>
+              {verified ? (
+                <View style={st.verified} accessibilityLabel="Verified by Frontier">
+                  <BadgeCheck size={16} color={C.green} />
+                  <Text style={st.verifiedText}>Verified</Text>
+                </View>
+              ) : null}
+              <Pressable onPress={() => saved.toggle(Number(id))} style={st.round} accessibilityRole="button" accessibilityLabel={saved.has(Number(id)) ? "Remove from saved" : "Save"}>
+                <Heart size={19} color={saved.has(Number(id)) ? C.orange : C.ink} fill={saved.has(Number(id)) ? C.orange : "transparent"} />
+              </Pressable>
+            </View>
           </View>
           {photos.length > 1 ? (
             <View style={st.dots}>{photos.map((_, i) => <View key={i} style={[st.pdot, i === photo && { backgroundColor: "#fff", width: 16 }]} />)}</View>
@@ -88,20 +117,26 @@ export default function Listing() {
         </View>
 
         <View style={{ paddingHorizontal: S.gutter, paddingTop: S.xl }}>
-          <H1 style={{ fontSize: 33, lineHeight: 39 }}>{l.title}</H1>
-          {facts ? <Small style={{ marginTop: 6 }}>{facts}</Small> : null}
-          <View style={{ flexDirection: "row", alignItems: "baseline", gap: 6, marginTop: S.md }}>
+          <H1 style={{ fontSize: 30, lineHeight: 36 }}>{l.title}</H1>
+          <View style={st.priceRow}>
             <Text style={st.price}>{l.price ? kwacha(l.price) : "Price on request"}</Text>
             {l.price ? <Small>/ {lot ? "the whole lot" : unitLabel(l.price_unit)}</Small> : null}
-            {l.price_negotiable ? <Small>· negotiable</Small> : null}
+            {l.price_negotiable ? <View style={st.tag}><Text style={st.tagText}>Negotiable</Text></View> : null}
           </View>
-          {l.verification === "verified" ? (
-            <View style={st.verified}><BadgeCheck size={15} color={C.green} /><Text style={st.verifiedText}>Checked by Frontier</Text></View>
+          {facts.length ? (
+            <View style={st.facts}>
+              {facts.map(({ icon: Icon, text }) => (
+                <View key={text} style={st.fact}><Icon size={14} color={C.green} /><Text style={st.factText} numberOfLines={1}>{text}</Text></View>
+              ))}
+            </View>
           ) : null}
 
           {canQty ? (
             <View style={st.qtyRow}>
-              <Txt style={{ fontFamily: F.semibold }}>How many</Txt>
+              <View>
+                <Txt style={{ fontFamily: F.semibold }}>How many</Txt>
+                <Small>{max} available</Small>
+              </View>
               <View style={st.stepper}>
                 <Pressable onPress={() => setQty((q) => Math.max(1, q - 1))} accessibilityLabel="Fewer" style={st.stepBtn}><Minus size={16} color={C.ink} /></Pressable>
                 <Text style={st.qty} accessibilityLabel={`${qty}`}>{qty}</Text>
@@ -109,17 +144,47 @@ export default function Listing() {
               </View>
             </View>
           ) : null}
+          {added ? <Small style={{ marginTop: S.md, color: C.green }}>Added to your cart.</Small> : null}
 
           {details.length ? (
-            <View style={{ marginTop: S.xl }}>
-              {details.map(([k, v]) => (
-                <View key={k} style={st.detail}><Small>{k}</Small><Txt style={{ fontFamily: F.semibold }}>{v}</Txt></View>
-              ))}
+            <View style={st.section}>
+              <H2>Details</H2>
+              <View style={st.card}>
+                {details.map(([k, v], i) => (
+                  <View key={k} style={[st.detail, i === details.length - 1 && { borderBottomWidth: 0 }]}><Small>{k}</Small><Txt style={{ fontFamily: F.semibold }}>{v}</Txt></View>
+                ))}
+              </View>
             </View>
           ) : null}
-          {l.description ? <Txt style={{ marginTop: S.xl }}>{l.description}</Txt> : null}
-          {added ? <Small style={{ marginTop: S.lg, color: C.green }}>Added to your cart.</Small> : null}
+
+          {l.description ? (
+            <View style={st.section}>
+              <H2>About this listing</H2>
+              <Txt style={{ marginTop: S.sm, lineHeight: 22 }}>{l.description}</Txt>
+            </View>
+          ) : null}
         </View>
+
+        {related.length ? (
+          <View style={st.section}>
+            <H2 style={{ paddingHorizontal: S.gutter }}>Related listings</H2>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: S.gutter, gap: S.md, paddingTop: S.sm }}>
+              {related.map((r) => (
+                <Pressable key={r.id} style={{ width: 150 }} onPress={() => router.push(`/shop/listing/${r.id}`)} accessibilityRole="button"
+                  accessibilityLabel={`${r.title}, ${r.price ? kwacha(r.price) : "price on request"}`}>
+                  <View style={st.relImg}>
+                    {r.thumb_path || r.image_path ? (
+                      <Image source={{ uri: fileUrl(r.image_path || r.thumb_path) }} placeholder={{ uri: fileUrl(r.thumb_path) }} style={{ flex: 1 }} contentFit="cover" transition={150} />
+                    ) : null}
+                  </View>
+                  <Text style={st.relTitle} numberOfLines={1}>{r.title}</Text>
+                  <Text style={st.relPrice} numberOfLines={1}>{r.price ? kwacha(r.price) : "Price on request"}</Text>
+                  {r.location ? <Small numberOfLines={1}>{r.location}</Small> : null}
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
       </ScrollView>
 
       <View style={[st.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
@@ -140,13 +205,25 @@ const st = StyleSheet.create({
   round: { width: 44, height: 44, borderRadius: 22, backgroundColor: "#fff", alignItems: "center", justifyContent: "center" },
   dots: { position: "absolute", bottom: 12, alignSelf: "center", flexDirection: "row", gap: 5 },
   pdot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.55)" },
+  topRight: { flexDirection: "row", alignItems: "center", gap: S.sm },
+  verified: { flexDirection: "row", gap: 5, alignItems: "center", backgroundColor: "#fff", borderRadius: R.pill, paddingHorizontal: 12, height: 36 },
+  verifiedText: { fontFamily: F.bold, fontSize: 13, color: C.green },
+  priceRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6, marginTop: S.sm },
   price: { fontFamily: F.heavy, fontSize: 26, color: C.green },
-  verified: { flexDirection: "row", gap: 6, alignItems: "center", marginTop: S.md, alignSelf: "flex-start", backgroundColor: C.greenSoft, borderRadius: R.pill, paddingHorizontal: 10, paddingVertical: 5 },
-  verifiedText: { fontFamily: F.bold, fontSize: 12.5, color: C.green },
-  qtyRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: S.xl },
+  tag: { backgroundColor: C.greenSoft, borderRadius: R.pill, paddingHorizontal: 10, paddingVertical: 3, marginLeft: 4 },
+  tagText: { fontFamily: F.semibold, fontSize: 12, color: C.green },
+  facts: { flexDirection: "row", flexWrap: "wrap", gap: S.sm, marginTop: S.md },
+  fact: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: C.fill, borderRadius: R.pill, paddingHorizontal: 12, height: 32, maxWidth: "100%" },
+  factText: { fontFamily: F.medium, fontSize: 13, color: C.text },
+  qtyRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: S.lg, backgroundColor: "#fff", borderRadius: R.lg, borderWidth: 1, borderColor: C.line, padding: S.md },
+  section: { marginTop: S.xxl },
+  card: { backgroundColor: "#fff", borderRadius: R.lg, borderWidth: 1, borderColor: C.line, paddingHorizontal: S.lg, marginTop: S.sm },
+  relImg: { width: 150, height: 160, borderRadius: 18, overflow: "hidden", backgroundColor: C.fill },
+  relTitle: { fontFamily: F.medium, fontSize: 14, color: C.ink, marginTop: 8 },
+  relPrice: { fontFamily: F.bold, fontSize: 13.5, color: C.green, marginTop: 1 },
   stepper: { flexDirection: "row", alignItems: "center", backgroundColor: C.fill, borderRadius: R.pill },
   stepBtn: { width: 42, height: 42, alignItems: "center", justifyContent: "center" },
   qty: { minWidth: 32, textAlign: "center", fontFamily: F.bold, fontSize: 16, color: C.ink },
-  detail: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
+  detail: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border },
   bar: { position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", gap: 10, alignItems: "center", paddingHorizontal: S.gutter, paddingTop: 12, backgroundColor: C.page },
 });
