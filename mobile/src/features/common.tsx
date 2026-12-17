@@ -7,6 +7,7 @@ import { Bell, Check, FileText, Inbox, LayoutDashboard, MessageSquare, Package, 
 import { api, ApiError, Role } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import { useSession } from "@/lib/session";
+import { markSeen } from "@/lib/unread";
 import { passwordRules } from "@/shared";
 import { Button, Empty, ErrorNote, Field, Label, Loading, Note, Row, Screen } from "@/ui/kit";
 import { C, S } from "@/ui/theme";
@@ -47,21 +48,33 @@ function noticeIcon(n: any) {
   return <Bell {...props} />;
 }
 
+// A tab in the bottom bar (no back button); signed-out buyers are asked to sign in.
 export function NotificationsScreen({ role }: { role: Role }) {
+  const { accounts } = useSession();
+  const signedIn = Boolean(accounts[role]);
   const [items, setItems] = useState<any[] | null>(null);
   const [error, setError] = useState("");
   const load = useCallback(async () => {
+    if (!signedIn) return;
     try {
       const { data } = await api(role, `${BASE[role]}/notifications`);
       setItems(data || []);
+      setError("");
+      markSeen(role);
       if ((data || []).some((n: any) => !n.read_at)) api(role, `${BASE[role]}/notifications/read`, { method: "POST", body: {} }).catch(() => null);
     } catch (e: any) {
       setError(e.message);
     }
-  }, [role]);
+  }, [role, signedIn]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
+  const title = role === "buyer" ? "Notifications" : "Alerts";
+  if (!signedIn) return (
+    <Screen title={title} tabs>
+      <Empty title="Sign in to see your notifications" action={<Button title="Sign in" onPress={() => router.push({ pathname: "/auth/sign-in", params: { next: HOME[role] + "/notifications" } })} />} />
+    </Screen>
+  );
   return (
-    <Screen back="back" title={role === "buyer" ? "Notifications" : "Alerts"} onRefresh={load}>
+    <Screen title={title} tabs onRefresh={load}>
       {error ? <ErrorNote message={error} onRetry={load} /> : null}
       {!items ? <Loading /> : !items.length ? <Empty title="Nothing new" text="Updates about your orders and account appear here." /> : items.map((n, i) => {
         const to = appLink(role, n.link);

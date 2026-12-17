@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react";
 import { View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
-import { Bell, FileText, Lock, MapPin, Phone, Radius, Truck } from "lucide-react-native";
+import { FileText, Lock, MapPin, Phone, Radius, Truck } from "lucide-react-native";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { useProvider } from "@/lib/transport";
@@ -31,7 +31,6 @@ export default function TransportAccount() {
       <H1 style={{ marginTop: S.xl }}>{me.driver?.name}</H1>
       <Small style={{ marginTop: 4, marginBottom: S.lg }}>Driver for {me.name}</Small>
       <Row icon={<Lock size={18} color={C.green} />} title="Change password" chevron onPress={() => router.push("/transport/password")} />
-      <Row icon={<Bell size={18} color={C.green} />} title="Notifications" chevron onPress={() => router.push("/transport/notifications")} />
       <Row icon={<FileText size={18} color={C.green} />} title="Help and policies" chevron last onPress={() => router.push("/transport/help")} />
       <View style={{ marginTop: S.xl, alignItems: "flex-start" }}>
         <LinkText title="Sign out" tone="orange" onPress={async () => { await signOut("transport"); router.replace("/"); }} />
@@ -52,7 +51,6 @@ export default function TransportAccount() {
       <Row icon={<Radius size={18} color={C.green} />} title="Coverage" subtitle={me.coverage_km ? `${me.coverage_km} km by road${me.coverage_active ? "" : " (switched off by Frontier)"}` : "Not set yet"} chevron onPress={() => router.push("/transport/coverage")} />
       <Row icon={<Phone size={18} color={C.green} />} title="Contact details" chevron onPress={() => router.push("/transport/contact")} />
       <Row icon={<Lock size={18} color={C.green} />} title="Change password" chevron onPress={() => router.push("/transport/password")} />
-      <Row icon={<Bell size={18} color={C.green} />} title="Notifications" chevron onPress={() => router.push("/transport/notifications")} />
       <Row icon={<FileText size={18} color={C.green} />} title="Help and policies" chevron last onPress={() => router.push("/transport/help")} />
       <SwitchAccounts current="transport" />
       <View style={{ marginTop: S.xl, alignItems: "flex-start" }}>

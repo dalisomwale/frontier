@@ -1,7 +1,7 @@
 // Seller 06 Profile: the business, its pickup point, details, password.
 import { router } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
-import { Bell, ChartColumn, FileText, Lock, MapPin, User } from "lucide-react-native";
+import { ChartColumn, FileText, Lock, MapPin, User } from "lucide-react-native";
 import { useSession } from "@/lib/session";
 import { SwitchAccounts } from "@/features/common";
 import { H1, Label, LinkText, Row, Screen, Small, Txt } from "@/ui/kit";
@@ -32,7 +32,6 @@ export default function SellerProfile() {
       <View style={{ marginTop: S.md }}>
         <Row icon={<User size={18} color={C.green} />} title="Your details" chevron onPress={() => router.push("/seller/details")} />
         <Row icon={<Lock size={18} color={C.green} />} title="Change password" chevron onPress={() => router.push("/seller/password")} />
-        <Row icon={<Bell size={18} color={C.green} />} title="Notifications" chevron onPress={() => router.push("/seller/notifications")} />
         <Row icon={<ChartColumn size={18} color={C.green} />} title="Your analytics" chevron onPress={() => router.push("/seller/insights")} />
         <Row icon={<FileText size={18} color={C.green} />} title="Help and policies" chevron last onPress={() => router.push("/seller/help")} />
       </View>
