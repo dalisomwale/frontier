@@ -8,6 +8,8 @@
 // suggestions while typing, the place search and the pin -> address lookup)
 // and shows its real answer or error. Nothing is changed.
 require("dotenv").config({ path: require("path").join(__dirname, "..", ".env") });
+require("dns").setDefaultResultOrder("ipv4first"); // as the server does
+const https = require("https");
 const routing = require("../server/services/routing");
 
 const q = process.argv.slice(2).join(" ").trim() || "Kabulonga, Lusaka";
@@ -23,18 +25,48 @@ async function check(label, fn, tip) {
   } catch (error) {
     broken += 1;
     console.log(`    FAILED: ${error.message}`);
-    // "Permission denied on the service" or Google's HTML 403 page: Google
-    // refused before looking at the key's settings.
-    if (/HTTP 403\): (Permission denied on the service|.*Error 403 \(Forbidden\))/i.test(error.message)) {
-      console.log("    Google refused this service for the whole project, before checking the key (its address search above can still work).");
-      console.log("    Tip: in Google Cloud Console check Billing (account active, payment OK) and IAM & Admin > Organization policies; if all is fine, open a Google Maps Platform support case with the project number.");
+    // Google's bare HTML 403 page: the network address is blocked (see the
+    // connection test). "Permission denied on the service": the key isn't
+    // allowed this service (its API restrictions) or the project can't use it.
+    if (/Error 403 \(Forbidden\)/i.test(error.message)) {
+      console.log("    Google blocked this request by the server's network address, before reading the key: see the connection test at the top.");
+    } else if (/Permission denied on the service/i.test(error.message)) {
+      console.log(`    Tip: the key isn't allowed this service.${tip ? ` ${tip}` : ""}`);
     } else if (tip) console.log(`    Tip: ${tip}`);
     return null;
   }
 }
 
+// Can this server reach Google's place service at all? Asked without a key
+// over IPv4 and over IPv6: Google answers a normal (JSON) refusal when the
+// network is fine, and a bare HTML "403 Forbidden" page when it blocks the
+// network address itself.
+function reach(host, family) {
+  return new Promise((resolve) => {
+    const req = https.request({ host, family, method: "POST", path: "/v1/places:autocomplete", headers: { "Content-Type": "application/json" }, timeout: 8000 }, (res) => {
+      let body = "";
+      res.on("data", (d) => { body += d; });
+      res.on("end", () => resolve(/^\s*[{[]/.test(body) ? "reachable" : `BLOCKED (HTTP ${res.statusCode}, "Forbidden" page)`));
+    });
+    req.on("timeout", () => req.destroy(new Error("no answer")));
+    req.on("error", (e) => resolve(/ENETUNREACH|EADDRNOTAVAIL|ENOTFOUND|EAI_AGAIN|ENODATA|EHOSTUNREACH|no answer/.test(`${e.code} ${e.message}`) ? "not available on this server" : `error: ${e.message}`));
+    req.end('{"input":"test"}');
+  });
+}
+
 (async () => {
   const name = routing.geocoderName();
+  console.log("This server's connection to Google's place service:");
+  const v4 = await reach("places.googleapis.com", 4);
+  const v6 = await reach("places.googleapis.com", 6);
+  console.log(`    over IPv4: ${v4}\n    over IPv6: ${v6}`);
+  if (v4.startsWith("BLOCKED")) {
+    console.log("    Google blocks this server's IPv4 address for the place service. Ask the VPS company for a new IP address");
+    console.log("    (or move the server), and tell Google Maps Platform support the address is blocked.");
+  } else if (v6.startsWith("BLOCKED")) {
+    console.log("    Google blocks this server's IPv6 address; the server uses IPv4 (fine).");
+  }
+  console.log("");
   console.log(`Searching: "${q}"\n`);
   if (!name) {
     console.log("Place search is off: set GOOGLE_MAPS_API_KEY (the server key) in .env.");

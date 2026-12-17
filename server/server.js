@@ -1,4 +1,9 @@
 require("dotenv").config({ path: require("path").join(__dirname, "..", ".env") });
+// Outside services (Google, payments, email) are reached over IPv4 first:
+// Google refuses some hosting companies' IPv6 addresses with a bare
+// "403 Forbidden" page (place suggestions stop while the address search on
+// another Google server still works).
+require("dns").setDefaultResultOrder("ipv4first");
 
 const path = require("path");
 const express = require("express");
