@@ -24,7 +24,12 @@ async function check(label, fn, tip) {
   } catch (error) {
     broken += 1;
     console.log(`    FAILED: ${error.message}`);
-    if (tip) console.log(`    Tip: ${tip}`);
+    // "Permission denied on the service" or Google's HTML 403 page: Google
+    // refused before looking at the key's settings.
+    if (/HTTP 403\): (Permission denied on the service|.*Error 403 \(Forbidden\))/i.test(error.message)) {
+      console.log("    Google refused this service for the whole project, before checking the key (its address search above can still work).");
+      console.log("    Tip: in Google Cloud Console check Billing (account active, payment OK) and IAM & Admin > Organization policies; if all is fine, open a Google Maps Platform support case with the project number.");
+    } else if (tip) console.log(`    Tip: ${tip}`);
     return null;
   }
 }

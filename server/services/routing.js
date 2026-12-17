@@ -76,7 +76,11 @@ async function requestOnce(url, options = {}) {
       body = null;
     }
     if (!res.ok) {
-      const message = (body && (body.error?.message || body.error || body.message)) || raw.slice(0, 200) || `HTTP ${res.status}`;
+      // An HTML error page (Google's "Error 403 (Forbidden)"): its text, in one line.
+      const page = !body && /^\s*</.test(raw)
+        ? raw.replace(/<(style|script)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/&[a-z#0-9]+;/gi, " ").replace(/\s+/g, " ").trim().slice(0, 200)
+        : "";
+      const message = (body && (body.error?.message || body.error || body.message)) || page || raw.slice(0, 200) || `HTTP ${res.status}`;
       throw new RoutingError(`Map service error (HTTP ${res.status}): ${typeof message === "string" ? message : JSON.stringify(message)}`, { noRoute: res.status === 404 });
     }
     return body;
