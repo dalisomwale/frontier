@@ -23,7 +23,7 @@ export default function PointPicker({ value, onChange, near, error }: Props) {
 
   return (
     <View>
-      <PlaceSearch near={near} onPick={set} />
+      <PlaceSearch near={near} focus={value} onPick={set} />
       <View style={{ height: 230, borderRadius: R.lg, overflow: "hidden", borderWidth: 1, borderColor: error ? "#F2B8B5" : C.line }}>
         <MapView
           ref={map}

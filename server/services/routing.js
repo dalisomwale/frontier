@@ -728,6 +728,23 @@ async function precise(q, name) {
 // one is picked. session: the browser's search session (a random token), so
 // Google bills the typing and the pick together as one search.
 const PLACES = "https://places.googleapis.com/v1";
+// After Google Places fails (key not allowed, quota...), it isn't asked again
+// for 2 minutes: each keystroke would otherwise wait for the same error.
+// A place that isn't there (404) doesn't count.
+let placesDownUntil = 0;
+let placesError = null;
+async function placesRequest(url, options) {
+  if (Date.now() < placesDownUntil && placesError) throw placesError;
+  try {
+    return await request(url, options);
+  } catch (error) {
+    if (!error.noRoute) {
+      placesDownUntil = Date.now() + 2 * 60 * 1000;
+      placesError = error;
+    }
+    throw error;
+  }
+}
 const goodSession = (s) => /^[A-Za-z0-9_-]{8,36}$/.test(String(s || ""));
 const noCountry = (s) => String(s || "").replace(/,\s*Zambia$/i, "").trim();
 async function googleSuggest(q, focus, session) {
@@ -741,7 +758,7 @@ async function googleSuggest(q, focus, session) {
       : { rectangle: { low: { latitude: -18.3, longitude: 21.8 }, high: { latitude: -8.0, longitude: 33.9 } } },
   };
   if (goodSession(session)) body.sessionToken = session;
-  const res = await request(`${PLACES}/places:autocomplete`, {
+  const res = await placesRequest(`${PLACES}/places:autocomplete`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -782,7 +799,7 @@ async function googleSearch(q) {
     pageSize: 7,
     locationRestriction: { rectangle: { low: { latitude: -18.3, longitude: 21.8 }, high: { latitude: -8.0, longitude: 33.9 } } },
   };
-  const res = await request(`${PLACES}/places:searchText`, {
+  const res = await placesRequest(`${PLACES}/places:searchText`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -821,7 +838,7 @@ async function placeDetails(id, session) {
   if (hit) return hit;
   const params = new URLSearchParams({ languageCode: "en", regionCode: "zm" });
   if (goodSession(session)) params.set("sessionToken", session);
-  const p = await request(`${PLACES}/places/${encodeURIComponent(placeId)}?${params}`, {
+  const p = await placesRequest(`${PLACES}/places/${encodeURIComponent(placeId)}?${params}`, {
     headers: { "X-Goog-Api-Key": process.env.GOOGLE_MAPS_API_KEY, "X-Goog-FieldMask": "id,formattedAddress,shortFormattedAddress,location,addressComponents" },
   });
   if (!p || !p.location) return null;
@@ -936,9 +953,11 @@ async function suggest(query, focus = null, session = null, { deep = false, cont
       try {
         out = await googleSuggest(q, focus, session);
       } catch (error) {
-        // Places not enabled for the key, quota reached...: a normal search.
+        // Places not enabled for the key, quota reached...: OpenStreetMap's
+        // search made for typing (near the map's pin), then a normal search.
         warn("google suggestions", error);
-        out = await geocode(q);
+        if (!backupOff()) out = await backup(q, { limit: 7, focus });
+        if (!out.length) out = await geocode(q);
       }
       if (!out.length && deep) out = await deepGoogle(q, area, focus, session);
     } else if (name !== "photon") {

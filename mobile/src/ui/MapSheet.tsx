@@ -23,7 +23,7 @@ export default function MapSheet({ point, onPoint, near, radiusKm, sheetHeight =
         <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} accessibilityRole="button" accessibilityLabel="Back" style={[st.round, st.shadow]}>
           <ChevronLeft size={22} color={C.ink} />
         </Pressable>
-        <View style={[st.search, st.shadow]}><PlaceSearch near={near} onPick={(p) => onPoint(p)} /></View>
+        <View style={[st.search, st.shadow]}><PlaceSearch near={near} focus={point} onPick={(p) => onPoint(p)} /></View>
       </View>
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={st.sheetWrap} pointerEvents="box-none">
         <View style={[st.sheet, { paddingBottom: insets.bottom + S.md }]}>

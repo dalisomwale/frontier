@@ -14,7 +14,7 @@ export default function PointPicker({ value, onChange, near, error }: Props) {
   const set = (p: Point, l?: string) => { setNote(""); setLabel(l || "Your position"); onChange(p, l); };
   return (
     <View>
-      <PlaceSearch near={near} onPick={set} />
+      <PlaceSearch near={near} focus={value} onPick={set} />
       <View style={{ borderRadius: R.lg, borderWidth: 1, borderColor: error ? "#F2B8B5" : C.line, backgroundColor: C.fill, padding: 14, gap: 10 }}>
         {value ? (
           <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>

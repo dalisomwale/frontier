@@ -19,42 +19,90 @@ export async function myPosition(): Promise<Point> {
   return { lat: pos.coords.latitude, lng: pos.coords.longitude };
 }
 
-export function PlaceSearch({ near, onPick }: { near?: string; onPick: (p: Point, label: string) => void }) {
+type Found = { label: string; name?: string; lat: number | null; lng: number | null; place_id?: string; approx?: boolean; found?: string };
+// One search session per place picked: Google bills the typing and the pick together.
+const newSession = () => `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
+
+// Suggestions while typing, near the map's pin (focus). When the quick
+// suggestions find nothing, a deeper search runs once the typing pauses,
+// in the district and province of the form (near).
+export function PlaceSearch({ near, focus, onPick }: { near?: string; focus?: Point | null; onPick: (p: Point, label: string) => void }) {
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
-  const [found, setFound] = useState<{ label: string; lat: number; lng: number }[]>([]);
+  const [found, setFound] = useState<Found[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const seq = useRef(0);
+  const session = useRef(newSession());
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
-  useEffect(() => {
+  const ask = async (text: string, deep: boolean) => {
+    const mine = ++seq.current;
+    const at = focus && inZambia(focus) ? focus : LUSAKA;
+    const params = new URLSearchParams({ q: text, mode: "suggest", session: session.current, lat: String(at.lat), lng: String(at.lng) });
+    if (deep) {
+      params.set("deep", "1");
+      if (near) params.set("area", near);
+    }
+    setBusy(true);
+    let rows: Found[] = [];
+    try {
+      const { data } = await api(null, `/api/geocode?${params}`);
+      rows = ((data || []) as Found[]).filter((r) => r && r.label && (r.place_id || (r.lat != null && r.lng != null && inZambia(r as Point)))).slice(0, 6);
+    } catch {
+      rows = [];
+    }
+    if (mine !== seq.current) return;
+    setFound(rows);
+    setBusy(false);
+    if (!rows.length && !deep && text.replace(/[^a-z0-9]/gi, "").length >= 4) timer.current = setTimeout(() => ask(text, true), 700);
+  };
+
+  const type = (value: string) => {
+    setQ(value);
     if (timer.current) clearTimeout(timer.current);
-    const text = q.trim();
-    if (text.length < 3) { setFound([]); return; }
-    timer.current = setTimeout(async () => {
+    seq.current++;
+    const text = value.trim();
+    if (text.length < 3) { setFound([]); setBusy(false); return; }
+    timer.current = setTimeout(() => ask(text, false), 300);
+  };
+
+  const pick = async (r: Found) => {
+    const label = r.name || r.label;
+    seq.current++;
+    setQ("");
+    setFound([]);
+    let point: Point | null = r.lat != null && r.lng != null ? { lat: r.lat, lng: r.lng } : null;
+    if (!point && r.place_id) {
+      const used = session.current;
+      session.current = newSession();
       setBusy(true);
       try {
-        const query = near ? `${text}, ${near}` : text;
-        const { data } = await api(null, `/api/geocode?q=${encodeURIComponent(query)}`);
-        setFound((data || []).filter((r: any) => r && inZambia(r)).slice(0, 5));
+        const { data } = await api(null, `/api/geocode/place?${new URLSearchParams({ id: r.place_id, session: used })}`);
+        if (data && inZambia(data)) point = { lat: data.lat, lng: data.lng };
       } catch {
-        setFound([]);
-      } finally {
-        setBusy(false);
+        point = null;
       }
-    }, 450);
-  }, [q, near]);
+      setBusy(false);
+    }
+    if (point) onPick(point, label);
+  };
 
+  const done = q.trim().length >= 3 && !busy;
   return (
     <View>
-      <Field placeholder="Search a place, e.g. Kabulonga" value={q} onChangeText={setQ} autoCorrect={false} accessibilityLabel="Search a place" />
+      <Field placeholder="Search a place, e.g. Kabulonga" value={q} onChangeText={type} autoCorrect={false} accessibilityLabel="Search a place" />
       {busy ? <ActivityIndicator color={C.green} style={{ marginVertical: 6 }} /> : null}
       {found.map((r, i) => (
-        <Pressable key={`${r.lat},${r.lng},${i}`} onPress={() => { onPick({ lat: r.lat, lng: r.lng }, r.label); setQ(""); setFound([]); }}
-          accessibilityRole="button" style={{ flexDirection: "row", gap: 10, alignItems: "center", paddingVertical: 10 }}>
+        <Pressable key={`${r.place_id || `${r.lat},${r.lng}`},${i}`} onPress={() => pick(r)}
+          accessibilityRole="button" style={{ flexDirection: "row", gap: 10, alignItems: "center", paddingVertical: 9 }}>
           <MapPin size={16} color={C.green} />
-          <Txt style={{ flex: 1, fontSize: 14 }} numberOfLines={2}>{r.label}</Txt>
+          <View style={{ flex: 1 }}>
+            <Txt style={{ fontSize: 14, fontFamily: F.semibold }} numberOfLines={1}>{r.name || r.label}</Txt>
+            <Small numberOfLines={1}>{r.approx && r.found ? `Closest match: ${r.found}` : r.label}</Small>
+          </View>
         </Pressable>
       ))}
-      {q.trim().length >= 3 && !busy && !found.length ? <Small style={{ marginBottom: 6 }}>No places found. Use your position or {`place the pin by hand`}.</Small> : null}
+      {done && !found.length ? <Small style={{ marginBottom: 6 }}>No places found. Use your position or place the pin by hand.</Small> : null}
     </View>
   );
 }
