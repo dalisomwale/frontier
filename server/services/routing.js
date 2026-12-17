@@ -77,7 +77,7 @@ async function requestOnce(url, options = {}) {
     }
     if (!res.ok) {
       const message = (body && (body.error?.message || body.error || body.message)) || raw.slice(0, 200) || `HTTP ${res.status}`;
-      throw new RoutingError(`Road-distance service error: ${typeof message === "string" ? message : JSON.stringify(message)}`, { noRoute: res.status === 404 });
+      throw new RoutingError(`Map service error (HTTP ${res.status}): ${typeof message === "string" ? message : JSON.stringify(message)}`, { noRoute: res.status === 404 });
     }
     return body;
   } catch (error) {
@@ -438,6 +438,12 @@ function fallbackOn() {
   if (/^(on|1|true|yes)$/i.test(v)) return true;
   return chosenGeocoder() !== "google";
 }
+// PLACE_SEARCH_FALLBACK=off set on purpose.
+const backupOff = () => /^(off|0|false|no)$/i.test(String(process.env.PLACE_SEARCH_FALLBACK || "").trim());
+// The backup is also used with Google when Google itself fails (key not
+// allowed to use the Places API, quota, outage): OpenStreetMap results then,
+// rather than none or "Zambia". Only PLACE_SEARCH_FALLBACK=off stops that.
+const rescueOn = (name, failed) => fallbackOn() || (name === "google" && failed && !backupOff());
 
 // The main geocoder's last failure, logged at most every 10 minutes so the
 // reason shows in the server log without flooding it.
@@ -445,7 +451,8 @@ const lastWarned = new Map();
 function warn(name, error, role = "main") {
   if (Date.now() - (lastWarned.get(name) || 0) < 10 * 60 * 1000) return;
   lastWarned.set(name, Date.now());
-  console.error(`Place search (${name}${role === "backup" ? ", backup" : ""}) failed${role === "main" && fallbackOn() ? ", using the OpenStreetMap backup" : ""}: ${error.message}`);
+  const rescued = role === "main" && rescueOn(String(name).startsWith("google") ? "google" : name, true);
+  console.error(`Place search (${name}${role === "backup" ? ", backup" : ""}) failed${rescued ? ", using the OpenStreetMap backup" : ""}: ${error.message}`);
 }
 const UA = "FrontierMarketplace/2.0 (marketplace.frontierfc.co.zm)";
 const BACKUP_TIMEOUT_MS = 6000;
@@ -510,6 +517,16 @@ async function backup(q, opts = {}) {
 const PLUS_CODE = /^[23456789CFGHJMPQRVWX]{2,8}\+[23456789CFGHJMPQRVWX]{0,3}(?:,\s*|\s+|$)/i;
 const noPlusCode = (s) => String(s || "").replace(PLUS_CODE, "").trim();
 
+const AREA_TYPES = new Set(["political", "country", "administrative_area_level_1", "administrative_area_level_2", "administrative_area_level_3", "locality", "sublocality", "sublocality_level_1", "sublocality_level_2", "neighborhood", "colloquial_area", "postal_code"]);
+// Google's address search answers a place it doesn't know with the area
+// around it ("Kabulonga Girls School" -> "Lusaka", "Manda Hil" -> "Zambia").
+// That area isn't what was searched unless its name was typed.
+function vague(r, q) {
+  if (!r.area) return false;
+  const first = noCountry(r.label).split(",")[0].trim().toLowerCase();
+  return !first || !String(q).toLowerCase().includes(first);
+}
+
 async function mainGeocode(name, q) {
   if (name === "ors") {
     const body = await request(`${ORS_BASE}/pelias/v1/search?${new URLSearchParams({ api_key: process.env.ORS_API_KEY, text: q, "boundary.country": "ZM", size: "6" })}`);
@@ -529,6 +546,8 @@ async function mainGeocode(name, q) {
         lat: r.geometry.location.lat,
         lng: r.geometry.location.lng,
         partial: Boolean(r.partial_match),
+        // Only an area (the country, a province, a town): see vague().
+        area: (r.types || []).length > 0 && r.types.every((t) => AREA_TYPES.has(t)),
         // The building itself (not just the street or area), and its number.
         precise: (r.types || []).some((t) => ["street_address", "premise", "subpremise"].includes(t)),
         number: part("street_number"),
@@ -589,25 +608,35 @@ async function geocode(query, { strict = false, loose = true } = {}) {
     }
   }
   let out = [];
+  let failed = false;
   if (name !== "photon") {
     try {
       out = (await mainGeocode(name, q)).filter((r) => r.label && validPoint(r)).map((r) => ({ ...r, name: String(r.label).replace(/,\s*Zambia$/i, ""), province: r.province || null, district: r.district || null }));
     } catch (error) {
-      if (strict || !fallbackOn()) throw error;
+      if (strict || !rescueOn(name, true)) throw error;
+      failed = true;
       warn(name, error);
     }
   }
   // Google: the address search knows streets and areas; farms, schools,
   // lodges, shops and misspelt names are found by its place search.
-  if (name === "google" && !strict && (!out.length || out.every((r) => r.partial))) {
+  const weak = (r) => r.partial || vague(r, q);
+  if (name === "google" && !strict && (!out.length || out.every(weak))) {
     try {
       const found = await googleSearch(q);
       if (found.length) out = found;
     } catch (error) {
+      failed = true;
       warn("google place search", error);
     }
   }
-  if (!out.length && fallbackOn()) out = await backup(q);
+  if ((!out.length || (name === "google" && !strict && out.every(weak))) && rescueOn(name, failed)) {
+    const osm = await backup(q);
+    if (osm.length) out = osm;
+  }
+  // Still only the area around it: the pin goes there, and the address
+  // keeps what was typed (approx: the person drags the pin to the place).
+  if (name === "google" && !strict) out = out.map((r) => (vague(r, q) ? { ...r, name: noCountry(q), approx: true, found: noCountry(r.label) } : r));
   // Not found as typed: the street without the plot number, and so on. These
   // results are marked approx (with the plot part, to show the person).
   if (!out.length && !strict && loose) {
@@ -950,6 +979,7 @@ async function reverse(point) {
     return parts.length ? { label: [...new Set(parts)].join(", "), road: road || null, area: area || null, district, province } : null;
   };
   let out = null;
+  let failed = false;
   if (google) {
     // Google Geocoding, the most precise result first (a street address, a
     // road, then the area).
@@ -975,10 +1005,11 @@ async function reverse(point) {
         state: all("administrative_area_level_1"),
       });
     } catch (error) {
+      failed = true;
       warn("google reverse", error, "backup");
     }
     if (out) remember(k, out);
-    if (out || !fallbackOn()) return out;
+    if (out || !rescueOn("google", failed)) return out;
   }
   try {
     const base = String(process.env.PHOTON_URL || "https://photon.komoot.io").replace(/\/+$/, "");
@@ -1006,4 +1037,4 @@ async function reverse(point) {
   return out;
 }
 
-module.exports = { provider, enabled, problem, route, matrix, fastest, estimateKm, RoutingError, decodePolyline, validPoint, geocode, geocoderName, fallbackOn, suggest, placeDetails, photon, osmSearch, reverse, splitDetail };
+module.exports = { provider, enabled, problem, route, matrix, fastest, estimateKm, RoutingError, decodePolyline, validPoint, geocode, geocoderName, fallbackOn, suggest, placeDetails, googleSuggest, googleSearch, photon, osmSearch, reverse, splitDetail };
