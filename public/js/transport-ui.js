@@ -47,7 +47,7 @@ async function trMapConfig() {
     try {
       trMapCfg = (await apiRequest("/api/map-config")).data;
     } catch {
-      trMapCfg = { tiles: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", attribution: "&copy; OpenStreetMap contributors" };
+      trMapCfg = { google: null };
     }
   }
   return trMapCfg;
@@ -90,13 +90,22 @@ async function trBaseMap(el, { center = ZAMBIA_CENTER, zoom = 6, scroll = false 
     return null;
   }
   const map = L.map(el, { scrollWheelZoom: scroll, attributionControl: true });
-  // Only the map data's credit (required: Google / OpenStreetMap); no
-  // "Leaflet" credit for the map library (its licence doesn't ask for one).
+  // Only the map data's credit (required by Google); no "Leaflet" credit
+  // for the map library (its licence doesn't ask for one).
   map.attributionControl.setPrefix(false);
   map.setView(center, zoom);
-  const osm = () => L.tileLayer(cfg.tiles, { attribution: cfg.attribution, maxZoom: 19 }).addTo(map);
-  if (cfg.google && cfg.google.key) trGoogleBase(map, cfg.google.key, osm);
-  else osm();
+  // Google's map couldn't load: say so on the map (the pin still works).
+  const noMap = () => {
+    const note = L.control({ position: "topright" });
+    note.onAdd = () => {
+      const d = L.DomUtil.create("div", "tr-map-note");
+      d.textContent = "The map couldn't load. Refresh the page to try again.";
+      return d;
+    };
+    note.addTo(map);
+  };
+  if (cfg.google && cfg.google.key) trGoogleBase(map, cfg.google.key, noMap);
+  else noMap();
   // Maps inside views that were hidden while building need a size check,
   // and so does any map whose box changes size later (layout, rotation).
   setTimeout(() => map.invalidateSize(), 60);
@@ -115,7 +124,7 @@ async function trBaseMap(el, { center = ZAMBIA_CENTER, zoom = 6, scroll = false 
 // (Google's last about two weeks) so pages don't ask for a new one each
 // time. Google's rules: its logo at the bottom left and the copyright line
 // for what is in view. If Google's map can't load (key, quota, network),
-// fallback() shows the OpenStreetMap one instead.
+// fallback() says so on the map.
 const trGoogleSessions = {};
 const trHiDpi = () => (window.devicePixelRatio || 1) > 1.5;
 function trGoogleSession(key, type, { fresh = false } = {}) {
@@ -199,7 +208,7 @@ function trGoogleBase(map, key, fallback) {
   const giveUp = (why) => {
     if (gaveUp) return;
     gaveUp = true;
-    if (window.console) console.warn(`Google map unavailable, using OpenStreetMap: ${why}`);
+    if (window.console) console.warn(`Google map unavailable: ${why}`);
     if (layer) layer.remove();
     logo.remove();
     switcher.remove();
@@ -1000,8 +1009,7 @@ function trDistrictField(input, province, { onPick } = {}) {
   };
 }
 
-// Address suggestions while typing (Google Places, or OpenRouteService /
-// OpenStreetMap search). Picking one fills the address and calls
+// Address suggestions while typing (Google Places). Picking one fills the address and calls
 // onPick({ label, name, lat, lng, province, district }) so the page can move
 // the map pin and fill the province and district (lat is null when the
 // place couldn't be looked up). near(): a point to favour (the map pin).

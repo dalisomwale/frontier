@@ -30,24 +30,13 @@ if (isProduction && (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.l
 app.set("trust proxy", Number(process.env.TRUST_PROXY ?? 1));
 app.disable("x-powered-by");
 
-// Map tiles for the transport maps (delivery point, tracking). OpenStreetMap
-// by default; MAP_TILE_URL can point at another tile service.
-const MAP_TILES = process.env.MAP_TILE_URL || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-const MAP_ATTRIBUTION = process.env.MAP_TILE_ATTRIBUTION || '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
-// Google's map and satellite view (Map Tiles API) when a browser key is set:
-// GOOGLE_MAPS_BROWSER_KEY, restricted in Google Cloud to this site's address
-// and the Map Tiles API. It is sent to browsers (that is how it is used), so
-// it must never be the server key. MAP_PROVIDER=osm keeps OpenStreetMap.
-const GOOGLE_BROWSER_KEY = /^osm$/i.test(String(process.env.MAP_PROVIDER || "").trim()) ? "" : String(process.env.GOOGLE_MAPS_BROWSER_KEY || "").trim();
+// The transport maps (delivery point, tracking) are Google's (Map Tiles API),
+// with the browser key: GOOGLE_MAPS_BROWSER_KEY, restricted in Google Cloud to
+// this site's address and the Map Tiles API. It is sent to browsers (that is
+// how it is used), so it must never be the server key. Without it the pin is
+// placed by hand on a blank map.
+const GOOGLE_BROWSER_KEY = String(process.env.GOOGLE_MAPS_BROWSER_KEY || "").trim();
 const GOOGLE_TILES = "https://tile.googleapis.com";
-const MAP_TILE_ORIGIN = (() => {
-  try {
-    const u = new URL(MAP_TILES.replace(/\{[a-z]\}/gi, "0"));
-    return MAP_TILES.includes("{s}.") ? `${u.protocol}//*.${u.host.split(".").slice(1).join(".")}` : u.origin;
-  } catch {
-    return "https://tile.openstreetmap.org";
-  }
-})();
 
 // ---------------------------------------------------------------------------
 // Security headers. Styles are a prebuilt Tailwind file (public/css/
@@ -61,7 +50,7 @@ app.use(
         "script-src": ["'self'", "'unsafe-inline'"],
         "script-src-attr": ["'unsafe-inline'"],
         "style-src": ["'self'", "'unsafe-inline'"],
-        "img-src": ["'self'", "data:", "blob:", "https://images.unsplash.com", MAP_TILE_ORIGIN, ...(GOOGLE_BROWSER_KEY ? [GOOGLE_TILES] : [])],
+        "img-src": ["'self'", "data:", "blob:", "https://images.unsplash.com", ...(GOOGLE_BROWSER_KEY ? [GOOGLE_TILES] : [])],
         // Google: map tiles, and the Geolocation API (an approximate position
         // when the device can't give one).
         "connect-src": ["'self'", ...(GOOGLE_BROWSER_KEY ? [GOOGLE_TILES, "https://www.googleapis.com"] : [])],
@@ -72,8 +61,7 @@ app.use(
     },
     crossOriginEmbedderPolicy: false,
     // Other sites get only our origin, never the page address (which can hold
-    // order and delivery links). OpenStreetMap's tile servers need the origin:
-    // without it they serve an "Access blocked" image instead of the map.
+    // order and delivery links). Google's browser key checks the origin.
     referrerPolicy: { policy: "strict-origin-when-cross-origin" },
   }),
 );
@@ -379,8 +367,6 @@ app.get("/api/map-config", (req, res) => {
   res.json({
     success: true,
     data: {
-      tiles: MAP_TILES,
-      attribution: MAP_ATTRIBUTION,
       search: Boolean(require("./services/routing").geocoderName()),
       google: GOOGLE_BROWSER_KEY ? { key: GOOGLE_BROWSER_KEY } : null,
     },
