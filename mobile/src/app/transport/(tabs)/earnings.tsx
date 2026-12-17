@@ -31,14 +31,14 @@ export default function Earnings() {
       {error ? <ErrorNote message={error} onRetry={load} /> : null}
       {!sum ? <Loading /> : (
         <>
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            <Stat label="Earned" value={compactKwacha(Number(sum.paid) + Number(sum.owed))} />
+          <View style={{ flexDirection: "row", gap: 12 }}>
+            <Stat dark label="Earned" value={compactKwacha(Number(sum.paid) + Number(sum.owed))} />
             <Stat label="To be paid" value={compactKwacha(sum.owed)} />
           </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: C.fill, borderRadius: R.lg, padding: 14, marginTop: 10 }}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: C.fill, borderRadius: R.lg, padding: 14, marginTop: 12 }}
             accessible accessibilityLabel={sum.ratings ? `Rated ${Number(sum.rating).toFixed(1)} out of 5 by ${sum.ratings} buyers` : "No ratings yet"}>
             <View style={{ flexDirection: "row", gap: 3 }}>
-              {[1, 2, 3, 4, 5].map((i) => <Star key={i} size={17} color="#D97706" fill={i <= stars ? "#D97706" : "transparent"} />)}
+              {[1, 2, 3, 4, 5].map((i) => <Star key={i} size={17} color={C.dot} fill={i <= stars ? C.dot : "transparent"} />)}
             </View>
             <Text style={{ fontFamily: F.bold, fontSize: 15, color: C.ink }}>{sum.ratings ? Number(sum.rating).toFixed(1) : "–"}</Text>
             <Small>{sum.ratings ? `from ${sum.ratings} buyer${sum.ratings === 1 ? "" : "s"}` : "No ratings yet"}</Small>

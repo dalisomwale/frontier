@@ -23,6 +23,7 @@ export default function OrderTracking() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState("");
+  const [rating, setRating] = useState<any>(null); // can the buyer rate this purchase?
 
   const load = useCallback(async () => {
     setError("");
@@ -30,6 +31,7 @@ export default function OrderTracking() {
       const { data } = await api<Order>("buyer", `/api/buyer/orders/${id}`);
       setO(data);
       if (data.transport) setD((await api("buyer", `/api/buyer/deliveries/${data.transport.id}`)).data);
+      if (data.checkout_id) api("buyer", `/api/buyer/checkouts/${data.checkout_id}/rating`).then((r) => setRating(r.data)).catch(() => null);
     } catch (e: any) {
       setError(e.message);
     }
@@ -89,6 +91,10 @@ export default function OrderTracking() {
         </>
       ) : o.stage === "unpaid" && payToken ? (
         <Button title="Pay now" onPress={() => router.push({ pathname: "/shop/pay/[id]", params: { id: String(o.checkout_id), token: payToken } })} />
+      ) : rating?.eligible && !rating.rated ? (
+        <Button title="Rate your order" onPress={() => router.push({ pathname: "/shop/rate/[id]", params: { id: String(o.checkout_id), title: `${o.title} × ${o.quantity}`, ...(d?.can?.rate_provider ? { delivery: String(d.id) } : {}) } })} />
+      ) : d && !["completed", "cancelled", "refunded", "refund_pending", "pending_payment"].includes(d.status) ? (
+        <Button title="Follow your delivery" onPress={() => router.push({ pathname: "/shop/delivery/[id]", params: { id: String(d.id), title: `${o.title} × ${o.quantity}` } })} />
       ) : null}
     >
       <View style={st.bar}>
@@ -110,9 +116,11 @@ export default function OrderTracking() {
 
       {code ? (
         <View style={st.code}>
-          <Small>Your delivery code</Small>
+          <View style={{ flex: 1 }}>
+            <Small style={{ color: C.text }}>Your delivery code</Small>
+            <Small style={{ color: C.text }}>Give it to the driver once you’ve checked the goods</Small>
+          </View>
           <Text style={st.codeText} accessibilityLabel={`Delivery code ${code.split("").join(" ")}`}>{code}</Text>
-          <Small>Give it to the driver once the animals have arrived and you've checked them.</Small>
         </View>
       ) : null}
 
@@ -150,9 +158,9 @@ function Line({ label, value }: { label: string; value: string }) {
 
 const st = StyleSheet.create({
   bar: { flexDirection: "row", gap: 4, marginTop: S.sm },
-  seg: { height: 4, borderRadius: 2, backgroundColor: "#DDE3D8" },
+  seg: { height: 4, borderRadius: 2, backgroundColor: C.fill },
   segLabel: { fontFamily: F.medium, fontSize: 11.5, color: C.muted, marginTop: 6 },
-  code: { marginTop: S.xl, backgroundColor: C.fill, borderRadius: R.lg, padding: S.lg, gap: 4 },
-  codeText: { fontFamily: F.heavy, fontSize: 34, letterSpacing: 8, color: C.ink },
+  code: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: S.xl, backgroundColor: "#fff", borderWidth: 1, borderColor: C.border, borderRadius: R.lg, paddingHorizontal: 18, paddingVertical: 16 },
+  codeText: { fontFamily: F.heavy, fontSize: 30, letterSpacing: 6, color: C.ink },
   line: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
 });

@@ -60,7 +60,7 @@ export default function Listing() {
   return (
     <View style={{ flex: 1, backgroundColor: C.page }}>
       <ScrollView contentContainerStyle={{ paddingBottom: 140 }}>
-        <View style={{ width, height: width * 0.82, backgroundColor: C.fill }}>
+        <View style={{ width, height: width * 1.17, backgroundColor: C.fill }}>
           {photos.length ? (
             <FlatList
               data={photos}
@@ -70,7 +70,7 @@ export default function Listing() {
               keyExtractor={(p, i) => `${p.image_path}${i}`}
               onMomentumScrollEnd={(e) => setPhoto(Math.round(e.nativeEvent.contentOffset.x / width))}
               renderItem={({ item }) => (
-                <Image source={{ uri: fileUrl(item.image_path) }} placeholder={{ uri: fileUrl(item.thumb_path) }} style={{ width, height: width * 0.82 }} contentFit="cover" transition={150} accessibilityLabel={l.title} />
+                <Image source={{ uri: fileUrl(item.image_path) }} placeholder={{ uri: fileUrl(item.thumb_path) }} style={{ width, height: width * 1.17 }} contentFit="cover" transition={150} accessibilityLabel={l.title} />
               )}
             />
           ) : null}
@@ -88,7 +88,7 @@ export default function Listing() {
         </View>
 
         <View style={{ paddingHorizontal: S.gutter, paddingTop: S.xl }}>
-          <H1>{l.title}</H1>
+          <H1 style={{ fontSize: 33, lineHeight: 39 }}>{l.title}</H1>
           {facts ? <Small style={{ marginTop: 6 }}>{facts}</Small> : null}
           <View style={{ flexDirection: "row", alignItems: "baseline", gap: 6, marginTop: S.md }}>
             <Text style={st.price}>{l.price ? kwacha(l.price) : "Price on request"}</Text>
@@ -137,10 +137,10 @@ export default function Listing() {
 
 const st = StyleSheet.create({
   overlay: { position: "absolute", left: S.gutter, right: S.gutter, flexDirection: "row", justifyContent: "space-between" },
-  round: { width: 40, height: 40, borderRadius: 20, backgroundColor: "#fff", alignItems: "center", justifyContent: "center" },
+  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: "#fff", alignItems: "center", justifyContent: "center" },
   dots: { position: "absolute", bottom: 12, alignSelf: "center", flexDirection: "row", gap: 5 },
   pdot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.55)" },
-  price: { fontFamily: F.heavy, fontSize: 24, color: C.green },
+  price: { fontFamily: F.heavy, fontSize: 26, color: C.green },
   verified: { flexDirection: "row", gap: 6, alignItems: "center", marginTop: S.md, alignSelf: "flex-start", backgroundColor: C.greenSoft, borderRadius: R.pill, paddingHorizontal: 10, paddingVertical: 5 },
   verifiedText: { fontFamily: F.bold, fontSize: 12.5, color: C.green },
   qtyRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: S.xl },
@@ -148,5 +148,5 @@ const st = StyleSheet.create({
   stepBtn: { width: 42, height: 42, alignItems: "center", justifyContent: "center" },
   qty: { minWidth: 32, textAlign: "center", fontFamily: F.bold, fontSize: 16, color: C.ink },
   detail: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
-  bar: { position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", gap: 10, alignItems: "center", paddingHorizontal: S.gutter, paddingTop: 12, backgroundColor: C.page, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line },
+  bar: { position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", gap: 10, alignItems: "center", paddingHorizontal: S.gutter, paddingTop: 12, backgroundColor: C.page },
 });

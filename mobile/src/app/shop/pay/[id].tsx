@@ -6,11 +6,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import { CircleCheck, CircleX, CreditCard, Smartphone } from "lucide-react-native";
+import { Check, CreditCard, Smartphone, X } from "lucide-react-native";
 import { api, ApiError } from "@/lib/api";
 import { kwacha } from "@/lib/format";
-import { Button, ErrorNote, Field, H1, LinkText, Options, Screen, Small } from "@/ui/kit";
-import { C, S } from "@/ui/theme";
+import { Button, ErrorNote, Field, H1, HeroIcon, LinkText, Options, Screen, Small } from "@/ui/kit";
+import { PayLogo, PAY_NAMES } from "@/ui/PayTiles";
+import { C, F, S } from "@/ui/theme";
 
 const OPERATOR: Record<string, string> = { airtel: "Airtel", mtn: "MTN", zamtel: "Zamtel" };
 
@@ -115,27 +116,46 @@ export default function Pay() {
           )}
           <View style={{ alignItems: "center", paddingVertical: 6 }}><LinkText title="Change payment method" tone="muted" onPress={() => setChanging(true)} /></View>
         </>
-      ) : v ? <Button title="View my orders" onPress={close} /> : null}
+      ) : v ? (
+        <>
+          {paid && v.delivery_option === "transport"
+            ? <Button title="Follow your delivery" onPress={() => (v.transport?.[0]
+              ? router.replace({ pathname: "/shop/delivery/[id]", params: { id: String(v.transport[0].id), title: v.items?.[0] ? `${v.items[0].title} × ${v.items[0].quantity}` : "" } })
+              : router.replace(`/shop/order/${p.id}`))} />
+            : <Button title="View my orders" onPress={close} />}
+          <View style={{ alignItems: "center", paddingVertical: 6 }}><LinkText title="Back to listings" tone="muted" onPress={() => router.replace("/shop")} /></View>
+        </>
+      ) : null}
     >
       <View style={st.center}>
         {error && !v ? <ErrorNote message={error} /> : null}
-        <View style={[st.circle, paid && { backgroundColor: C.greenSoft }, failed && { backgroundColor: C.redSoft }]}>
-          {paid ? <CircleCheck size={40} color={C.green} /> : failed ? <CircleX size={40} color={C.redText} /> : isCard ? <CreditCard size={36} color={C.green} /> : <Smartphone size={36} color={C.green} />}
+        {/* 12 Check your phone (gold), 13 Payment received (green). */}
+        <HeroIcon tone={paid ? "green" : failed ? "red" : "gold"}>
+          {paid ? <Check size={38} color="#fff" strokeWidth={2.6} /> : failed ? <X size={36} color={C.redText} /> : isCard ? <CreditCard size={34} color={C.ink} /> : <Smartphone size={34} color={C.ink} />}
+        </HeroIcon>
+        <View style={{ marginTop: S.xl }}>
+          <H1 center style={{ fontSize: 30, lineHeight: 36 }}>
+            {!v ? "One moment" : paid ? "Payment received" : offline ? "Order received" : failed ? "Payment didn't go through" : isCard ? "Pay by card" : "Check your phone"}
+          </H1>
         </View>
-        <H1 style={{ textAlign: "center", marginTop: S.xl }}>
-          {!v ? "One moment" : paid ? "Paid" : offline ? "Order received" : failed ? "Payment didn't go through" : isCard ? "Pay by card" : "Check your phone"}
-        </H1>
-        <Small style={{ textAlign: "center", marginTop: 8, fontSize: 14 }}>
-          {!v ? "" : paid ? `Thank you. ${v.reference} is paid; the seller is getting it ready.`
+        <Small style={st.sub}>
+          {!v ? "" : paid ? [kwacha(v.total), v.method === "card" ? "Card" : PAY_NAMES[v.operator_key] || v.operator].filter(Boolean).join(" · ")
             : offline ? `${v.reference}: Frontier will contact you to arrange payment.`
             : failed ? (v.failure || "The payment was declined or timed out.")
             : isCard ? `Finish paying ${kwacha(v.total)} on the card page.`
-            : `Enter your PIN to pay ${kwacha(v.total)}${v.phone ? ` from ${v.phone}` : ""}`}
+            : `Enter your PIN to pay ${kwacha(v.total)}`}
         </Small>
+        {paid ? <Small style={{ marginTop: S.lg }}>Ref {v.reference}</Small> : null}
+        {v && !paid && !failed && !offline && !isCard && (v.operator_key || operator) ? (
+          <View style={st.payPill}>
+            <PayLogo kind={v.operator_key || operator} size={18} />
+            <Text style={st.payPillText}>{PAY_NAMES[v.operator_key || operator] || v.operator}{v.phone ? ` · ${v.phone}` : ""}</Text>
+          </View>
+        ) : null}
         {v && !paid && !failed && !offline ? (
           <View style={st.dots}>{[0, 1, 2].map((i) => <View key={i} style={[st.dot, i === dot && { backgroundColor: C.green }]} />)}</View>
         ) : null}
-        {v?.checking ? <Small style={{ textAlign: "center", marginTop: S.lg }}>Still waiting for the network's answer. Frontier is checking it.</Small> : null}
+        {v?.checking ? <Small style={{ textAlign: "center", marginTop: S.lg }}>Still waiting for the network’s answer. Frontier is checking it.</Small> : null}
         {error && v ? <ErrorNote message={error} /> : null}
       </View>
     </Screen>
@@ -144,7 +164,9 @@ export default function Pay() {
 
 const st = StyleSheet.create({
   center: { alignItems: "center", paddingTop: 72 },
-  circle: { width: 104, height: 104, borderRadius: 52, backgroundColor: C.tint, alignItems: "center", justifyContent: "center" },
-  dots: { flexDirection: "row", gap: 6, marginTop: S.lg },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: "#B9C7B3" },
+  sub: { textAlign: "center", marginTop: 4, fontSize: 14, color: C.text },
+  payPill: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: S.lg, backgroundColor: "#fff", borderWidth: 1, borderColor: C.border, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
+  payPillText: { fontFamily: F.semibold, fontSize: 13, color: C.ink },
+  dots: { flexDirection: "row", gap: 6, marginTop: S.xl },
+  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: "#C9D6C3" },
 });

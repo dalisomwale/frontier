@@ -1,7 +1,7 @@
 // Transport 01 Requests: new delivery requests (from, to, what, how far,
 // what you earn) with Decline / Accept; the Online switch; recent requests.
 import { useCallback, useState } from "react";
-import { Pressable, StyleSheet, Switch, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { Image } from "expo-image";
 import { Truck } from "lucide-react-native";
@@ -9,9 +9,9 @@ import { api, ApiError } from "@/lib/api";
 import { kwacha, timeAgo } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { useProvider } from "@/lib/transport";
-import { Button, Card, Empty, ErrorNote, H1, Label, Loading, Note, Row, Screen, Small } from "@/ui/kit";
+import { Button, Card, Empty, ErrorNote, H1, Label, Loading, Note, Row, Screen, Small, Toggle } from "@/ui/kit";
 import Select from "@/ui/Select";
-import { C, F, R, S } from "@/ui/theme";
+import { C, F, S } from "@/ui/theme";
 
 const OUTCOME: Record<string, string> = { accepted: "Accepted", declined: "Declined", reassigned: "Given to another provider", taken: "Taken by another provider", closed: "No longer needed" };
 
@@ -100,15 +100,15 @@ export default function Requests() {
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <View style={[st.dot, { backgroundColor: me.is_available ? C.online : C.faint }]} />
             <Text style={[st.online, !me.is_available && { color: C.muted }]}>{me.is_available ? "Online" : "Offline"}</Text>
-            <Switch value={Boolean(me.is_available)} onValueChange={setOnline} trackColor={{ true: C.green, false: "#D5DBD0" }} thumbColor="#fff" accessibilityLabel="Take new requests" />
+            <Toggle value={Boolean(me.is_available)} onChange={setOnline} label="Take new requests" />
           </View>
         ) : null}
       </View>
       <H1 style={{ marginTop: S.lg, marginBottom: S.lg }}>Requests</H1>
       {error ? <ErrorNote message={error} /> : null}
-      {me.status === "pending" ? <Note tone="warn">Frontier is checking your registration. Requests start once you're approved.</Note> : null}
+      {me.status === "pending" ? <Note tone="warn">Frontier is checking your registration. Requests start once you’re approved.</Note> : null}
       {me.status === "rejected" || me.status === "suspended" ? <Note tone="bad">{me.admin_note || "Your account can't take requests right now. Contact Frontier."}</Note> : null}
-      {approved && !driver && !me.is_available ? <Note>You're offline. Switch on to get new requests.</Note> : null}
+      {approved && !driver && !me.is_available ? <Note>You’re offline. Switch on to get new requests.</Note> : null}
 
       {!items ? <Loading /> : !items.length ? (
         approved ? <Empty title="No new requests" text="New delivery requests near you appear here." /> : null
@@ -162,7 +162,7 @@ const st = StyleSheet.create({
   leg: { flexDirection: "row", alignItems: "center", gap: 10 },
   fromDot: { width: 13, height: 13, borderRadius: 7, borderWidth: 2.5, borderColor: C.green, backgroundColor: "#fff" },
   toDot: { width: 13, height: 13, borderRadius: 7, backgroundColor: C.green },
-  stem: { width: 1.5, height: 16, backgroundColor: "#C9D3C4", marginLeft: 6, marginVertical: 3 },
+  stem: { width: 1.5, height: 16, backgroundColor: C.border, marginLeft: 6, marginVertical: 3 },
   place: { fontFamily: F.bold, fontSize: 15.5, color: C.ink, flex: 1 },
   meta: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: S.md },
   earn: { fontFamily: F.bold, fontSize: 14, color: C.green },

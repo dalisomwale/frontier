@@ -1,8 +1,9 @@
-// Charts in the design's style: tall rounded bars (the latest dark green,
-// the rest pale), and labelled progress bars ("How buyers pay").
+// Charts in the design's style: tall rounded bars (the latest in the green
+// gradient, the rest pale), and labelled progress bars ("How buyers pay").
 import { StyleSheet, Text, View } from "react-native";
 import { Small } from "./kit";
 import { C, F } from "./theme";
+import { Grad } from "./Gradient";
 
 export function ColumnChart({ values, labels, height = 150, format, empty = "Nothing yet." }: { values: number[]; labels?: string[]; height?: number; format?: (n: number) => string; empty?: string }) {
   const max = Math.max(0, ...values);
@@ -21,7 +22,9 @@ export function ColumnChart({ values, labels, height = 150, format, empty = "Not
       <View style={[st.cols, { height }]}>
         {groups.map((v, i) => (
           <View key={i} style={st.colWrap}>
-            <View style={[st.col, { height: Math.max(4, (v / gmax) * height), backgroundColor: i === groups.length - 1 ? C.green : "#CFE0C9" }]} />
+            {i === groups.length - 1
+              ? <Grad name="barLatest" vertical style={[st.col, { height: Math.max(4, (v / gmax) * height) }]} />
+              : <View style={[st.col, { height: Math.max(4, (v / gmax) * height), backgroundColor: "#D9E8D2" }]} />}
           </View>
         ))}
       </View>
@@ -48,7 +51,7 @@ export function BarList({ items, empty = "Nothing yet." }: { items: { label: str
               <Text style={st.barLabel}>{x.label}</Text>
               <Text style={st.barValue}>{x.text || `${pct}%`}</Text>
             </View>
-            <View style={st.track}><View style={[st.fill, { width: `${Math.max(2, pct)}%` }]} /></View>
+            <View style={st.track}><Grad name="button" style={[st.fill, { width: `${Math.max(2, pct)}%` }]} /></View>
           </View>
         );
       })}
@@ -64,6 +67,6 @@ const st = StyleSheet.create({
   axis: { fontSize: 11 },
   barLabel: { fontFamily: F.medium, fontSize: 13.5, color: C.ink },
   barValue: { fontFamily: F.bold, fontSize: 13.5, color: C.ink },
-  track: { height: 8, borderRadius: 4, backgroundColor: "#EEF1EA", overflow: "hidden" },
-  fill: { height: 8, borderRadius: 4, backgroundColor: C.green },
+  track: { height: 8, borderRadius: 4, backgroundColor: C.fill, overflow: "hidden" },
+  fill: { height: 8, borderRadius: 4 },
 });

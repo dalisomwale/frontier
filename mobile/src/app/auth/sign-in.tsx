@@ -1,7 +1,7 @@
 // 01 Sign in: one screen for buyers, sellers and transporters (drivers sign
 // in with their phone number and code).
 import { useRef, useState } from "react";
-import { TextInput, TextInputInstance, View } from "react-native";
+import { TextInputInstance, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Image } from "expo-image";
 import { ApiError } from "@/lib/api";
@@ -51,8 +51,8 @@ export default function SignIn() {
         </>
       }
     >
-      <Image source={require("../../../assets/logo-mark.png")} style={{ width: 52, height: 52, borderRadius: 26, marginTop: S.xl }} accessibilityLabel="Frontier" />
-      <H1 style={{ marginTop: S.lg, marginBottom: S.xl }}>Welcome back</H1>
+      <Image source={require("../../../assets/logo-mark.png")} style={{ width: 56, height: 56, borderRadius: 28, marginTop: S.xxl + S.xl }} accessibilityLabel="Frontier" />
+      <H1 style={{ marginTop: S.xl, marginBottom: S.lg }}>Welcome back</H1>
       {message ? <ErrorNote message={message} /> : null}
       <Field
         placeholder="Email or phone"

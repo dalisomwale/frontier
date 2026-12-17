@@ -109,14 +109,14 @@ export default function Driver() {
           )}
         </Card>
       ) : null}
-      {!isNew && !d.is_active ? <Note tone="warn">Switched off: this driver can't sign in.</Note> : null}
+      {!isNew && !d.is_active ? <Note tone="warn">Switched off: this driver can’t sign in.</Note> : null}
       <Field placeholder="Full name" value={f.name} onChangeText={(t) => setF((x) => ({ ...x, name: t }))} error={errors.name} />
       <Field placeholder="Phone number" value={f.phone} onChangeText={(t) => setF((x) => ({ ...x, phone: t }))} keyboardType="phone-pad" error={errors.phone} />
       <Field placeholder="Driver's licence number (optional)" value={f.licence_number} onChangeText={(t) => setF((x) => ({ ...x, licence_number: t }))} error={errors.licence_number} />
       <Select placeholder="Their vehicle" title="Their vehicle" value={f.vehicle_id} error={errors.vehicle_id}
         options={[{ value: "", label: "No vehicle yet" }, ...vehicles.map((v) => ({ value: String(v.id), label: `${v.registration} · ${v.vehicle_type}`, hint: v.driver_name && v.driver_name !== d?.name ? `Driven by ${v.driver_name}` : v.size_label }))]}
         onChange={(v) => setF((x) => ({ ...x, vehicle_id: v }))} />
-      <Label style={{ marginTop: S.md, marginBottom: 8 }}>Their NRC and driver's licence</Label>
+      <Label style={{ marginTop: S.md, marginBottom: 8 }}>Their NRC and driver’s licence</Label>
       {(d?.documents || []).length ? <Small style={{ marginBottom: 8 }}>On file: {d.documents.map((x: any) => x.type_label).join(", ")}</Small> : null}
       <DocPicker docs={docs} onChange={setDocs} types={docTypes} defaultType="nrc" />
     </Screen>

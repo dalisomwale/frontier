@@ -7,7 +7,7 @@ import { api, ApiError, appendFile, fileUrl } from "@/lib/api";
 import { Button, ErrorNote, Field, Label, LinkText, Loading, Note, Screen } from "@/ui/kit";
 import DocPicker, { Doc } from "@/ui/DocPicker";
 import PhotoSlots, { Photo } from "@/ui/PhotoSlots";
-import Select from "@/ui/Select";
+import SizeCards, { SizeRow } from "@/ui/SizeCards";
 import { S } from "@/ui/theme";
 
 export default function Vehicle() {
@@ -22,6 +22,7 @@ export default function Vehicle() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState(false);
 
   useEffect(() => {
     api("transport", "/api/transport/vehicles").then((res: any) => {
@@ -74,10 +75,20 @@ export default function Vehicle() {
 
   if (!isNew && !v) return <Screen back="back" title="Vehicle">{message ? <ErrorNote message={message} /> : <Loading />}</Screen>;
 
+  // Transport 17 Vehicle size: a step of its own, back to the form after.
+  if (picking) {
+    return (
+      <Screen back="back" onBack={() => setPicking(false)} title="Vehicle size" subtitle="Pick the size closest to your vehicle"
+        footer={<Button title="Continue" onPress={() => setPicking(false)} disabled={!f.size_class} />}>
+        <SizeCards options={sizes} value={f.size_class} onChange={(k) => setF((x) => ({ ...x, size_class: k }))} />
+      </Screen>
+    );
+  }
+
   return (
-    <Screen back="back" title={isNew ? "Add vehicle" : v.vehicle_type}
+    <Screen back={isNew ? "close" : "back"} title={isNew ? "Add vehicle" : v.vehicle_type}
       footer={<>
-        <Button title={isNew ? "Add vehicle" : "Save vehicle"} onPress={save} loading={busy} />
+        <Button title="Save vehicle" onPress={save} loading={busy} />
         {!isNew ? (
           <View style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 6 }}>
             <LinkText title={v.status === "active" ? "Switch off" : "Switch on"} onPress={toggle} />
@@ -87,14 +98,13 @@ export default function Vehicle() {
       </>}>
       {message ? <ErrorNote message={message} /> : null}
       {v?.busy_booking ? <Note>On delivery {v.busy_booking.reference || ""} now.</Note> : null}
-      <Field placeholder="Vehicle name, e.g. Isuzu FTR" value={f.vehicle_type} onChangeText={(t) => setF((x) => ({ ...x, vehicle_type: t }))} error={errors.vehicle_type} />
-      <Field placeholder="Registration number" value={f.registration} onChangeText={(t) => setF((x) => ({ ...x, registration: t.toUpperCase() }))} autoCapitalize="characters" error={errors.registration} />
-      <Select placeholder="Vehicle size" title="Vehicle size" value={f.size_class} error={errors.size_class}
-        options={sizes.map((s) => ({ value: s.key, label: s.label, hint: s.range }))} onChange={(val) => setF((x) => ({ ...x, size_class: val }))} />
-      <Label style={{ marginTop: S.md, marginBottom: 8 }}>{isNew ? "Photos (1 to 4)" : "Add photos"}</Label>
       {v?.photos?.length ? <PhotoSlots photos={v.photos.map((p: any) => ({ uri: fileUrl(p.thumb_path || p.image_path) as string, remote: true }))} onChange={() => null} max={v.photos.length} size={70} /> : null}
       <View style={{ height: v?.photos?.length ? 8 : 0 }} />
       <PhotoSlots photos={photos} onChange={setPhotos} error={errors.photos} />
+      <View style={{ height: S.lg }} />
+      <Field placeholder="Vehicle name, e.g. Isuzu FTR" value={f.vehicle_type} onChangeText={(t) => setF((x) => ({ ...x, vehicle_type: t }))} error={errors.vehicle_type} />
+      <Field placeholder="Registration number" value={f.registration} onChangeText={(t) => setF((x) => ({ ...x, registration: t.toUpperCase() }))} autoCapitalize="characters" error={errors.registration} />
+      <SizeRow option={sizes.find((s) => s.key === f.size_class)} onPress={() => setPicking(true)} error={errors.size_class} />
       <Label style={{ marginTop: S.lg, marginBottom: 8 }}>Papers (optional): registration, insurance, permit</Label>
       <DocPicker docs={docs} onChange={setDocs} types={docTypes} defaultType="registration" error={errors.documents} />
     </Screen>

@@ -17,6 +17,15 @@ export const shortDate = (d?: string | null) =>
 export const fullDate = (d?: string | null) =>
   d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
 
+// "Mon 09:12" within the week, "15 Dec, 09:12" before that (timelines).
+export function stamp(d?: string | null) {
+  if (!d) return "";
+  const t = new Date(d);
+  const hm = t.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  if (Date.now() - t.getTime() < 6 * 86400000) return `${t.toLocaleDateString("en-GB", { weekday: "short" })} ${hm}`;
+  return `${shortDate(d)}, ${hm}`;
+}
+
 export function timeAgo(d?: string | null) {
   if (!d) return "";
   const s = Math.max(0, (Date.now() - new Date(d).getTime()) / 1000);

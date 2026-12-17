@@ -34,8 +34,8 @@ export default function AdminDashboard() {
       {error ? <ErrorNote message={error} onRetry={load} /> : null}
       {!d || !ins ? <Loading /> : (
         <>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-            <Stat label="Sales, last 30 days" value={kwacha(ins.current.revenue)} style={{ minWidth: 160 }} />
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
+            <Stat dark label="Sales, last 30 days" value={kwacha(ins.current.revenue)} style={{ minWidth: 160 }} />
             <Stat label="Orders" value={String(ins.current.orders)} style={{ minWidth: 120 }} />
             <Stat label="Pending reviews" value={String((d.stats.pending_listings || 0) + (d.stats.pending_sellers || 0))} style={{ minWidth: 120 }} />
             <Stat label="New inquiries" value={String(d.stats.new_inquiries)} style={{ minWidth: 120 }} />
@@ -53,10 +53,6 @@ export default function AdminDashboard() {
               ))}
             </Card>
           </View>
-          <Card>
-            <H2 style={{ marginBottom: 4 }}>Owed to sellers</H2>
-            <Row title={kwacha(ins.owed?.amount)} subtitle={`${ins.owed?.sellers || 0} sellers waiting`} chevron last onPress={() => router.replace("/admin/payouts")} />
-          </Card>
         </>
       )}
     </Shell>

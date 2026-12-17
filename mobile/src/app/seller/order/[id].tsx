@@ -3,15 +3,15 @@
 // once the buyer confirms. With Frontier transport: mark the goods ready,
 // record the collection (photos and quantities), confirm the driver's.
 import { useCallback, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { View } from "react-native";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
-import { Image } from "expo-image";
-import { api, ApiError, appendFile, fileUrl } from "@/lib/api";
-import { fullDate, kwacha } from "@/lib/format";
-import { nextStep, SellerOrder } from "@/lib/sellerOrders";
-import { Button, ErrorNote, Field, H2, Label, Loading, Note, Options, Screen, Small, Txt } from "@/ui/kit";
+import { api, ApiError, appendFile } from "@/lib/api";
+import { kwacha, stamp } from "@/lib/format";
+import { SellerOrder } from "@/lib/sellerOrders";
+import { Button, ErrorNote, Field, H2, Label, Loading, Note, Options, Screen, Small } from "@/ui/kit";
 import PhotoSlots, { Photo } from "@/ui/PhotoSlots";
-import { C, F, R, S } from "@/ui/theme";
+import Timeline, { Step } from "@/ui/Timeline";
+import { C, S } from "@/ui/theme";
 
 export default function SellerOrderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -81,17 +81,10 @@ export default function SellerOrderScreen() {
   const sellerRecorded = (t?.submissions || []).some((s: any) => s.stage === "seller_collection" || s.kind === "seller_collection");
 
   return (
-    <Screen back="back" title={`${o.title} × ${o.quantity}`} subtitle={`${o.reference} · ${nextStep(o)}`}>
-      {o.thumb_path ? <Image source={{ uri: fileUrl(o.thumb_path) }} style={st.photo} contentFit="cover" /> : null}
+    <Screen back="back" title={`${o.title} × ${o.quantity}`} subtitle={`${t?.destination?.district ? `To ${t.destination.district}` : o.reference} · ${kwacha(o.total)}`}>
       {message ? <ErrorNote message={message} /> : null}
       {done ? <Note tone="good">{done}</Note> : null}
-
-      <View style={{ marginTop: S.md }}>
-        <Line label="Amount" value={kwacha(o.total)} />
-        <Line label="Ordered" value={fullDate(o.ordered_at)} />
-        <Line label="Delivery" value={o.transport ? `Frontier transport · ${o.transport.reference}` : "Buyer collects or you deliver"} />
-        {o.seller_paid_at ? <Line label="Paid to you" value={fullDate(o.seller_paid_at)} /> : null}
-      </View>
+      {o.status === "cancelled" ? <Note tone="bad">This order was cancelled.</Note> : <View style={{ marginTop: S.sm }}><Timeline steps={progress(o, t)} /></View>}
 
       {/* Without Frontier transport */}
       {!o.transport && o.can_send ? (
@@ -143,16 +136,24 @@ export default function SellerOrderScreen() {
   );
 }
 
-function Line({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={st.line}>
-      <Small>{label}</Small>
-      <Txt style={{ fontFamily: F.semibold, fontSize: 14, flexShrink: 1, textAlign: "right" }}>{value}</Txt>
-    </View>
-  );
+// The order's steps, from what has happened so far.
+function progress(o: SellerOrder, t: any): Step[] {
+  const tm = t?.times || {};
+  const raw: [string, string | null, boolean][] = t
+    ? [
+        ["Paid", stamp(tm.paid_at || o.ordered_at), o.paid],
+        ["Provider assigned", t.provider?.name || null, Boolean(tm.accepted_at)],
+        ["Collected", tm.collection_confirmed_at ? `From your farm, ${stamp(tm.collection_confirmed_at).replace(/^\w+ /, "")}` : null, Boolean(tm.collection_confirmed_at)],
+        ["On the way to the buyer", tm.started_at ? stamp(tm.started_at) : null, Boolean(tm.arrived_at || tm.completed_at)],
+        ["Delivered", tm.completed_at ? stamp(tm.completed_at) : null, Boolean(tm.completed_at)],
+        ["Paid to you", o.seller_paid_at ? stamp(o.seller_paid_at) : null, Boolean(o.seller_paid_at)],
+      ]
+    : [
+        ["Paid", stamp(o.ordered_at), o.paid],
+        [o.sent_method === "collected" ? "Buyer collected" : "Handed over", stamp(o.sent_at || o.handed_over_at), Boolean(o.sent_at || o.handed_over_at)],
+        ["Buyer confirmed", stamp(o.received_at), Boolean(o.received_at || o.handed_over_at)],
+        ["Paid to you", stamp(o.seller_paid_at), Boolean(o.seller_paid_at)],
+      ];
+  const next = raw.findIndex(([, , d]) => !d);
+  return raw.map(([title, sub, d], i) => ({ title, sub: d || i === next ? sub : null, state: d ? "done" : i === next ? "now" : "todo" }));
 }
-
-const st = StyleSheet.create({
-  photo: { height: 170, borderRadius: R.lg, backgroundColor: C.fill },
-  line: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
-});

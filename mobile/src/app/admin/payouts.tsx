@@ -56,7 +56,7 @@ export default function AdminPayouts() {
       {error ? <ErrorNote message={error} onRetry={load} /> : null}
       {done ? <Note tone="good">{done}</Note> : null}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-        <Stat label="To pay sellers" value={totals ? kwacha(totals.owed) : "–"} style={{ minWidth: 160 }} />
+        <Stat dark label="To pay sellers" value={totals ? kwacha(totals.owed) : "–"} style={{ minWidth: 160 }} />
         <Stat label="To pay transport" value={kwacha(transportOwed)} style={{ minWidth: 160 }} />
         <Stat label="Paid this month" value={totals ? kwacha(totals.paid_this_month) : "–"} style={{ minWidth: 160 }} />
       </View>

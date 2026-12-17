@@ -4,7 +4,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 import { kwacha } from "@/lib/format";
-import Shell, { openWebAdmin } from "@/features/admin/Shell";
+import { router } from "expo-router";
+import Shell from "@/features/admin/Shell";
 import Table from "@/features/admin/Table";
 import { Badge, Chips, ErrorNote } from "@/ui/kit";
 
@@ -39,7 +40,7 @@ export default function AdminOrders() {
     <Shell active="orders" title="Orders" search={{ value: q, onChange: setQ, placeholder: "Search orders" }}>
       <Chips<Tab> options={[["", "All"], ["new", "New"], ["paid", "Paid"], ["completed", "Completed"], ["cancelled", "Cancelled"]]} value={tab} onChange={(t) => { setTab(t); setRows(null); }} />
       {error ? <ErrorNote message={error} onRetry={load} /> : null}
-      <Table rows={rows} keyOf={(r) => r.id} empty="No orders here." onPress={(r) => openWebAdmin(`/admin/orders?id=${r.id}`)}
+      <Table rows={rows} keyOf={(r) => r.id} empty="No orders here." onPress={(r) => router.push(`/admin/order/${r.id}`)}
         columns={[
           { key: "ref", label: "Order", render: (r) => r.reference },
           { key: "buyer", label: "Buyer", flex: 1.3, render: (r) => r.full_name },

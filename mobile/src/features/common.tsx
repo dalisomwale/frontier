@@ -3,9 +3,8 @@
 import { useCallback, useState } from "react";
 import { View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
-import { Bell, ShoppingBag, Store, Truck, LayoutDashboard } from "lucide-react-native";
-import { api, API_URL, ApiError, Role } from "@/lib/api";
+import { Bell, Check, FileText, Inbox, LayoutDashboard, MessageSquare, Package, ShoppingBag, Star, Store, Truck, Wallet } from "lucide-react-native";
+import { api, ApiError, Role } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { passwordRules } from "@/shared";
@@ -32,6 +31,22 @@ function appLink(role: Role, link?: string | null): string | null {
   return null;
 }
 
+// The design's icon for each kind of update.
+function noticeIcon(n: any) {
+  const t = `${n.type || ""} ${n.title || ""}`.toLowerCase();
+  const props = { size: 18, color: C.green };
+  if (/request/.test(t)) return <Inbox {...props} />;
+  if (/payout|paid you|earning|payment on its way/.test(t)) return <Wallet {...props} />;
+  if (/rated|rating|rate /.test(t)) return <Star {...props} />;
+  if (/document|licence|changes needed|rejected/.test(t)) return <FileText {...props} />;
+  if (/deliver|transport|driver|on its way|on the way|arriv|collected|provider/.test(t)) return <Truck {...props} />;
+  if (/repl|message|question|inquir/.test(t)) return <MessageSquare {...props} />;
+  if (/new order|order/.test(t) && /new/.test(t)) return <ShoppingBag {...props} />;
+  if (/handed|order|cancel/.test(t)) return <Package {...props} />;
+  if (/payment|paid|approved|looks good|live/.test(t)) return <Check {...props} />;
+  return <Bell {...props} />;
+}
+
 export function NotificationsScreen({ role }: { role: Role }) {
   const [items, setItems] = useState<any[] | null>(null);
   const [error, setError] = useState("");
@@ -46,13 +61,13 @@ export function NotificationsScreen({ role }: { role: Role }) {
   }, [role]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
   return (
-    <Screen back="back" title="Notifications" onRefresh={load}>
+    <Screen back="back" title={role === "buyer" ? "Notifications" : "Alerts"} onRefresh={load}>
       {error ? <ErrorNote message={error} onRetry={load} /> : null}
       {!items ? <Loading /> : !items.length ? <Empty title="Nothing new" text="Updates about your orders and account appear here." /> : items.map((n, i) => {
         const to = appLink(role, n.link);
         return (
-          <Row key={n.id} icon={<Bell size={18} color={n.read_at ? C.muted : C.green} />} title={n.title} subtitle={`${n.body ? `${n.body} · ` : ""}${timeAgo(n.created_at)}`}
-            chevron={!!to} last={i === items.length - 1} onPress={to ? () => router.push(to as any) : undefined} />
+          <Row key={n.id} icon={noticeIcon(n)} title={n.title} subtitle={`${n.body ? `${n.body} · ` : ""}${timeAgo(n.created_at)}`} subLines={1}
+            last={i === items.length - 1} onPress={to ? () => router.push(to as any) : undefined} />
         );
       })}
     </Screen>
@@ -65,6 +80,7 @@ export function PasswordScreen({ role }: { role: Role }) {
   const driver = role === "transport" && me.role === "driver";
   const [current, setCurrent] = useState("");
   const [fresh, setFresh] = useState("");
+  const [again, setAgain] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [done, setDone] = useState("");
@@ -73,6 +89,7 @@ export function PasswordScreen({ role }: { role: Role }) {
   async function save() {
     const problem = passwordRules.problem(fresh, { email: me.email, phone: me.phone || me.driver?.phone });
     if (problem) return setErrors({ new_password: problem });
+    if (again !== fresh) return setErrors({ confirm_password: "The two new passwords don't match." });
     setBusy(true);
     setErrors({});
     setMessage("");
@@ -81,6 +98,7 @@ export function PasswordScreen({ role }: { role: Role }) {
       setDone(res.message || "Password updated.");
       setCurrent("");
       setFresh("");
+      setAgain("");
     } catch (e) {
       const err = e as ApiError;
       setErrors(err.errors || {});
@@ -91,23 +109,28 @@ export function PasswordScreen({ role }: { role: Role }) {
   }
 
   return (
-    <Screen back="back" title="Change password" footer={<Button title="Save password" onPress={save} loading={busy} />}>
+    <Screen back="back" title="Change password" footer={<Button title="Update password" onPress={save} loading={busy} />}>
       {message ? <ErrorNote message={message} /> : null}
       {done ? <Note tone="good">{done}</Note> : null}
       <Field placeholder={driver ? "Current code or password" : "Current password"} value={current} onChangeText={setCurrent} secureTextEntry autoComplete="current-password" error={errors.current_password} />
       <Field placeholder="New password" value={fresh} onChangeText={setFresh} secureTextEntry autoComplete="new-password" error={errors.new_password} />
-      <Label>At least {passwordRules.MIN} characters, no spaces.</Label>
+      <Field placeholder="Confirm new password" value={again} onChangeText={setAgain} secureTextEntry autoComplete="new-password" error={errors.confirm_password} />
     </Screen>
   );
 }
 
-const PAGES: [string, string][] = [["Contact Frontier", "/contact"], ["Terms", "/terms"], ["Privacy", "/privacy"], ["Refunds", "/refund-policy"], ["Returns", "/return-policy"], ["Cancellations", "/cancellation-policy"]];
+// 28 Help and policies: each opens in the app (29 Terms of service, 30 Contact us).
+const PAGES: [string, string, string][] = [
+  ["Terms", "/terms", "Terms of service"], ["Privacy", "/privacy", "Privacy policy"], ["Refunds", "/refund-policy", "Refund policy"],
+  ["Returns", "/return-policy", "Return policy"], ["Cancellations", "/cancellation-policy", "Cancellation policy"],
+];
 
 export function HelpScreen() {
   return (
     <Screen back="back" title="Help">
-      {PAGES.map(([title, path], i) => (
-        <Row key={path} title={title} chevron last={i === PAGES.length - 1} onPress={() => WebBrowser.openBrowserAsync(`${API_URL}${path}`).catch(() => null)} />
+      <Row title="Contact Frontier" chevron onPress={() => router.push("/contact")} />
+      {PAGES.map(([title, path, full], i) => (
+        <Row key={path} title={title} chevron last={i === PAGES.length - 1} onPress={() => router.push({ pathname: "/policy", params: { path, title: full } })} />
       ))}
     </Screen>
   );

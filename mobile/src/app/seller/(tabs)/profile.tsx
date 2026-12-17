@@ -5,7 +5,8 @@ import { Bell, ChartColumn, FileText, Lock, MapPin, User } from "lucide-react-na
 import { useSession } from "@/lib/session";
 import { SwitchAccounts } from "@/features/common";
 import { H1, Label, LinkText, Row, Screen, Small, Txt } from "@/ui/kit";
-import { C, F, R, S } from "@/ui/theme";
+import MapArt from "@/ui/MapArt";
+import { C, F, S } from "@/ui/theme";
 
 export default function SellerProfile() {
   const { accounts, signOut } = useSession();
@@ -16,18 +17,16 @@ export default function SellerProfile() {
       <H1 style={{ marginTop: S.xl }}>{me.business_name || me.name}</H1>
       <Small style={{ marginTop: 4 }}>{area}</Small>
 
-      <Label style={{ marginTop: S.xl, marginBottom: 8 }}>Pickup point</Label>
-      <Pressable onPress={() => router.push("/seller/pickup")} accessibilityRole="button" accessibilityLabel="Change pickup point" style={st.pickup}>
-        <MapPin size={20} color={C.green} />
-        <View style={{ flex: 1 }}>
-          {me.pickup_lat ? (
-            <>
-              <Txt style={{ fontFamily: F.bold, fontSize: 14.5 }} numberOfLines={2}>{me.pickup_address}</Txt>
-              <Small>{me.pickup_district} · where transporters collect from you</Small>
-            </>
-          ) : <Txt style={{ fontFamily: F.bold, fontSize: 14.5, color: C.orange }}>Not set: buyers can't book transport yet</Txt>}
+      <Label style={{ marginTop: S.xl, marginBottom: 10 }}>Pickup point</Label>
+      <Pressable onPress={() => router.push("/seller/pickup")} accessibilityRole="button" accessibilityLabel={me.pickup_lat ? `Pickup point: ${me.pickup_address}. Change` : "Set your pickup point"}>
+        <MapArt />
+        <View style={st.pickup}>
+          <MapPin size={16} color={me.pickup_lat ? C.green : C.orange} />
+          <Txt style={[st.pickupText, !me.pickup_lat && { color: C.orange }]} numberOfLines={1}>
+            {me.pickup_lat ? [me.pickup_address, me.pickup_district].filter(Boolean).join(", ") : "Not set: buyers can't book transport yet"}
+          </Txt>
+          <Small style={{ color: C.green, fontFamily: F.semibold }}>{me.pickup_lat ? "Change" : "Set"}</Small>
         </View>
-        <Small style={{ color: C.green, fontFamily: F.bold }}>{me.pickup_lat ? "Change" : "Set"}</Small>
       </Pressable>
 
       <View style={{ marginTop: S.md }}>
@@ -46,5 +45,6 @@ export default function SellerProfile() {
 }
 
 const st = StyleSheet.create({
-  pickup: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: C.fill, borderRadius: R.lg, padding: 16 },
+  pickup: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10 },
+  pickupText: { flex: 1, fontFamily: F.medium, fontSize: 14 },
 });

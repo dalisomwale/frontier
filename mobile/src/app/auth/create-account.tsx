@@ -47,8 +47,9 @@ export default function CreateAccount() {
       await api(role, `/api/${role}/auth/register`, { body: { ...body, remember: true } });
       await refresh(role);
       setActive(role);
-      if (role === "buyer") router.replace((params.next as any) || "/shop");
-      else router.replace("/seller");
+      // A new buyer confirms their email next, unless they were on their way somewhere (checkout).
+      if (role === "buyer") router.replace((params.next as any) || "/shop/confirm-email");
+      else router.replace("/seller/waiting");
     } catch (e) {
       const err = e as ApiError;
       setErrors(err.errors || {});
@@ -79,7 +80,7 @@ export default function CreateAccount() {
         back="back"
         onBack={() => setStep(1)}
         title="Your farm"
-        subtitle="Buyers see your area. Transporters collect from your pickup point."
+        subtitle="Step 2 of 2 · Buyers see your area. Transporters collect from your pickup point."
         footer={<Button title="Create account" loading={busy} onPress={() => finish("seller", {
           name: f.name.trim(), phone: f.phone.trim(), email: f.email.trim(), password: f.password, confirm_password: f.password, accept_terms: true,
           business_name: f.business_name.trim(), province: f.province, address: f.address.trim(),
@@ -104,7 +105,8 @@ export default function CreateAccount() {
   return (
     <Screen
       back="back"
-      title="Create account"
+      title={kind === "seller" ? "Sell on Frontier" : kind === "transport" ? "Drive with Frontier" : "Create account"}
+      subtitle={kind === "seller" ? "Step 1 of 2" : kind === "transport" ? "Step 1 of 3" : undefined}
       footer={
         <>
           <Button title="Continue" onPress={next} loading={busy} />
@@ -114,7 +116,7 @@ export default function CreateAccount() {
         </>
       }
     >
-      <Chips<Kind> options={[["buyer", "Buyer"], ["seller", "Seller"], ["transport", "Transporter"]]} value={kind} onChange={setKind} style={{ marginBottom: S.lg }} />
+      {params.as ? null : <Chips<Kind> options={[["buyer", "Buyer"], ["seller", "Seller"], ["transport", "Transporter"]]} value={kind} onChange={setKind} style={{ marginBottom: S.lg }} />}
       {message ? <ErrorNote message={message} /> : null}
       <Field placeholder="Full name" value={f.name} onChangeText={set("name")} autoComplete="name" textContentType="name" error={errors.name || errors.full_name} />
       <Field placeholder={kind === "seller" ? "Phone number (WhatsApp)" : "Phone number"} value={f.phone} onChangeText={set("phone")} keyboardType="phone-pad" autoComplete="tel" textContentType="telephoneNumber" error={errors.phone} />
@@ -122,7 +124,7 @@ export default function CreateAccount() {
       <Field placeholder="Password" value={f.password} onChangeText={set("password")} secureTextEntry autoComplete="new-password" textContentType="newPassword" error={errors.password} />
       <Label style={{ marginTop: 2 }}>At least {passwordRules.MIN} characters, no spaces.</Label>
       <Small style={{ marginTop: S.lg, color: C.muted }}>
-        By continuing you accept Frontier's terms and policies (Account, Help and policies).
+        By continuing you accept Frontier’s terms and policies (Account, Help and policies).
       </Small>
     </Screen>
   );

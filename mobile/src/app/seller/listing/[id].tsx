@@ -5,9 +5,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Alert, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { api, ApiError, appendFile, fileUrl } from "@/lib/api";
+import { timeAgo } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { PROVINCES } from "@/shared";
-import { Button, ErrorNote, Field, LinkText, Loading, Note, Options, Screen, Small } from "@/ui/kit";
+import { Badge, Button, ErrorNote, Field, H1, LinkText, Loading, Note, Options, Screen, Small, Thumb, Txt } from "@/ui/kit";
 import PhotoSlots, { Photo } from "@/ui/PhotoSlots";
 import Select from "@/ui/Select";
 import { C, S } from "@/ui/theme";
@@ -30,6 +31,7 @@ export default function ListingEditor() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
   const set = (k: string) => (v: string) => setF((x) => ({ ...x, [k]: v }));
 
   useEffect(() => {
@@ -100,11 +102,30 @@ export default function ListingEditor() {
   if (!tax || (!isNew && !before)) return <Screen back="close" title={isNew ? "New listing" : "Listing"}>{message ? <ErrorNote message={message} /> : <Loading />}</Screen>;
 
   const [stateLabel] = before ? listingState(before) : [""];
+  const sentBack = before && ["rejected", "changes_requested"].includes(before.review_status) && before.review_note;
+
+  // Seller 07 Changes needed: what Frontier asked for, then the editor.
+  if (sentBack && !editing) {
+    return (
+      <Screen back="back" footer={<Button title="Edit listing" onPress={() => setEditing(true)} />}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 14, marginTop: S.md }}>
+          <Thumb uri={photos[0]?.uri} size={58} radius={14} />
+          <View style={{ flex: 1 }}><H1 numberOfLines={2} style={{ fontSize: 24, lineHeight: 30 }}>{before.title}</H1></View>
+        </View>
+        <View style={{ backgroundColor: "#FEF7E0", borderRadius: 18, padding: 16, marginTop: S.lg, gap: 8 }}>
+          <View style={{ alignSelf: "flex-start" }}><Badge label={stateLabel} tone="warn" /></View>
+          <Txt style={{ fontSize: 15, lineHeight: 21 }}>{before.review_note}</Txt>
+          <Small>Frontier · {timeAgo(before.updated_at || before.submitted_at)}</Small>
+        </View>
+      </Screen>
+    );
+  }
+
   return (
     <Screen
       back="close"
       title={isNew ? "New listing" : "Edit listing"}
-      subtitle={before ? `${stateLabel}${before.review_note ? ` · ${before.review_note}` : ""}` : undefined}
+      subtitle={before ? (sentBack ? stateLabel : `${stateLabel}${before.review_note ? ` · ${before.review_note}` : ""}`) : undefined}
       footer={
         <>
           <Button title={isNew || before?.review_status !== "approved" ? "Submit for review" : "Save"} onPress={submit} loading={busy} />
@@ -127,7 +148,7 @@ export default function ListingEditor() {
       ) : null}
       <Select placeholder="Province" title="Where it is" value={f.location} error={errors.location} options={PROVINCES.map((p) => ({ value: p, label: p }))} onChange={set("location")} />
 
-      {locked ? <Note>Price and quantity can't change once a listing has been live. Make a new listing for new stock or a new price.</Note> : (
+      {locked ? <Note>Price and quantity can’t change once a listing has been live. Make a new listing for new stock or a new price.</Note> : (
         <>
           <View style={{ flexDirection: "row", gap: 10 }}>
             <Field placeholder="Quantity" value={f.quantity} onChangeText={set("quantity")} keyboardType="number-pad" error={errors.quantity} box={{ flex: 1 }} />

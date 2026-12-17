@@ -9,7 +9,7 @@ import { Quote, useCart } from "@/lib/cart";
 import { kwacha, unitLabel } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { Button, Empty, ErrorNote, Loading, Note, Screen, Small, Thumb } from "@/ui/kit";
-import { C, F, R, S } from "@/ui/theme";
+import { C, F, R } from "@/ui/theme";
 
 export default function Cart() {
   const cart = useCart();
@@ -48,8 +48,8 @@ export default function Cart() {
         <Empty title="Your cart is empty" text="Add animals or supplies from a listing." action={<Button title="Browse" variant="outline" onPress={() => router.replace("/shop")} />} />
       ) : error ? <ErrorNote message={error} onRetry={load} /> : !q ? <Loading /> : (
         <>
-          {unavailable.length ? <Note tone="warn">{unavailable.length === 1 ? "One item is" : `${unavailable.length} items are`} no longer available and won't be ordered.</Note> : null}
-          {adjusted.length ? <Note tone="warn">Some quantities were lowered to what's in stock.</Note> : null}
+          {unavailable.length ? <Note tone="warn">{unavailable.length === 1 ? "One item is" : `${unavailable.length} items are`} no longer available and won’t be ordered.</Note> : null}
+          {adjusted.length ? <Note tone="warn">Some quantities were lowered to what’s in stock.</Note> : null}
           {q.items.map((it, i) => (
             <View key={it.id} style={[st.row, i < q.items.length - 1 && st.line, !it.available && { opacity: 0.5 }]}>
               <Pressable onPress={() => router.push(`/shop/listing/${it.id}`)} accessibilityRole="button" accessibilityLabel={it.title}>

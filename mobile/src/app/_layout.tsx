@@ -3,7 +3,7 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { useFonts, DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold, DMSans_800ExtraBold } from "@expo-google-fonts/dm-sans";
+import { useFonts, Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } from "@expo-google-fonts/inter";
 import { SessionProvider, useSession } from "@/lib/session";
 import { CartProvider } from "@/lib/cart";
 import { C } from "@/ui/theme";
@@ -12,7 +12,11 @@ SplashScreen.preventAutoHideAsync().catch(() => null);
 
 function Gate() {
   const { ready } = useSession();
-  const [fontsLoaded, fontsError] = useFonts({ DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, DMSans_700Bold, DMSans_800ExtraBold });
+  const [fontsLoaded, fontsError] = useFonts({
+    Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold,
+    // Bricolage Grotesque 96pt ExtraBold (headings), made from the open-source font.
+    Bricolage: require("../../assets/fonts/BricolageGrotesque96pt-ExtraBold.ttf"),
+  });
   // If a font can't load, the phone's own font is used.
   const show = ready && (fontsLoaded || !!fontsError);
   useEffect(() => {
@@ -27,6 +31,8 @@ function Gate() {
       <Stack.Screen name="seller" />
       <Stack.Screen name="transport" />
       <Stack.Screen name="admin" />
+      <Stack.Screen name="contact" />
+      <Stack.Screen name="policy" />
     </Stack>
   );
 }

@@ -32,12 +32,12 @@ export default function Details() {
   }
 
   return (
-    <Screen back="back" title="Your details" footer={<Button title="Save" onPress={save} loading={busy} />}>
+    <Screen back="back" title="Your details" footer={<Button title="Save details" onPress={save} loading={busy} />}>
       {message ? <ErrorNote message={message} /> : null}
       {done ? <Note tone="good">{done}</Note> : null}
-      <Field label="Full name" value={f.full_name} onChangeText={(v) => setF((x) => ({ ...x, full_name: v }))} autoComplete="name" error={errors.full_name} />
-      <Field label="Phone" value={f.phone} onChangeText={(v) => setF((x) => ({ ...x, phone: v }))} keyboardType="phone-pad" autoComplete="tel" error={errors.phone} />
-      <Field label="Email" value={f.email} onChangeText={(v) => setF((x) => ({ ...x, email: v }))} keyboardType="email-address" autoCapitalize="none" autoComplete="email" error={errors.email} />
+      <Field placeholder="Full name" accessibilityLabel="Full name" value={f.full_name} onChangeText={(v) => setF((x) => ({ ...x, full_name: v }))} autoComplete="name" error={errors.full_name} />
+      <Field placeholder="Phone number" accessibilityLabel="Phone number" value={f.phone} onChangeText={(v) => setF((x) => ({ ...x, phone: v }))} keyboardType="phone-pad" autoComplete="tel" error={errors.phone} />
+      <Field placeholder="Email" accessibilityLabel="Email" value={f.email} onChangeText={(v) => setF((x) => ({ ...x, email: v }))} keyboardType="email-address" autoCapitalize="none" autoComplete="email" error={errors.email} />
     </Screen>
   );
 }

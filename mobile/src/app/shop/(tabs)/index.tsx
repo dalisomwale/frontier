@@ -10,7 +10,7 @@ import { Search, ShoppingBag, SlidersHorizontal, X } from "lucide-react-native";
 import { api, fileUrl } from "@/lib/api";
 import { useCart } from "@/lib/cart";
 import { kwacha, unitLabel } from "@/lib/format";
-import { Chips, Empty, ErrorNote, H1, Loading } from "@/ui/kit";
+import { Chips, Empty, ErrorNote, H1, Loading, Wash } from "@/ui/kit";
 import { C, F, R, S } from "@/ui/theme";
 
 export type Kind = "livestock" | "feed" | "supplies" | "pets";
@@ -86,19 +86,19 @@ export default function Home() {
           {count ? <View style={st.dot} /> : null}
         </Pressable>
       </View>
-      <H1 style={{ marginTop: S.lg, marginBottom: S.md }}>{TITLE[kind]}</H1>
-      <View style={st.searchRow}>
-        <View style={st.search}>
-          <Search size={17} color={C.muted} />
-          <TextInput value={q} onChangeText={setQ} placeholder="Search" placeholderTextColor={C.faint} style={st.searchInput} returnKeyType="search" accessibilityLabel="Search listings" autoCorrect={false} />
-          {q ? <Pressable onPress={() => setQ("")} accessibilityLabel="Clear search" hitSlop={8}><X size={16} color={C.muted} /></Pressable> : null}
-        </View>
+      <H1 style={{ marginTop: S.xxl, marginBottom: S.lg }}>{TITLE[kind]}</H1>
+      <View style={st.search}>
+        <Search size={20} color={C.greyText} />
+        <TextInput value={q} onChangeText={setQ} placeholder="Search" placeholderTextColor={C.faint} style={st.searchInput} returnKeyType="search" accessibilityLabel="Search listings" autoCorrect={false} />
+        {q ? <Pressable onPress={() => setQ("")} accessibilityLabel="Clear search" hitSlop={8}><X size={16} color={C.muted} /></Pressable> : null}
+        {/* Filters (03): inside the search box, so the bar stays as designed. */}
         <Pressable
           onPress={() => router.push({ pathname: "/shop/filters", params: { kind: kind === "pets" ? "livestock" : kind, ...Object.fromEntries(FILTER_KEYS.map((k) => [k, params[k] || ""])) } })}
-          accessibilityRole="button" accessibilityLabel={filtered ? "Filters (on)" : "Filters"}
-          style={[st.filterBtn, filtered && { backgroundColor: C.green }]}
+          accessibilityRole="button" accessibilityLabel={filtered ? "Filters (on)" : "Filters"} hitSlop={10}
+          style={st.filterBtn}
         >
-          <SlidersHorizontal size={18} color={filtered ? "#fff" : C.ink} />
+          <SlidersHorizontal size={18} color={filtered ? C.green : C.greyText} />
+          {filtered ? <View style={[st.dot, { top: 4, right: 4 }]} /> : null}
         </Pressable>
       </View>
       <Chips<Kind> options={KINDS} value={kind} onChange={setKind} style={{ marginTop: S.md, marginBottom: S.lg }} />
@@ -108,12 +108,13 @@ export default function Home() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: C.page }} edges={["top"]}>
+      <Wash />
       <FlatList
         data={loading ? [] : items}
         keyExtractor={(it) => String(it.id)}
         numColumns={2}
-        columnWrapperStyle={{ gap: 12 }}
-        contentContainerStyle={{ paddingHorizontal: S.gutter, paddingBottom: S.xxl, gap: 16 }}
+        columnWrapperStyle={{ gap: 14 }}
+        contentContainerStyle={{ paddingHorizontal: S.gutter, paddingBottom: S.xxl, gap: 24 }}
         ListHeaderComponent={header}
         ListEmptyComponent={loading ? <Loading /> : !error ? (
           <Empty title="Nothing here yet" text={query || filtered ? "Try another search or fewer filters." : "New listings appear here as sellers add them."} />
@@ -147,14 +148,13 @@ function Tile({ item }: { item: Item }) {
 
 const st = StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: S.md },
-  logo: { width: 38, height: 38, borderRadius: 19 },
-  dot: { position: "absolute", top: -2, right: -3, width: 8, height: 8, borderRadius: 4, backgroundColor: "#EA580C", borderWidth: 1.5, borderColor: C.page },
-  searchRow: { flexDirection: "row", gap: 8 },
-  search: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: C.fill, borderRadius: R.pill, paddingHorizontal: 16, height: 46 },
-  searchInput: { flex: 1, fontFamily: F.regular, fontSize: 15, color: C.ink, height: "100%" },
-  filterBtn: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.fill, alignItems: "center", justifyContent: "center" },
-  tileImg: { aspectRatio: 0.88, borderRadius: R.lg, overflow: "hidden", backgroundColor: C.fill },
-  tileTitle: { fontFamily: F.bold, fontSize: 14, color: C.ink, marginTop: 8 },
-  tilePrice: { fontFamily: F.bold, fontSize: 13.5, color: C.green, marginTop: 1 },
+  logo: { width: 40, height: 40, borderRadius: 20, backgroundColor: "#fff" },
+  dot: { position: "absolute", top: -3, right: -4, width: 9, height: 9, borderRadius: 5, backgroundColor: C.dot, borderWidth: 1.5, borderColor: C.page },
+  search: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: C.fill, borderRadius: R.pill, paddingLeft: 20, paddingRight: 8, height: 52 },
+  searchInput: { flex: 1, fontFamily: F.regular, fontSize: 15.5, color: C.ink, height: "100%" },
+  filterBtn: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center" },
+  tileImg: { aspectRatio: 0.865, borderRadius: 22, overflow: "hidden", backgroundColor: C.fill },
+  tileTitle: { fontFamily: F.medium, fontSize: 15, color: C.ink, marginTop: 10 },
+  tilePrice: { fontFamily: F.bold, fontSize: 14, color: C.green, marginTop: 2 },
   unit: { fontFamily: F.regular, color: C.muted, fontSize: 12 },
 });

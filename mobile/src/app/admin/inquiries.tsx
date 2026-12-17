@@ -4,11 +4,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
-import { ChevronLeft, SendHorizontal } from "lucide-react-native";
+import { ChevronLeft, Send } from "lucide-react-native";
 import { api, fileUrl } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import Shell, { useWide } from "@/features/admin/Shell";
-import { Badge, Chips, ErrorNote, H2, Loading, Small, Thumb } from "@/ui/kit";
+import { Badge, Chips, ErrorNote, Grad, H2, Loading, Small, Thumb } from "@/ui/kit";
 import { C, F, R, S, Tone } from "@/ui/theme";
 
 const STATUS: Record<string, [string, Tone]> = { new: ["New", "warn"], contacted: ["Contacted", "info"], in_progress: ["In progress", "info"], resolved: ["Resolved", "good"] };
@@ -119,11 +119,19 @@ function Thread({ id, onBack, onChanged }: { id: string; onBack?: () => void; on
       </View>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: S.lg, gap: 10 }}>
         {bubbles.map((b) => (
-          <View key={b.id} style={[st.bubble, b.mine ? st.mine : st.theirs]}>
-            <Text style={[st.who, b.mine && { color: "rgba(255,255,255,0.75)" }]}>{b.who}</Text>
-            <Text style={[st.text, b.mine && { color: "#fff" }]}>{b.body}</Text>
-            <Text style={[st.at, b.mine && { color: "rgba(255,255,255,0.7)" }]}>{timeAgo(b.at)}</Text>
-          </View>
+          b.mine ? (
+            <Grad key={b.id} name="button" style={[st.bubble, st.mine]}>
+              <Text style={[st.who, { color: "rgba(255,255,255,0.75)" }]}>{b.who}</Text>
+              <Text style={[st.text, { color: "#fff" }]}>{b.body}</Text>
+              <Text style={[st.at, { color: "rgba(255,255,255,0.7)" }]}>{timeAgo(b.at)}</Text>
+            </Grad>
+          ) : (
+            <View key={b.id} style={[st.bubble, st.theirs]}>
+              <Text style={st.who}>{b.who}</Text>
+              <Text style={st.text}>{b.body}</Text>
+              <Text style={st.at}>{timeAgo(b.at)}</Text>
+            </View>
+          )
         ))}
         {i.seller_reply && !(i.messages || []).some((m: any) => m.sender === "seller") ? (
           <View style={[st.bubble, st.theirs]}><Text style={st.who}>Seller</Text><Text style={st.text}>{i.seller_reply}</Text></View>
@@ -135,8 +143,8 @@ function Thread({ id, onBack, onChanged }: { id: string; onBack?: () => void; on
       </View>
       <View style={st.composer}>
         <TextInput value={text} onChangeText={setText} placeholder={to === "customer" ? "Message to the buyer (emailed)" : "Question for the seller"} placeholderTextColor={C.faint} style={st.input} multiline accessibilityLabel="Message" />
-        <Pressable onPress={send} disabled={busy || !text.trim()} accessibilityRole="button" accessibilityLabel="Send" style={[st.send, (busy || !text.trim()) && { opacity: 0.5 }]}>
-          <SendHorizontal size={18} color="#fff" />
+        <Pressable onPress={send} disabled={busy || !text.trim()} accessibilityRole="button" accessibilityLabel="Send" style={(busy || !text.trim()) && { opacity: 0.5 }}>
+          <Grad name="button" diagonal style={st.send}><Send size={18} color="#fff" /></Grad>
         </Pressable>
       </View>
     </View>
@@ -151,11 +159,11 @@ const st = StyleSheet.create({
   threadHead: { flexDirection: "row", alignItems: "center", gap: 10, padding: S.lg, paddingBottom: S.sm },
   bubble: { maxWidth: "84%", borderRadius: 16, paddingHorizontal: 14, paddingVertical: 9 },
   theirs: { alignSelf: "flex-start", backgroundColor: C.fill },
-  mine: { alignSelf: "flex-end", backgroundColor: C.green },
+  mine: { alignSelf: "flex-end", overflow: "hidden" },
   who: { fontFamily: F.bold, fontSize: 11, color: C.muted, marginBottom: 2 },
   text: { fontFamily: F.regular, fontSize: 14, lineHeight: 20, color: C.ink },
   at: { fontFamily: F.regular, fontSize: 10.5, color: C.muted, marginTop: 3 },
   composer: { flexDirection: "row", alignItems: "flex-end", gap: 8, padding: S.md },
   input: { flex: 1, minHeight: 44, maxHeight: 110, backgroundColor: C.fill, borderRadius: R.pill, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 10, fontFamily: F.regular, fontSize: 14, color: C.ink },
-  send: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.green, alignItems: "center", justifyContent: "center" },
+  send: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
 });

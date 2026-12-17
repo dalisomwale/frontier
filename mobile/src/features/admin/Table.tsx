@@ -1,7 +1,7 @@
 // The admin tables from the design. Wide screens: columns. Phones: each row
 // becomes a card (first column as the title, the rest as label: value).
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Empty, Loading, Small } from "@/ui/kit";
+import { Empty, Grad, Loading, Small } from "@/ui/kit";
 import { C, F, R } from "@/ui/theme";
 import { useWide } from "./Shell";
 
@@ -62,7 +62,8 @@ export default function Table<T>({ columns, rows, keyOf, onPress, empty = "Nothi
 // Small pill buttons for table rows (Approve / Reject / View / Pay).
 export function RowButton({ title, onPress, primary }: { title: string; onPress: () => void; primary?: boolean }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={[st.rb, primary ? { backgroundColor: C.green, borderColor: C.green } : null]}>
+    <Pressable onPress={onPress} accessibilityRole="button" style={[st.rb, primary ? { borderWidth: 0 } : null]}>
+      {primary ? <Grad name="button" style={StyleSheet.absoluteFill} /> : null}
       <Text style={[st.rbText, primary && { color: "#fff" }]}>{title}</Text>
     </Pressable>
   );
@@ -76,6 +77,6 @@ const st = StyleSheet.create({
   line: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
   headCell: { fontFamily: F.medium, fontSize: 12, color: C.muted },
   cell: { fontFamily: F.medium, fontSize: 13.5, color: C.ink },
-  rb: { height: 32, paddingHorizontal: 14, borderRadius: R.pill, borderWidth: 1, borderColor: "#D9DDD5", backgroundColor: "#fff", alignItems: "center", justifyContent: "center" },
+  rb: { height: 32, paddingHorizontal: 14, borderRadius: R.pill, borderWidth: 1, borderColor: "#D9DDD5", backgroundColor: "#fff", alignItems: "center", justifyContent: "center", overflow: "hidden" },
   rbText: { fontFamily: F.bold, fontSize: 12.5, color: C.ink },
 });

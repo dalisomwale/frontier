@@ -1,5 +1,5 @@
 // The provider's papers: what's on file, and uploading more.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { useFocusEffect } from "expo-router";
 import { FileText } from "lucide-react-native";
 import { api, ApiError, appendFile } from "@/lib/api";

@@ -59,19 +59,19 @@ export default function SellerHome() {
         <Image source={require("../../../../assets/logo-mark.png")} style={{ width: 38, height: 38, borderRadius: 19 }} accessibilityLabel="Frontier" />
         <Pressable onPress={() => router.push("/seller/notifications")} accessibilityRole="button" accessibilityLabel={unread ? `Notifications, ${unread} new` : "Notifications"} hitSlop={10}>
           <Bell size={22} color={C.ink} />
-          {unread ? <View style={{ position: "absolute", top: -2, right: -2, width: 8, height: 8, borderRadius: 4, backgroundColor: "#EA580C" }} /> : null}
+          {unread ? <View style={{ position: "absolute", top: -2, right: -2, width: 8, height: 8, borderRadius: 4, backgroundColor: C.dot }} /> : null}
         </Pressable>
       </View>
       <H1 style={{ marginTop: S.lg, marginBottom: S.lg }}>Hi, {firstName(me.name)}</H1>
       {error ? <ErrorNote message={error} onRetry={() => load()} /> : null}
-      {pending ? <Note tone="warn">Frontier is checking your account. You can add listings now; they go live once you're approved.</Note> : null}
+      {pending ? <Note tone="warn">Frontier is checking your account. You can add listings now; they go live once you’re approved.</Note> : null}
       {me.account_status === "rejected" ? <Note tone="bad">{me.account_note || "Your seller account wasn't approved. Contact Frontier for help."}</Note> : null}
 
-      <View style={{ flexDirection: "row", gap: 10 }}>
-        <Stat label="You earn" value={money ? compactKwacha(money.earned) : "–"} />
+      <View style={{ flexDirection: "row", gap: 12 }}>
+        <Stat dark label="You earn" value={money ? compactKwacha(money.earned) : "–"} />
         <Stat label="To be paid" value={money ? compactKwacha(money.due) : "–"} />
       </View>
-      <View style={{ flexDirection: "row", gap: 10, marginTop: 10 }}>
+      <View style={{ flexDirection: "row", gap: 12, marginTop: 12 }}>
         <Stat label="Live listings" value={summary ? String(summary.listings.live) : "–"} />
         <Stat label="New orders" value={String(fresh)} />
       </View>

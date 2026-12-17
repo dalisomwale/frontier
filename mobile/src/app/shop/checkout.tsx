@@ -9,11 +9,13 @@ import { Line, Quote, useCart } from "@/lib/cart";
 import { kwacha } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { PROVINCES, zambia } from "@/shared";
-import { Button, ErrorNote, Field, Label, Loading, Note, Options, Screen, Small, Thumb } from "@/ui/kit";
+import { Button, ErrorNote, Field, Grad, Label, Loading, Note, Options, Screen, Small, Thumb } from "@/ui/kit";
+import PayTiles, { PAY_NAMES } from "@/ui/PayTiles";
+import VehicleIcon from "@/ui/VehicleIcon";
 import PointPicker from "@/ui/PointPicker";
 import { Point } from "@/ui/place";
 import Select from "@/ui/Select";
-import { C, F, R, S } from "@/ui/theme";
+import { C, F, S } from "@/ui/theme";
 
 const OPERATOR: Record<string, string> = { airtel: "Airtel", mtn: "MTN", zamtel: "Zamtel" };
 
@@ -41,9 +43,11 @@ export default function Checkout() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const planSeq = useRef(0);
+  // After signing in, come back to the same checkout ("Buy now" keeps its one item).
+  const here = params.only ? `/shop/checkout?only=${encodeURIComponent(params.only)}` : "/shop/checkout";
 
   useEffect(() => {
-    if (!me) { router.replace({ pathname: "/auth/sign-in", params: { next: "/shop/checkout" } }); return; }
+    if (!me) { router.replace({ pathname: "/auth/sign-in", params: { next: here } }); return; }
     if (!lines.length) return;
     cart.quote(lines).then((x) => {
       setQ(x);
@@ -108,7 +112,7 @@ export default function Checkout() {
       router.replace({ pathname: "/shop/pay/[id]", params: { id: String(data.id), token: data.token, card: data.card_url || "", operator: pay && pay !== "card" ? pay : "", phone: payPhone.trim() } });
     } catch (e) {
       const err = e as ApiError;
-      if (err.code === "LOGIN_REQUIRED") return router.replace({ pathname: "/auth/sign-in", params: { next: "/shop/checkout" } });
+      if (err.code === "LOGIN_REQUIRED") return router.replace({ pathname: "/auth/sign-in", params: { next: here } });
       setErrors(err.errors || {});
       setMessage(err.code === "CART_CHANGED" ? "Your cart has changed. Please review it." : Object.keys(err.errors || {}).length ? "Please check the highlighted fields." : err.message);
     } finally {
@@ -172,10 +176,12 @@ export default function Checkout() {
                   const on = (size || plan.vehicle_size) === o.key;
                   return (
                     <Pressable key={o.key} disabled={!o.available} onPress={() => setSize(o.key)} accessibilityRole="radio" accessibilityState={{ selected: on, disabled: !o.available }}
-                      style={[st.size, on && st.sizeOn, !o.available && { opacity: 0.45 }]}>
+                      style={[st.size, on && st.sizeOn, !o.available && st.sizeOff]}>
+                      {on ? <Grad name="gold" style={StyleSheet.absoluteFill} /> : null}
+                      <View style={[st.sizeArt, on && { backgroundColor: "#fff" }]}><VehicleIcon art={o.art || o.key} width={40} color={on ? C.ink : C.green} /></View>
                       <View style={{ flex: 1 }}>
-                        <Text style={[st.sizeName, on && { color: C.green }]}>{o.label}</Text>
-                        <Small>{o.available ? o.range || "" : o.why_not}</Small>
+                        <Text style={st.sizeName}>{o.label}{o.range ? <Text style={st.sizeRange}> · {o.range}</Text> : null}</Text>
+                        <Small style={{ color: on ? C.text : C.muted }} numberOfLines={1}>{o.available ? (on ? "Fits your order" : "More room") : o.why_not}</Small>
                       </View>
                       {o.available ? <Text style={st.sizeFee}>{kwacha(o.fee_total)}</Text> : null}
                     </Pressable>
@@ -191,11 +197,11 @@ export default function Checkout() {
       <Label style={st.label}>Payment</Label>
       {payOptions.length ? (
         <>
-          <Options options={payOptions} value={pay} onChange={setPay} />
+          <PayTiles options={payOptions.map(([k]) => k)} value={pay} onChange={setPay} />
           {errors.payment_method || errors.mobile_operator ? <Small style={st.err}>{errors.payment_method || errors.mobile_operator}</Small> : null}
           {pay && pay !== "card" ? (
-            <Field placeholder={`${OPERATOR[pay] || "Mobile money"} number`} value={payPhone} onChangeText={setPayPhone} keyboardType="phone-pad" error={errors.payment_phone} box={{ marginTop: S.sm }} />
-          ) : pay === "card" ? <Small style={{ marginTop: 8 }}>You'll enter your card on Lipila's secure page next.</Small> : null}
+            <Field placeholder={`${PAY_NAMES[pay] || "Mobile money"} number`} value={payPhone} onChangeText={setPayPhone} keyboardType="phone-pad" error={errors.payment_phone} box={{ marginTop: S.sm }} />
+          ) : pay === "card" ? <Small style={{ marginTop: 8 }}>You’ll enter your card on Lipila’s secure page next.</Small> : null}
         </>
       ) : <Note>Frontier will contact you to arrange payment.</Note>}
       {errors.phone ? <Small style={st.err}>{errors.phone}</Small> : null}
@@ -206,13 +212,16 @@ export default function Checkout() {
 
 const st = StyleSheet.create({
   item: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 8 },
-  itemTitle: { fontFamily: F.bold, fontSize: 15, color: C.ink },
+  itemTitle: { fontFamily: F.semibold, fontSize: 15, color: C.ink },
   label: { marginTop: S.xl, marginBottom: 8 },
   err: { color: C.redText, marginTop: 4 },
   total: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
   totalValue: { fontFamily: F.heavy, fontSize: 24, color: C.ink },
-  size: { flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1, borderColor: "#D9DDD5", backgroundColor: "#fff", borderRadius: R.md, padding: 12, marginBottom: 8 },
-  sizeOn: { borderColor: C.green, borderWidth: 1.5 },
+  size: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderColor: C.border, backgroundColor: "#fff", borderRadius: 16, paddingHorizontal: 12, height: 74, marginBottom: 8, overflow: "hidden" },
+  sizeOn: { borderWidth: 0 },
+  sizeOff: { backgroundColor: C.page, opacity: 0.55 },
+  sizeArt: { width: 58, height: 52, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   sizeName: { fontFamily: F.bold, fontSize: 14.5, color: C.ink },
-  sizeFee: { fontFamily: F.bold, fontSize: 14.5, color: C.ink },
+  sizeRange: { fontFamily: F.regular, fontSize: 12.5, color: C.text },
+  sizeFee: { fontFamily: F.bold, fontSize: 14, color: C.ink },
 });

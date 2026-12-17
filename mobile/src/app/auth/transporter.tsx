@@ -10,7 +10,7 @@ import { Plus, Trash2 } from "lucide-react-native";
 import { api, ApiError, appendFile } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { PROVINCES, zambia } from "@/shared";
-import { Button, Card, Chips, ErrorNote, Field, H2, Label, Screen, Small } from "@/ui/kit";
+import { Button, Card, ErrorNote, Field, H2, Label, Options, Screen, Small } from "@/ui/kit";
 import DocPicker, { Doc } from "@/ui/DocPicker";
 import PointPicker from "@/ui/PointPicker";
 import { Point } from "@/ui/place";
@@ -92,7 +92,7 @@ export default function TransporterSignUp() {
       setSignupDraft(null);
       await refresh("transport");
       setActive("transport");
-      router.replace("/transport");
+      router.replace("/transport/waiting");
     } catch (e) {
       const err = e as ApiError;
       const errs = err.errors || {};
@@ -107,10 +107,12 @@ export default function TransporterSignUp() {
 
   if (step === 1) {
     return (
-      <Screen back="back" title="Your transport" subtitle="Frontier checks every transporter before requests start."
+      <Screen back="back" title="Drive with Frontier" subtitle="Step 2 of 3"
         footer={<Button title="Continue" onPress={() => checkFirst() && setStep(2)} />}>
         {message ? <ErrorNote message={message} /> : null}
-        <Chips<Kind> options={[["individual", "I drive my own vehicle"], ["company", "Transport company"]]} value={kind} onChange={setKind} style={{ marginBottom: S.lg }} />
+        <Label style={{ marginBottom: 8 }}>You are</Label>
+        <Options<Kind> options={[["company", "Company"], ["individual", "Owner-driver"]]} value={kind} onChange={setKind} />
+        <View style={{ height: S.lg }} />
         {kind === "company" ? <Field placeholder="Company name" value={f.company} onChangeText={set("company")} error={errors.name} /> : null}
         {kind === "company" ? <Field placeholder="Business registration number (optional)" value={f.registration_number} onChangeText={set("registration_number")} /> : null}
         <Field placeholder="Driving or transport licence number (optional)" value={f.licence} onChangeText={set("licence")} />
@@ -132,7 +134,7 @@ export default function TransporterSignUp() {
 
   return (
     <Screen back="back" onBack={() => setStep(1)} title={kind === "company" ? "Your drivers" : "Your vehicle"}
-      subtitle={kind === "company" ? "Each driver with their vehicle, NRC and driver's licence." : "Your vehicle, NRC and driver's licence."}
+      subtitle={`Step 3 of 3 · ${kind === "company" ? "Each driver with their vehicle, NRC and driver's licence." : "Your vehicle, NRC and driver's licence."}`}
       footer={<Button title="Create account" onPress={submit} loading={busy} />}>
       {message ? <ErrorNote message={message} /> : null}
       {kind === "individual" ? (
@@ -140,7 +142,7 @@ export default function TransporterSignUp() {
           <Field placeholder="Vehicle name, e.g. Toyota Dyna" value={vehicle.vehicle_type} onChangeText={(t) => setVehicle((x) => ({ ...x, vehicle_type: t }))} />
           <Field placeholder="Registration number" value={vehicle.registration} autoCapitalize="characters" onChangeText={(t) => setVehicle((x) => ({ ...x, registration: t.toUpperCase() }))} />
           {sizeSelect(vehicle, (val) => setVehicle((x) => ({ ...x, size_class: val })), errors.vehicles)}
-          <Label style={{ marginTop: S.md, marginBottom: 8 }}>Your NRC and driver's licence</Label>
+          <Label style={{ marginTop: S.md, marginBottom: 8 }}>Your NRC and driver’s licence</Label>
           <DocPicker docs={docs} onChange={setDocs} types={DOC_TYPES} defaultType={docs.some((d) => d.type === "nrc") ? "drivers_licence" : "nrc"} error={errors.documents} />
         </>
       ) : (
@@ -163,7 +165,7 @@ export default function TransporterSignUp() {
                 <Field placeholder="Vehicle name, e.g. Isuzu FTR" value={row.vehicle_type} onChangeText={(t) => upd({ vehicle_type: t })} />
                 <Field placeholder="Registration number" value={row.registration} autoCapitalize="characters" onChangeText={(t) => upd({ registration: t.toUpperCase() })} />
                 {sizeSelect(row, (val) => upd({ size_class: val }))}
-                <Label style={{ marginTop: S.sm, marginBottom: 8 }}>Their NRC and driver's licence</Label>
+                <Label style={{ marginTop: S.sm, marginBottom: 8 }}>Their NRC and driver’s licence</Label>
                 <DocPicker docs={row.docs} onChange={(d) => upd({ docs: d })} types={DOC_TYPES} defaultType={row.docs.some((d) => d.type === "nrc") ? "drivers_licence" : "nrc"} />
               </Card>
             );
