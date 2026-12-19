@@ -14,7 +14,7 @@ export default function SellerProfile() {
   const me = accounts.seller || {};
   const area = [me.pickup_district || me.address, me.province].filter(Boolean).join(", ");
   return (
-    <Screen tabs>
+    <Screen tabs title="Profile">
       <ProfileCard name={me.business_name || me.name || "Your business"} caption={me.business_name && me.name !== me.business_name ? me.name : null}
         phone={me.phone} email={me.email} location={area} onEdit={() => router.push("/seller/details")} />
 

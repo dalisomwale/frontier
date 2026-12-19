@@ -48,7 +48,7 @@ export default function Documents() {
     <Screen back="back" title="Documents" footer={docs.length ? <Button title="Upload" onPress={upload} loading={busy} /> : null}>
       {message ? <ErrorNote message={message} /> : null}
       {done ? <Note tone="good">{done}</Note> : null}
-      {!list ? <Loading /> : !list.length ? <Empty title="No documents yet" /> : list.map((d, i) => (
+      {!list ? <Loading /> : !list.length ? <Empty art="doc" title="No documents yet" /> : list.map((d, i) => (
         <Row key={d.id} icon={<FileText size={18} color={C.green} />} title={d.type_label} subtitle={`${d.original_name || ""}${d.driver_name ? ` · ${d.driver_name}` : ""} · ${shortDate(d.created_at)}`} last={i === list.length - 1} />
       ))}
       <H2 style={{ marginTop: S.xl, marginBottom: S.sm }}>Add documents</H2>

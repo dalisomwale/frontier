@@ -10,7 +10,7 @@ import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable,
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { ChevronLeft, Layers, MapPin, Minus, Plus } from "lucide-react-native";
-import FullMap, { MapHandle } from "./FullMap";
+import FullMap, { MapHandle, MapVehicle } from "./FullMap";
 import { inZambia, myPosition, PlaceSearch, Point } from "./place";
 import { C, S } from "./theme";
 
@@ -28,11 +28,16 @@ type Props = {
   sheetHeight?: number;
   side?: React.ReactNode;
   routes?: [number, number][][];
+  // Book Delivery: the point as a finish flag, the search pulse at the
+  // pickup, and free vehicles nearby.
+  flag?: boolean;
+  searching?: boolean;
+  vehicles?: MapVehicle[];
   popup?: React.ReactNode;
   children: React.ReactNode;
 };
 
-export default function MapSheet({ point, onPoint, onPlace, onNote, near, radiusKm, sheetHeight = 340, side, routes, popup, children }: Props) {
+export default function MapSheet({ point, onPoint, onPlace, onNote, near, radiusKm, sheetHeight = 340, side, routes, flag, searching, vehicles, popup, children }: Props) {
   const insets = useSafeAreaInsets();
   const map = useRef<MapHandle>(null);
   const [satellite, setSatellite] = useState(false);
@@ -59,7 +64,7 @@ export default function MapSheet({ point, onPoint, onPlace, onNote, near, radius
 
   return (
     <View style={{ flex: 1, backgroundColor: "#E1EBDD" }}>
-      <FullMap ref={map} value={point} onChange={onPoint} bottom={sheetHeight} radiusKm={radiusKm} satellite={satellite} routes={routes} />
+      <FullMap ref={map} value={point} onChange={onPoint} bottom={sheetHeight} radiusKm={radiusKm} satellite={satellite} routes={routes} flag={flag} searching={searching} vehicles={vehicles} />
 
       <View style={[st.tools, { top: insets.top + 64 }]} pointerEvents="box-none">
         <Pressable onPress={() => setSatellite((v) => !v)} style={[st.round, st.shadow, satellite && { backgroundColor: C.green }]}

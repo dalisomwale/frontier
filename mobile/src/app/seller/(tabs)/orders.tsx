@@ -24,7 +24,7 @@ export default function SellerOrders() {
     <Screen tabs title="Orders" onRefresh={load}>
       <Chips options={[["open", "To hand over"], ["done", "Done"]]} value={tab} onChange={setTab} style={{ marginBottom: S.lg }} />
       {error ? <ErrorNote message={error} onRetry={load} /> : null}
-      {!orders ? <Loading /> : !list.length ? <Empty title={tab === "open" ? "Nothing to hand over" : "No finished orders yet"} /> : list.map((o) => (
+      {!orders ? <Loading /> : !list.length ? <Empty art="list" title={tab === "open" ? "Nothing to hand over" : "No finished orders yet"} /> : list.map((o) => (
         <Pressable key={o.id} onPress={() => router.push(`/seller/order/${o.id}`)} accessibilityRole="button" style={{ marginBottom: S.xl }}>
           <View style={st.photo}>{o.thumb_path ? <Image source={{ uri: fileUrl(o.thumb_path) }} style={{ flex: 1 }} contentFit="cover" /> : null}</View>
           <View style={st.head}>

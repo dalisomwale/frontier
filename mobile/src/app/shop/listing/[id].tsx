@@ -1,4 +1,4 @@
-// 03 Listing: photos (Verified on top), the name, the price, how many, all
+// 03 Listing: photos (the word Verified on top when checked), the name, the price, how many, all
 // the details in one card, the seller's ratings and reviews, then related
 // listings; ask about it, add to cart, or buy now (straight to checkout with
 // just this listing).
@@ -7,11 +7,12 @@ import { Dimensions, FlatList, Pressable, ScrollView, StyleSheet, Text, View } f
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
-import { Check, ChevronLeft, MessageSquare, Minus, Plus, ShoppingCart, Star } from "lucide-react-native";
+import { ChevronLeft, MessageSquare, Minus, Plus, ShoppingCart, Star } from "lucide-react-native";
 import { api, ApiError, fileUrl } from "@/lib/api";
 import { useCart } from "@/lib/cart";
 import { kwacha, shortDate, unitLabel } from "@/lib/format";
 import { Button, ErrorNote, IconButton, Loading, Small } from "@/ui/kit";
+import { EmptyArt } from "@/ui/Illustrations";
 import { ListingCard } from "@/ui/ListingCard";
 import { C, F, R, S } from "@/ui/theme";
 
@@ -105,7 +106,6 @@ export default function Listing() {
             <View style={st.topRight}>
               {verified ? (
                 <View style={st.verified} accessibilityLabel="Verified by Frontier">
-                  <View style={st.vtick}><Check size={11} color="#fff" strokeWidth={3.4} /></View>
                   <Text style={st.verifiedText}>Verified</Text>
                 </View>
               ) : null}
@@ -200,9 +200,10 @@ function Stars({ value, size = 13 }: { value: number; size?: number }) {
 function ReviewsBlock({ data }: { data: Reviews | null }) {
   if (!data) return <View style={[st.card, { paddingVertical: S.lg }]}><Small>Loading reviews…</Small></View>;
   if (!data.count) return (
-    <View style={[st.card, { paddingVertical: S.lg }]}>
-      <Text style={[st.dv, { textAlign: "left" }]}>No reviews yet</Text>
-      <Small style={{ fontSize: 12.5, marginTop: 2 }}>Buyers review the seller after they receive their order.</Small>
+    <View style={[st.card, { alignItems: "center", paddingVertical: S.md }]}>
+      <EmptyArt kind="star" width={110} />
+      <Text style={[st.dv, { textAlign: "center", marginTop: 4 }]}>No reviews yet</Text>
+      <Small style={{ fontSize: 12.5, marginTop: 2, textAlign: "center" }}>Buyers review the seller after they receive their order.</Small>
     </View>
   );
   return (
@@ -235,7 +236,6 @@ const st = StyleSheet.create({
   pdot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.55)" },
   topRight: { flexDirection: "row", alignItems: "center", gap: S.sm },
   verified: { flexDirection: "row", gap: 5, alignItems: "center", backgroundColor: "#fff", borderRadius: R.pill, paddingHorizontal: 12, height: 34 },
-  vtick: { width: 18, height: 18, borderRadius: 9, backgroundColor: C.green, alignItems: "center", justifyContent: "center" },
   verifiedText: { fontFamily: F.bold, fontSize: 12.5, color: C.green },
   title: { fontFamily: F.heavy, fontSize: 22, lineHeight: 27, color: C.ink },
   priceRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6, marginTop: 6 },

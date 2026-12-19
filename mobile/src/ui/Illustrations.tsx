@@ -255,3 +255,125 @@ export function KindArt({ kind, size = 56 }: { kind: "livestock" | "feed" | "sup
     </Svg>
   );
 }
+
+// Cartoon pictures for empty screens ("Your cart is empty", "No reviews
+// yet", "Nothing here yet"…): a friendly object with a face on a soft blob.
+export type EmptyKind = "box" | "cart" | "search" | "star" | "bell" | "chat" | "truck" | "list" | "doc" | "key";
+
+function Face({ x, y, sad, s = 1 }: { x: number; y: number; sad?: boolean; s?: number }) {
+  return (
+    <G>
+      <Circle cx={x - 7 * s} cy={y} r={2.6 * s} fill={INK} />
+      <Circle cx={x + 7 * s} cy={y} r={2.6 * s} fill={INK} />
+      <Circle cx={x - 12 * s} cy={y + 6 * s} r={2.8 * s} fill="#F9A8B8" opacity={0.7} />
+      <Circle cx={x + 12 * s} cy={y + 6 * s} r={2.8 * s} fill="#F9A8B8" opacity={0.7} />
+      <Path d={sad ? `M${x - 4 * s} ${y + 9 * s} q${4 * s} ${-4 * s} ${8 * s} 0` : `M${x - 4 * s} ${y + 6 * s} q${4 * s} ${4 * s} ${8 * s} 0`} stroke={INK} strokeWidth={2.4} fill="none" strokeLinecap="round" />
+    </G>
+  );
+}
+
+function Sparkles() {
+  return (
+    <G>
+      <Path d="M132 22 l3 -7 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 z" fill={GOLD} />
+      <Circle cx={24} cy={30} r={4} fill={GOLD} />
+      <Circle cx={142} cy={92} r={3} fill={C.green} opacity={0.45} />
+      <Circle cx={18} cy={98} r={3.5} fill={C.green} opacity={0.35} />
+    </G>
+  );
+}
+
+export function EmptyArt({ kind = "box", width = 150 }: { kind?: EmptyKind; width?: number }) {
+  const s = 3;
+  const line = { stroke: INK, strokeWidth: s, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
+  return (
+    <Svg width={width} height={width * 0.8125} viewBox="0 0 160 130" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Path d="M80 12 C118 8 146 34 144 66 C142 100 114 120 78 118 C42 117 16 98 16 66 C16 34 44 15 80 12 Z" fill="#E3F2D3" />
+      <Ellipse cx={80} cy={112} rx={44} ry={5} fill="#0F1A12" opacity={0.08} />
+      <Sparkles />
+      {kind === "cart" ? (
+        <G>
+          <Path d="M30 40 h14 l12 46 h52 l10 -34 H50" fill="none" {...line} />
+          <Path d="M50 52 h68 l-10 34 H56 z" fill="#fff" {...line} />
+          <Circle cx={62} cy={100} r={7} fill="#fff" {...line} />
+          <Circle cx={102} cy={100} r={7} fill="#fff" {...line} />
+          <Face x={84} y={66} sad />
+          <Path d="M118 34 q6 -6 4 -12 M126 40 q8 -2 10 -8" stroke={C.green} strokeWidth={2.5} fill="none" strokeLinecap="round" />
+        </G>
+      ) : kind === "search" ? (
+        <G>
+          <Path d="M96 86 l20 20" stroke="#B7844F" strokeWidth={11} strokeLinecap="round" />
+          <Path d="M96 86 l20 20" fill="none" {...line} strokeWidth={2} />
+          <Circle cx={74} cy={62} r={30} fill="#fff" {...line} />
+          <Circle cx={74} cy={62} r={22} fill="#EAF6FB" />
+          <Face x={74} y={58} />
+          <Path d="M62 40 q6 -4 12 -3" stroke="#fff" strokeWidth={4} strokeLinecap="round" fill="none" />
+          <Path d="M120 46 q0 -8 7 -8 q7 0 7 7 q0 5 -6 7 v4" stroke={C.green} strokeWidth={3} fill="none" strokeLinecap="round" />
+          <Circle cx={128} cy={63} r={2} fill={C.green} />
+        </G>
+      ) : kind === "star" ? (
+        <G>
+          <Path d="M80 22 l14 28 l31 4 l-23 21 l6 31 l-28 -15 l-28 15 l6 -31 l-23 -21 l31 -4 z" fill={GOLD} {...line} />
+          <Face x={80} y={64} />
+          <Path d="M36 54 h10 M114 54 h10" stroke={C.green} strokeWidth={2.5} strokeLinecap="round" opacity={0.6} />
+        </G>
+      ) : kind === "bell" ? (
+        <G>
+          <Path d="M80 22 v8" {...line} />
+          <Path d="M52 86 q8 -8 8 -24 q0 -30 20 -32 q20 2 20 32 q0 16 8 24 z" fill={GOLD} {...line} />
+          <Path d="M48 86 h64" {...line} />
+          <Path d="M72 92 q8 10 16 0" fill="#fff" {...line} />
+          <Path d="M70 64 q3 3 6 0 M84 64 q3 3 6 0" stroke={INK} strokeWidth={2.4} fill="none" strokeLinecap="round" />
+          <Path d="M77 74 q3 2 6 0" stroke={INK} strokeWidth={2.2} fill="none" strokeLinecap="round" />
+          <Path d="M112 34 h10 l-10 10 h10 M126 22 h7 l-7 7 h7" stroke={C.green} strokeWidth={2.4} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+        </G>
+      ) : kind === "chat" ? (
+        <G>
+          <Path d="M36 34 h66 a10 10 0 0 1 10 10 v30 a10 10 0 0 1 -10 10 h-40 l-14 12 v-12 h-12 a10 10 0 0 1 -10 -10 v-30 a10 10 0 0 1 10 -10 z" fill="#fff" {...line} />
+          <Face x={69} y={56} />
+          <Path d="M104 62 h18 a8 8 0 0 1 8 8 v18 a8 8 0 0 1 -8 8 h-4 v9 l-10 -9 h-6" fill="#C9E6AE" {...line} />
+        </G>
+      ) : kind === "truck" ? (
+        <G>
+          <Rect x={26} y={44} width={66} height={42} rx={6} fill="#fff" {...line} />
+          <Path d="M92 56 h20 l14 16 v14 h-34 z" fill={C.green} {...line} />
+          <Path d="M98 60 h12 l8 10 h-20 z" fill="#EAF6FB" stroke={INK} strokeWidth={2} strokeLinejoin="round" />
+          <Circle cx={46} cy={90} r={9} fill="#fff" {...line} />
+          <Circle cx={108} cy={90} r={9} fill="#fff" {...line} />
+          <Face x={59} y={62} />
+          <Path d="M12 58 h8 M8 68 h12 M14 78 h6" stroke={C.green} strokeWidth={2.5} strokeLinecap="round" opacity={0.6} />
+        </G>
+      ) : kind === "list" ? (
+        <G>
+          <Rect x={46} y={26} width={68} height={84} rx={8} fill="#fff" {...line} />
+          <Rect x={64} y={20} width={32} height={12} rx={5} fill={C.green} {...line} />
+          <Face x={80} y={52} />
+          <Path d="M60 76 h40 M60 88 h28" stroke="#C9D1CA" strokeWidth={4} strokeLinecap="round" />
+        </G>
+      ) : kind === "doc" ? (
+        <G>
+          <Path d="M50 22 h42 l18 18 v68 a4 4 0 0 1 -4 4 h-56 a4 4 0 0 1 -4 -4 v-82 a4 4 0 0 1 4 -4 z" fill="#fff" {...line} />
+          <Path d="M92 22 v18 h18" fill="#E3F2D3" {...line} />
+          <Face x={78} y={60} />
+          <Path d="M62 84 h34 M62 96 h22" stroke="#C9D1CA" strokeWidth={4} strokeLinecap="round" />
+        </G>
+      ) : kind === "key" ? (
+        <G>
+          <Rect x={50} y={52} width={60} height={50} rx={10} fill={GOLD} {...line} />
+          <Path d="M62 52 v-12 a18 18 0 0 1 36 0 v12" fill="none" {...line} />
+          <Face x={80} y={72} />
+        </G>
+      ) : (
+        <G>
+          <Path d="M40 56 l40 -14 l40 14 l-40 14 z" fill="#B7844F" {...line} />
+          <Path d="M40 56 v36 l40 16 v-38 z" fill="#EBCB8B" {...line} />
+          <Path d="M120 56 v36 l-40 16 v-38 z" fill="#D9AE6A" {...line} />
+          <Path d="M40 56 l-12 14 l40 14 l12 -14 z" fill="#F3DDB0" {...line} />
+          <Path d="M120 56 l12 14 l-40 14 l-12 -14 z" fill="#F3DDB0" {...line} />
+          <Face x={58} y={88} s={0.8} />
+          <Path d="M74 30 q2 -8 8 -10 M90 34 q6 -4 12 -2" stroke={C.green} strokeWidth={2.5} fill="none" strokeLinecap="round" />
+        </G>
+      )}
+    </Svg>
+  );
+}

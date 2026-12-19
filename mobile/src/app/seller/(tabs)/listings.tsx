@@ -37,7 +37,7 @@ export default function SellerListings() {
         </Pressable>
       </View>
       {error ? <ErrorNote message={error} onRetry={load} /> : null}
-      {!items ? <Loading /> : !items.length ? <Empty title="No listings yet" text="Add your first animals or supplies with the (+) button." /> : items.map((l, i) => {
+      {!items ? <Loading /> : !items.length ? <Empty art="box" title="No listings yet" text="Add your first animals or supplies with the (+) button." /> : items.map((l, i) => {
         const [label, tone] = listingState(l);
         return (
           <Row key={l.id} image={fileUrl(l.thumb_path) || ""} title={l.title}

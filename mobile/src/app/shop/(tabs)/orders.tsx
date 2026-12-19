@@ -32,7 +32,7 @@ export default function Orders() {
 
   if (!accounts.buyer) return (
     <Screen title="Orders" tabs>
-      <Empty title="Sign in to see your orders" action={<Button title="Sign in" onPress={() => router.push({ pathname: "/auth/sign-in", params: { next: "/shop/orders" } })} />} />
+      <Empty art="key" title="Sign in to see your orders" action={<Button title="Sign in" onPress={() => router.push({ pathname: "/auth/sign-in", params: { next: "/shop/orders" } })} />} />
     </Screen>
   );
 
@@ -42,7 +42,7 @@ export default function Orders() {
       <Chips options={[["active", "Active"], ["done", "Completed"]]} value={tab} onChange={setTab} style={{ marginBottom: S.sm }} />
       {error ? <ErrorNote message={error} onRetry={() => load()} /> : null}
       {!orders ? <Loading /> : !list.length ? (
-        <Empty title={tab === "active" ? "No orders on the go" : "No completed orders yet"} action={tab === "active" ? <Button title="Find livestock" variant="outline" onPress={() => router.navigate("/shop")} /> : undefined} />
+        <Empty art="list" title={tab === "active" ? "No orders on the go" : "No completed orders yet"} action={tab === "active" ? <Button title="Find livestock" variant="outline" onPress={() => router.navigate("/shop")} /> : undefined} />
       ) : (
         <View>
           {list.map((o, i) => (

@@ -1,14 +1,18 @@
 // Book Delivery (Buyer 08 + 09): a full-page map to find the delivery point
 // (search on top with your live location beside it, satellite view and
-// zoom on the side, drag the pin). As soon as the point is set, the road
-// route from the pickup area shows as a green line and a pop-up says
-// whether deliveries are available (Confirm delivery stays greyed out when
-// none are); then who receives it and Confirm delivery. The province, district and address come from the pin; only if
-// the map can't tell the district is the buyer asked to choose it. The web
-// build has no map: a plain form.
+// zoom on the side, drag the finish flag). As soon as the point is set, the
+// map eases out to the road route from the pickup area (green line); a
+// pulse spreads from the pickup while deliveries are looked for, and free
+// vehicles nearby appear on the map (refreshed while the page is open). A
+// pop-up says what is happening; Confirm delivery stays greyed out until a
+// delivery is available. The sheet shows the driver, vehicle type and
+// delivery amount side by side, then who receives it. The province,
+// district and address come from the pin; only if the map can't tell the
+// district is the buyer asked to choose it. The web build has no map: a
+// plain form.
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
-import { CircleCheck, TriangleAlert } from "lucide-react-native";
+import { CircleCheck, Radar, TriangleAlert } from "lucide-react-native";
 import { router } from "expo-router";
 import { api } from "@/lib/api";
 import { confirmBooking, getBookingItems, useBooking } from "@/lib/booking";
@@ -16,6 +20,7 @@ import { kwacha } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { PROVINCES, zambia } from "@/shared";
 import { Button, Field, Screen, Small } from "@/ui/kit";
+import type { MapVehicle } from "@/ui/FullMap";
 import MapSheet, { HAS_MAP } from "@/ui/MapSheet";
 import PointPicker from "@/ui/PointPicker";
 import { Point } from "@/ui/place";
@@ -23,6 +28,9 @@ import Select from "@/ui/Select";
 import { C, F, S } from "@/ui/theme";
 
 type Look = "idle" | "busy" | "done";
+// The search for deliveries near the pickup, shown for at least this long.
+const SEARCH_MS = 2600;
+const REFRESH_MS = 15000;
 type Plan = { available: boolean; reason?: string | null; transport_total?: number; size_options?: any[]; journeys?: { route: [number, number][] | null; providers: number | null }[] };
 
 export default function BookDelivery() {
@@ -44,6 +52,8 @@ export default function BookDelivery() {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [planBusy, setPlanBusy] = useState(false);
   const planSeq = useRef(0);
+  const [searching, setSearching] = useState(false);
+  const [vehicles, setVehicles] = useState<MapVehicle[]>([]);
 
   // What is under the pin: its name, province and district.
   useEffect(() => {
@@ -72,6 +82,7 @@ export default function BookDelivery() {
     setPlace(label);
     setChosen(false);
     setPlan(null);
+    setVehicles([]);
     planSeq.current++;
     setPoint(p);
   };
@@ -102,9 +113,29 @@ export default function BookDelivery() {
   }, [point, look, area.province, area.district]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const routes = (plan?.journeys || []).map((j) => j.route).filter((r): r is [number, number][] => Boolean(r && r.length > 1));
+  const pickupArea = routes.length ? routes[0][0] : point ? [point.lat, point.lng] : null;
+  const pickupKey = pickupArea ? pickupArea.join(",") : "";
+
+  // A delivery is possible: look for free vehicles near the pickup (the
+  // pulse on the map), then keep them up to date while the page is open.
+  useEffect(() => {
+    if (!plan?.available || !pickupArea) return;
+    let on = true;
+    const [lat, lng] = pickupArea;
+    const look = () => api<MapVehicle[]>("buyer", `/api/checkout/transporters?${new URLSearchParams({ lat: String(lat), lng: String(lng) })}`)
+      .then(({ data }) => { if (on) setVehicles(data || []); }).catch(() => null);
+    setSearching(true); // eslint-disable-line react-hooks/set-state-in-effect
+    const started = Date.now();
+    look().finally(() => setTimeout(() => { if (on) setSearching(false); }, Math.max(0, SEARCH_MS - (Date.now() - started))));
+    const again = setInterval(look, REFRESH_MS);
+    return () => { on = false; clearInterval(again); };
+  }, [plan?.available, pickupKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const drivers = (plan?.journeys || []).reduce((n, j) => n + (Number(j.providers) || 0), 0);
   const fees = (plan?.size_options || []).filter((o) => o.available).map((o) => Number(o.fee_total)).filter((n) => n > 0);
   const from = fees.length ? Math.min(...fees) : Number(plan?.transport_total) || 0;
+  const suggested = (plan?.size_options || []).find((o) => o.key === (plan as any)?.vehicle_size) || (plan?.size_options || []).find((o) => o.available);
+  const free = vehicles.length;
   // Confirm is greyed out until a delivery is known to be available.
   const blocked = items.length > 0 && (!point || planBusy || !plan || !plan.available);
   const popup = !point || look !== "done" || !areaKnown || !items.length ? null : planBusy || !plan ? (
@@ -112,13 +143,21 @@ export default function BookDelivery() {
       <ActivityIndicator size="small" color={C.green} />
       <Text style={st.popText}>Checking deliveries near the pickup…</Text>
     </View>
+  ) : plan.available && searching ? (
+    <View style={[st.pop, st.popBusy]} accessibilityLiveRegion="polite">
+      <Radar size={22} color={C.green} />
+      <View style={{ flex: 1 }}>
+        <Text style={st.popTitle}>Searching for deliveries…</Text>
+        <Text style={st.popText}>Looking for free vehicles near the pickup.</Text>
+      </View>
+    </View>
   ) : plan.available ? (
     <View style={[st.pop, st.popGood]} accessibilityLiveRegion="polite">
       <CircleCheck size={22} color="#fff" />
       <View style={{ flex: 1 }}>
         <Text style={[st.popTitle, { color: "#fff" }]}>Delivery available{from ? ` · from ${kwacha(from)}` : ""}</Text>
         <Text style={[st.popText, { color: "rgba(255,255,255,0.9)" }]}>
-          {drivers ? `${drivers} transporter${drivers === 1 ? "" : "s"} free near the pickup. ` : ""}Go ahead and confirm delivery.
+          {free ? `${free} vehicle${free === 1 ? "" : "s"} free near the pickup. ` : drivers ? `${drivers} transporter${drivers === 1 ? "" : "s"} cover this route. ` : ""}A driver accepts once you pay.
         </Text>
       </View>
     </View>
@@ -180,6 +219,25 @@ export default function BookDelivery() {
     </>
   );
   const near = [area.district, area.province].filter(Boolean).join(", ");
+  // Driver, vehicle type and amount, side by side.
+  const trip = plan?.available && !planBusy ? (
+    <View style={st.trip} accessibilityLiveRegion="polite">
+      <View style={st.tripCell}>
+        <Text style={st.tripKey}>Driver</Text>
+        <Text style={st.tripVal} numberOfLines={1}>{searching ? "Searching…" : free || drivers ? `${free || drivers} nearby` : "On payment"}</Text>
+      </View>
+      <View style={st.tripSep} />
+      <View style={st.tripCell}>
+        <Text style={st.tripKey}>Vehicle type</Text>
+        <Text style={st.tripVal} numberOfLines={1}>{suggested?.label || "—"}</Text>
+      </View>
+      <View style={st.tripSep} />
+      <View style={st.tripCell}>
+        <Text style={st.tripKey}>Delivery</Text>
+        <Text style={[st.tripVal, { color: C.green }]} numberOfLines={1}>{from ? kwacha(from) : "—"}</Text>
+      </View>
+    </View>
+  ) : null;
 
   if (!HAS_MAP) {
     return (
@@ -187,6 +245,7 @@ export default function BookDelivery() {
         <PointPicker value={point} onChange={(p, label) => moveTo(p, label)} near={near} error={errors.point} />
         <View style={{ height: S.md }} />
         {popup ? <View style={{ marginBottom: S.md }}>{popup}</View> : null}
+        {trip}
         {areaFields}
         {recipient}
       </Screen>
@@ -195,10 +254,12 @@ export default function BookDelivery() {
 
   const hint = errors.point || note || (look === "busy" ? "Finding the area…" : point ? `${near ? `${near} · ` : ""}Drag the pin to the exact spot` : "Search for a place or tap the map");
   return (
-    <MapSheet point={point} onPoint={(p) => moveTo(p)} onPlace={(p, label) => moveTo(p, label)} onNote={setNote} near={near} sheetHeight={askArea ? 330 : 270} routes={routes} popup={popup}>
+    <MapSheet point={point} onPoint={(p) => moveTo(p)} onPlace={(p, label) => moveTo(p, label)} onNote={setNote} near={near} sheetHeight={(askArea ? 330 : 270) + (trip ? 70 : 0)}
+      routes={routes} popup={popup} flag searching={searching} vehicles={vehicles}>
       <Text style={st.kicker}>Delivery point</Text>
       <Text style={st.place} numberOfLines={1}>{place || near || "Where should it go?"}</Text>
       <Small style={[{ marginBottom: S.md }, errors.point || note ? { color: C.redText } : null]} numberOfLines={2}>{hint}</Small>
+      {trip}
       {areaFields}
       {recipient}
       <Button title="Confirm delivery" onPress={confirm} disabled={look === "busy" || blocked} />
@@ -217,4 +278,9 @@ const st = StyleSheet.create({
   popBad: { backgroundColor: "#FEF3C7" },
   popTitle: { fontFamily: F.bold, fontSize: 14.5, color: C.ink },
   popText: { fontFamily: F.regular, fontSize: 12.5, lineHeight: 17, color: C.text, marginTop: 1 },
+  trip: { flexDirection: "row", alignItems: "center", backgroundColor: C.fill, borderRadius: 16, paddingVertical: 10, marginBottom: S.md },
+  tripCell: { flex: 1, paddingHorizontal: 10, alignItems: "center" },
+  tripSep: { width: StyleSheet.hairlineWidth, alignSelf: "stretch", backgroundColor: C.faint, marginVertical: 4 },
+  tripKey: { fontFamily: F.regular, fontSize: 11.5, color: C.muted },
+  tripVal: { fontFamily: F.bold, fontSize: 14, color: C.ink, marginTop: 2 },
 });

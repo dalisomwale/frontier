@@ -1,19 +1,20 @@
-// 06 Checkout, in numbered steps: 1 your order, 2 Book Delivery or Self
-// collection, 3 how to pay
-// (Airtel, MTN, Zamtel, card: whatever is switched on), the total, Pay.
+// 06 Checkout, in numbered steps: 1 your order and its total, 2 Delivery
+// and collection (Book Delivery or Self collection), 3 payment methods
+// (Airtel, MTN, Zamtel, card: whatever is switched on), then Pay.
 // Book Delivery opens the delivery page (map, details, Confirm delivery);
-// back here, the delivery is summed up and priced by vehicle size.
+// back here, the delivery is summed up (pickup, destination, distance and
+// time, driver, vehicle) and priced by vehicle type.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { MapPin } from "lucide-react-native";
+import { Clock, Flag, MapPin, Pencil, Truck, UserRound } from "lucide-react-native";
 import { api, ApiError, fileUrl } from "@/lib/api";
 import { setBookingItems, setMode, useBooking } from "@/lib/booking";
 import { Line, Quote, useCart } from "@/lib/cart";
 import { kwacha } from "@/lib/format";
 import { useSession } from "@/lib/session";
-import { Button, ErrorNote, Field, Grad, Loading, Note, Options, Screen, Small, Thumb } from "@/ui/kit";
-import PayTiles, { PAY_NAMES } from "@/ui/PayTiles";
+import { Button, ErrorNote, Field, Grad, Loading, Note, Screen, Small, Thumb, UnderlineTabs } from "@/ui/kit";
+import { PAY_NAMES, PayLogo } from "@/ui/PayTiles";
 import VehicleIcon from "@/ui/VehicleIcon";
 import { C, F, S } from "@/ui/theme";
 
@@ -160,6 +161,7 @@ export default function Checkout() {
             <Text style={st.itemPrice}>{kwacha(it.line_total)}</Text>
           </View>
         ))}
+        <View style={st.divider} />
         <View style={st.summary}>
           <View style={st.sumRow}><Text style={st.sumKey}>Items</Text><Text style={st.sumVal}>{kwacha(q.total)}</Text></View>
           {delivery === "transport" ? (
@@ -169,28 +171,33 @@ export default function Checkout() {
         </View>
       </Step>
 
-      <Step n={2} title="Delivery and/or collection" hint="Have it delivered, or collect it yourself">
-        <Options<"transport" | "collect"> options={q.transport.offered ? [["transport", "Book Delivery"], ["collect", "Self collection"]] : [["collect", "Self collection"]]} value={delivery} onChange={chooseDelivery} />
+      <Step n={2} title="Delivery and collection" hint="Have it delivered, or collect it yourself" bare>
+        <UnderlineTabs<"transport" | "collect"> label="Delivery and collection" options={q.transport.offered ? [["transport", "Book Delivery"], ["collect", "Self collection"]] : [["collect", "Self collection"]]} value={delivery} onChange={chooseDelivery} />
         {!q.transport.offered ? <Small style={{ marginTop: 6 }}>{q.transport.reason || "Delivery isn't available right now."}</Small> : null}
         {errors.delivery_option ? <Small style={st.err}>{errors.delivery_option}</Small> : null}
 
         {delivery === "transport" && booking ? (
           <View style={{ marginTop: S.md }}>
-            <Pressable onPress={openBooking} accessibilityRole="button" accessibilityLabel="Change the delivery" style={[st.dest, destError ? { borderColor: C.redText } : null]}>
-              <View style={st.destIcon}><MapPin size={18} color={C.green} /></View>
-              <View style={{ flex: 1 }}>
-                <Text style={st.itemTitle} numberOfLines={1}>{booking.address}</Text>
-                <Small numberOfLines={1} style={{ fontSize: 12.5 }}>{booking.district}, {booking.province}</Small>
-                <Small numberOfLines={1} style={{ fontSize: 12.5 }}>{booking.contact_name} · {booking.contact_phone}</Small>
+            <View style={[st.card, destError ? { borderColor: C.redText } : null]}>
+              <View style={st.destHead}>
+                <View style={st.destIcon}><Flag size={18} color={C.green} /></View>
+                <View style={{ flex: 1 }}>
+                  <Text style={st.itemTitle} numberOfLines={1}>{booking.address}</Text>
+                  <Small numberOfLines={1} style={{ fontSize: 12.5 }}>{booking.district}, {booking.province}</Small>
+                  <Small numberOfLines={1} style={{ fontSize: 12.5 }}>{booking.contact_name} · {booking.contact_phone}</Small>
+                </View>
+                <Pressable onPress={openBooking} accessibilityRole="button" accessibilityLabel="Change the delivery" hitSlop={10} style={({ pressed }) => [st.edit, pressed && { opacity: 0.6 }]}>
+                  <Pencil size={16} color={C.green} />
+                </Pressable>
               </View>
-              <Text style={st.change}>Change</Text>
-            </Pressable>
+              {plan?.available ? <TripFacts plan={plan} booking={booking} size={size || plan.vehicle_size} /> : null}
+            </View>
             {destError ? <Small style={st.err}>{destError}</Small> : null}
 
             {planBusy ? <Loading style={{ paddingVertical: 16 }} /> : plan ? (
               plan.available ? (
                 <View style={{ marginTop: S.sm }}>
-                  <Text style={st.sub}>Vehicle</Text>
+                  <Text style={st.sub}>Choose vehicle type</Text>
                   {(plan.size_options || []).map((o: any) => {
                     const on = (size || plan.vehicle_size) === o.key;
                     return (
@@ -214,14 +221,14 @@ export default function Checkout() {
         ) : null}
       </Step>
 
-      <Step n={3} title="Payment" hint={payOptions.length ? "Choose how you'll pay" : undefined}>
+      <Step n={3} title="Payment methods" hint={payOptions.length ? "Choose how you'll pay" : undefined} bare>
         {payOptions.length ? (
           <>
-            <PayTiles options={payOptions.map(([k]) => k)} value={pay} onChange={setPay} />
+            <UnderlineTabs label="Payment methods" options={payOptions.map(([k]) => [k, k === "card" ? "Card" : OPERATOR[k] || k, <PayLogo key={k} kind={k} size={16} />] as [string, string, React.ReactNode])} value={pay} onChange={setPay} />
             {errors.payment_method || errors.mobile_operator ? <Small style={st.err}>{errors.payment_method || errors.mobile_operator}</Small> : null}
             {pay && pay !== "card" ? (
-              <Field placeholder={`${PAY_NAMES[pay] || "Mobile money"} number`} value={payPhone} onChangeText={setPayPhone} keyboardType="phone-pad" error={errors.payment_phone} box={{ marginTop: S.sm, marginBottom: 0 }} />
-            ) : pay === "card" ? <Small style={{ marginTop: 8 }}>You’ll enter your card on Lipila’s secure page next.</Small> : null}
+              <Field placeholder={`${PAY_NAMES[pay] || "Mobile money"} number`} value={payPhone} onChangeText={setPayPhone} keyboardType="phone-pad" error={errors.payment_phone} box={{ marginTop: S.md, marginBottom: 0 }} />
+            ) : pay === "card" ? <Small style={{ marginTop: 10 }}>You’ll enter your card on Lipila’s secure page next.</Small> : null}
           </>
         ) : <Small>Frontier will contact you to arrange payment.</Small>}
         {errors.phone ? <Small style={st.err}>{errors.phone}</Small> : null}
@@ -232,7 +239,7 @@ export default function Checkout() {
 }
 
 // A numbered part of the checkout: heading, hint, and its card.
-function Step({ n, title, hint, children }: { n: number; title: string; hint?: string; children: React.ReactNode }) {
+function Step({ n, title, hint, children, bare }: { n: number; title: string; hint?: string; children: React.ReactNode; bare?: boolean }) {
   return (
     <View style={st.step}>
       <View style={st.stepHead}>
@@ -242,7 +249,38 @@ function Step({ n, title, hint, children }: { n: number; title: string; hint?: s
           {hint ? <Text style={st.stepHint}>{hint}</Text> : null}
         </View>
       </View>
-      <View style={st.card}>{children}</View>
+      {bare ? children : <View style={st.card}>{children}</View>}
+    </View>
+  );
+}
+
+const hours = (min: number) => (min < 60 ? `${Math.round(min)} min` : `${Math.floor(min / 60)} h ${Math.round(min % 60)} min`);
+
+// The confirmed delivery in short: from where, to where, how far and how
+// long, who drives, and in what.
+function TripFacts({ plan, booking, size }: { plan: any; booking: any; size: string | null }) {
+  const trips: any[] = plan.journeys || [];
+  const km = trips.reduce((t, j) => t + (Number(j.distance_km) || 0), 0);
+  const min = Math.max(0, ...trips.map((j) => Number(j.duration_min) || 0));
+  const drivers = trips.reduce((t, j) => t + (Number(j.providers) || 0), 0);
+  const vehicle = (plan.size_options || []).find((o: any) => o.key === size);
+  const from = [...new Set(trips.map((j) => j.from).filter(Boolean))].join(" · ");
+  const facts: [React.ReactNode, string, string][] = [
+    [<MapPin key="p" size={15} color={C.muted} />, "Pickup", from || "The seller's farm"],
+    [<Flag key="d" size={15} color={C.muted} />, "Destination", [booking.address, booking.district].filter(Boolean).join(", ")],
+    [<Clock key="t" size={15} color={C.muted} />, "Distance", km ? `${Math.round(km)} km · about ${hours(min)}` : "Worked out by the driver"],
+    [<UserRound key="r" size={15} color={C.muted} />, "Driver", drivers ? `Assigned when you pay · ${drivers} nearby` : "Assigned when you pay"],
+    [<Truck key="v" size={15} color={C.muted} />, "Vehicle", vehicle ? `${vehicle.label}${vehicle.range ? ` (${vehicle.range})` : ""}` : "Chosen below"],
+  ];
+  return (
+    <View style={st.facts}>
+      {facts.map(([icon, k, v]) => (
+        <View key={k} style={st.fact}>
+          {icon}
+          <Text style={st.factKey}>{k}</Text>
+          <Text style={st.factVal} numberOfLines={2}>{v}</Text>
+        </View>
+      ))}
     </View>
   );
 }
@@ -261,7 +299,8 @@ const st = StyleSheet.create({
   itemPrice: { fontFamily: F.bold, fontSize: 14, color: C.ink },
   sub: { fontFamily: F.semibold, fontSize: 13, color: C.muted, marginBottom: 8 },
   err: { color: C.redText, marginTop: 4 },
-  summary: { marginTop: S.md, backgroundColor: C.fill, borderRadius: 14, padding: S.md, gap: 6 },
+  divider: { height: 1, backgroundColor: C.border, marginTop: S.md, marginHorizontal: -S.md },
+  summary: { paddingTop: S.md, gap: 6 },
   sumRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
   sumKey: { fontFamily: F.regular, fontSize: 14, color: C.muted },
   sumVal: { fontFamily: F.semibold, fontSize: 14, color: C.ink },
@@ -270,9 +309,13 @@ const st = StyleSheet.create({
   totalBig: { fontFamily: F.heavy, fontSize: 21, color: C.green },
   size: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderColor: C.border, backgroundColor: "#fff", borderRadius: 16, paddingHorizontal: 12, height: 74, marginBottom: 8, overflow: "hidden" },
   sizeOn: { borderWidth: 0 },
-  dest: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderColor: C.border, backgroundColor: C.page, borderRadius: 16, padding: 12, marginBottom: S.sm },
-  destIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.fill, alignItems: "center", justifyContent: "center" },
-  change: { fontFamily: F.semibold, fontSize: 13.5, color: C.green },
+  destHead: { flexDirection: "row", alignItems: "center", gap: 12 },
+  destIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.greenSoft, alignItems: "center", justifyContent: "center" },
+  edit: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.fill, alignItems: "center", justifyContent: "center" },
+  facts: { marginTop: S.md, paddingTop: S.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },
+  fact: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6 },
+  factKey: { fontFamily: F.regular, fontSize: 13, color: C.muted, width: 82 },
+  factVal: { flex: 1, fontFamily: F.semibold, fontSize: 13, color: C.ink, textAlign: "right" },
   sizeOff: { backgroundColor: C.page, opacity: 0.55 },
   sizeArt: { width: 58, height: 52, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   sizeName: { fontFamily: F.bold, fontSize: 14.5, color: C.ink },

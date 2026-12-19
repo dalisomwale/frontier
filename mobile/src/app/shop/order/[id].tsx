@@ -1,9 +1,11 @@
 // 09 Order tracking: where the order is (Ordered, Paid, Handed over,
 // Receive), the delivery code while it's on the way, and confirming receipt
 // with photos ("All good") or reporting a problem; then rating the seller
-// (shown on their listings).
+// (shown on their listings). With delivery: the driver, vehicle type and
+// delivery amount appear as soon as a driver accepts (the page checks again
+// every few seconds while the delivery is under way).
 import { useCallback, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Star } from "lucide-react-native";
 import { api, API_URL, ApiError, appendFile } from "@/lib/api";
@@ -14,6 +16,7 @@ import PhotoSlots, { Photo } from "@/ui/PhotoSlots";
 import { C, F, R, S } from "@/ui/theme";
 
 const STEPS = ["Ordered", "Paid", "Handed over", "Receive"];
+const LIVE_MS = 12000;
 
 export default function OrderTracking() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -40,6 +43,13 @@ export default function OrderTracking() {
   }, [id]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
+  // While the delivery is under way, keep it up to date.
+  const moving = Boolean(d && ["unpaid", "pending", "accepted", "active"].includes(d.group));
+  useFocusEffect(useCallback(() => {
+    if (!moving) return;
+    const t = setInterval(load, LIVE_MS);
+    return () => clearInterval(t);
+  }, [moving, load]));
 
   if (error && !o) return <Screen back="back"><ErrorNote message={error} onRetry={load} /></Screen>;
   if (!o) return <Screen back="back"><Loading /></Screen>;
@@ -116,6 +126,8 @@ export default function OrderTracking() {
       {done ? <Note tone="good">{done}</Note> : null}
       {o.stage === "cancelled" ? <Note tone="warn">This order was cancelled.</Note> : null}
 
+      {d && ["pending", "accepted", "active"].includes(d.group) ? <LiveDelivery d={d} /> : null}
+
       {code ? (
         <View style={st.code}>
           <View style={{ flex: 1 }}>
@@ -148,6 +160,37 @@ export default function OrderTracking() {
         {d?.destination?.address ? <Line label="Deliver to" value={d.destination.address} /> : null}
       </View>
     </Screen>
+  );
+}
+
+// The delivery as it happens: looking for a driver, then who is driving,
+// in what, and for how much.
+function LiveDelivery({ d }: { d: any }) {
+  const driver = d.driver?.name || d.provider?.name;
+  return (
+    <View style={st.live} accessibilityLiveRegion="polite">
+      <View style={st.liveHead}>
+        {d.group === "pending" ? <ActivityIndicator size="small" color={C.green} /> : <View style={st.liveDot} />}
+        <Text style={st.liveTitle}>{d.group === "pending" ? "Finding a driver near the pickup…" : d.status_label}</Text>
+      </View>
+      <View style={st.trip}>
+        <View style={st.tripCell}>
+          <Text style={st.tripKey}>Driver</Text>
+          <Text style={st.tripVal} numberOfLines={1}>{driver || "Searching…"}</Text>
+        </View>
+        <View style={st.tripSep} />
+        <View style={st.tripCell}>
+          <Text style={st.tripKey}>Vehicle type</Text>
+          <Text style={st.tripVal} numberOfLines={1}>{d.vehicle?.type || d.vehicle_size_label || "—"}</Text>
+        </View>
+        <View style={st.tripSep} />
+        <View style={st.tripCell}>
+          <Text style={st.tripKey}>Delivery</Text>
+          <Text style={[st.tripVal, { color: C.green }]} numberOfLines={1}>{d.fee != null ? kwacha(d.fee) : "—"}</Text>
+        </View>
+      </View>
+      {d.vehicle?.registration ? <Small style={{ marginTop: 8, textAlign: "center" }}>{[d.vehicle.size, d.vehicle.registration].filter(Boolean).join(" · ")}</Small> : null}
+    </View>
   );
 }
 
@@ -213,6 +256,15 @@ const st = StyleSheet.create({
   segLabel: { fontFamily: F.medium, fontSize: 11.5, color: C.muted, marginTop: 6 },
   code: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: S.xl, backgroundColor: "#fff", borderWidth: 1, borderColor: C.border, borderRadius: R.lg, paddingHorizontal: 18, paddingVertical: 16 },
   codeText: { fontFamily: F.heavy, fontSize: 30, letterSpacing: 6, color: C.ink },
+  live: { marginTop: S.xl, backgroundColor: "#fff", borderWidth: 1, borderColor: C.border, borderRadius: R.lg, padding: S.md },
+  liveHead: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: S.md },
+  liveDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: C.green },
+  liveTitle: { flex: 1, fontFamily: F.bold, fontSize: 15, color: C.ink },
+  trip: { flexDirection: "row", alignItems: "center", backgroundColor: C.fill, borderRadius: 14, paddingVertical: 10 },
+  tripCell: { flex: 1, paddingHorizontal: 8, alignItems: "center" },
+  tripSep: { width: StyleSheet.hairlineWidth, alignSelf: "stretch", backgroundColor: C.faint, marginVertical: 4 },
+  tripKey: { fontFamily: F.regular, fontSize: 11.5, color: C.muted },
+  tripVal: { fontFamily: F.bold, fontSize: 14, color: C.ink, marginTop: 2 },
   rate: { marginTop: S.xl, backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, borderRadius: R.lg, padding: S.lg },
   rateTitle: { fontFamily: F.heavy, fontSize: 18, color: C.ink },
   stars: { flexDirection: "row", gap: 12, marginVertical: S.md },

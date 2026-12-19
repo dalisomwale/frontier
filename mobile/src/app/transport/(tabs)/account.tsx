@@ -24,7 +24,7 @@ export default function TransportAccount() {
   const have = REQUIRED.filter((t) => own.some((d) => d.doc_type === t)).length;
 
   if (driver) return (
-    <Screen tabs>
+    <Screen tabs title="Profile">
       <ProfileCard name={me.driver?.name || "Driver"} caption={`Driver for ${me.name}`} phone={me.driver?.phone} />
       <Row icon={<Lock size={18} color={C.green} />} title="Change password" chevron onPress={() => router.push("/transport/password")} />
       <Row icon={<FileText size={18} color={C.green} />} title="Help and policies" chevron last onPress={() => router.push("/transport/help")} />
@@ -33,7 +33,7 @@ export default function TransportAccount() {
   );
 
   return (
-    <Screen tabs>
+    <Screen tabs title="Profile">
       <ProfileCard name={me.name || "Your business"} caption={`${STATUS[me.status] || me.status || ""}${me.is_active ? "" : " · switched off by Frontier"}`}
         phone={me.phone} email={me.email} location={[me.district, me.province].filter(Boolean).join(", ")} onEdit={() => router.push("/transport/contact")} />
       <Row icon={<Truck size={18} color={C.green} />} title="Vehicles and drivers" chevron onPress={() => router.push("/transport/fleet")} />

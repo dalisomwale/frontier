@@ -46,7 +46,7 @@ export default function Earnings() {
           <Small style={{ marginTop: 8 }}>{kwacha(sum.paid)} paid to you so far · {sum.completed} completed deliveries</Small>
 
           <H2 style={{ marginTop: S.xl }}>Recent</H2>
-          {!recent.length ? <Empty title="No deliveries yet" /> : recent.map((b, i) => (
+          {!recent.length ? <Empty art="truck" small title="No deliveries yet" /> : recent.map((b, i) => (
             <Row key={b.id} icon={<Truck size={18} color={C.green} />} title={`${b.from_area || ""} → ${b.to_area || ""}`}
               subtitle={shortDate(b.completed_at || b.updated_at)} right={<Text style={{ fontFamily: F.bold, fontSize: 15, color: C.ink }}>{kwacha(b.provider_earning)}</Text>}
               last={i === recent.length - 1} onPress={() => router.push(`/transport/delivery/${b.id}`)} />

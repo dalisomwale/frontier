@@ -1,9 +1,9 @@
-// A listing in a grid or a row (Home, related listings): photo with a
-// Verified tick in its top-right corner, title, price and where it is.
+// A listing in a grid or a row (Home, related listings): photo, title,
+// price and where it is.
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { Image } from "expo-image";
-import { Check, MapPin, ShoppingCart } from "lucide-react-native";
+import { MapPin, ShoppingCart } from "lucide-react-native";
 import { fileUrl } from "@/lib/api";
 import { useCart } from "@/lib/cart";
 import { kwacha, unitLabel } from "@/lib/format";
@@ -15,22 +15,16 @@ export type ListingItem = {
 };
 
 export function ListingCard({ item, width, compact }: { item: ListingItem; width?: number; compact?: boolean }) {
-  const verified = item.verification === "verified";
   return (
     <Pressable
       style={width ? { width } : { flex: 1, maxWidth: "50%" }}
       onPress={() => router.push(`/shop/listing/${item.id}`)}
       accessibilityRole="button"
-      accessibilityLabel={`${item.title}, ${item.price ? kwacha(item.price) : "price on request"}${item.location ? `, ${item.location}` : ""}${verified ? ", verified" : ""}`}
+      accessibilityLabel={`${item.title}, ${item.price ? kwacha(item.price) : "price on request"}${item.location ? `, ${item.location}` : ""}`}
     >
       <View style={[st.img, compact && { aspectRatio: 0.94 }]}>
         {item.thumb_path || item.image_path ? (
           <Image source={{ uri: fileUrl(item.image_path || item.thumb_path) }} placeholder={{ uri: fileUrl(item.thumb_path) }} style={{ flex: 1 }} contentFit="cover" transition={150} />
-        ) : null}
-        {verified ? (
-          <View style={st.tick} accessibilityLabel="Verified by Frontier">
-            <Check size={14} color="#fff" strokeWidth={3.2} />
-          </View>
         ) : null}
       </View>
       <Text style={[st.title, compact && { fontSize: 13.5 }]} numberOfLines={1}>{item.title}</Text>
@@ -48,7 +42,7 @@ export function ListingCard({ item, width, compact }: { item: ListingItem; width
   );
 }
 
-// The cart, unmistakable: a trolley in a solid circle with the count on it.
+// The cart: a plain trolley icon with the count on it.
 export function CartButton({ light }: { light?: boolean }) {
   const { count } = useCart();
   return (
@@ -57,9 +51,9 @@ export function CartButton({ light }: { light?: boolean }) {
       accessibilityRole="button"
       accessibilityLabel={`Cart, ${count} item${count === 1 ? "" : "s"}`}
       hitSlop={8}
-      style={({ pressed }) => [st.cart, light && { backgroundColor: "#fff" }, pressed && { opacity: 0.85 }]}
+      style={({ pressed }) => [st.cart, pressed && { opacity: 0.6 }]}
     >
-      <ShoppingCart size={21} color={light ? C.green : "#fff"} strokeWidth={2.2} />
+      <ShoppingCart size={25} color={light ? "#fff" : C.ink} strokeWidth={2} />
       {count ? (
         <View style={st.count}><Text style={st.countText}>{count > 99 ? "99+" : count}</Text></View>
       ) : null}
@@ -69,13 +63,12 @@ export function CartButton({ light }: { light?: boolean }) {
 
 const st = StyleSheet.create({
   img: { aspectRatio: 0.865, borderRadius: 20, overflow: "hidden", backgroundColor: C.fill },
-  tick: { position: "absolute", top: 8, right: 8, width: 24, height: 24, borderRadius: 12, backgroundColor: C.green, alignItems: "center", justifyContent: "center" },
   title: { fontFamily: F.medium, fontSize: 14.5, color: C.ink, marginTop: 9 },
   price: { fontFamily: F.bold, fontSize: 14, color: C.green, marginTop: 2 },
   unit: { fontFamily: F.regular, color: C.muted, fontSize: 12 },
   where: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 3 },
   whereText: { flex: 1, fontFamily: F.regular, fontSize: 12, color: C.muted },
-  cart: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.green, alignItems: "center", justifyContent: "center" },
-  count: { position: "absolute", top: -4, right: -4, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: C.dot, alignItems: "center", justifyContent: "center" },
+  cart: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  count: { position: "absolute", top: 2, right: 0, minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 5, backgroundColor: C.dot, alignItems: "center", justifyContent: "center" },
   countText: { fontFamily: F.bold, fontSize: 10.5, color: "#fff" },
 });

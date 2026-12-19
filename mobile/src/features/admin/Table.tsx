@@ -12,7 +12,7 @@ type Props<T> = { columns: Col<T>[]; rows: T[] | null; keyOf: (row: T) => string
 export default function Table<T>({ columns, rows, keyOf, onPress, empty = "Nothing here.", actions }: Props<T>) {
   const wide = useWide();
   if (!rows) return <Loading />;
-  if (!rows.length) return <View style={st.card}><Empty title={empty} /></View>;
+  if (!rows.length) return <View style={st.card}><Empty art="box" small title={empty} /></View>;
   const cell = (v: React.ReactNode, style?: any) => (typeof v === "string" || typeof v === "number" ? <Text style={[st.cell, style]} numberOfLines={2}>{v}</Text> : v);
 
   if (!wide) {

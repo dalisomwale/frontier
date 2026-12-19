@@ -39,7 +39,7 @@ export default function Deliveries() {
       <Chips<Tab> options={[["all", "All"], ["done", "Delivered"], ["cancelled", "Cancelled"]]} value={tab} onChange={setTab} style={{ marginBottom: S.sm }} />
       {error ? <ErrorNote message={error} onRetry={load} /> : null}
       {!items ? <Loading /> : !list.length ? (
-        <Empty title={tab === "all" ? "No deliveries yet" : tab === "done" ? "Nothing delivered yet" : "Nothing cancelled"} text={tab === "all" ? "Accepted requests appear here." : undefined} />
+        <Empty art="truck" title={tab === "all" ? "No deliveries yet" : tab === "done" ? "Nothing delivered yet" : "Nothing cancelled"} text={tab === "all" ? "Accepted requests appear here." : undefined} />
       ) : list.map((b, i) => {
         const [label, tone] = state(b);
         return (

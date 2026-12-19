@@ -45,7 +45,7 @@ export default function Cart() {
       ) : null}
     >
       {!cart.lines.length ? (
-        <Empty title="Your cart is empty" text="Add animals or supplies from a listing." action={<Button title="Browse" variant="outline" onPress={() => router.replace("/shop")} />} />
+        <Empty art="cart" title="Your cart is empty" text="Add animals or supplies from a listing." action={<Button title="Browse" variant="outline" onPress={() => router.replace("/shop")} />} />
       ) : error ? <ErrorNote message={error} onRetry={load} /> : !q ? <Loading /> : (
         <>
           {unavailable.length ? <Note tone="warn">{unavailable.length === 1 ? "One item is" : `${unavailable.length} items are`} no longer available and won’t be ordered.</Note> : null}

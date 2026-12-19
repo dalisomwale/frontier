@@ -25,6 +25,8 @@ export function PayLogo({ kind, size = 26 }: { kind: string; size?: number }) {
       </View>
     );
   }
+  // Small (beside its name): just a round mark.
+  if (size < 20) return <View style={[st.zamtel, { width: size + 2, height: size + 2, borderRadius: size, paddingHorizontal: 0, paddingVertical: 0, alignItems: "center", justifyContent: "center" }]}><Text style={[st.zamtelText, { fontSize: size * 0.62 }]}>Z</Text></View>;
   return <View style={st.zamtel}><Text style={st.zamtelText}>Zamtel</Text></View>;
 }
 

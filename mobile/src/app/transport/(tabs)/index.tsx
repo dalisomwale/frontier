@@ -111,7 +111,7 @@ export default function Requests() {
       {approved && !driver && !me.is_available ? <Note>You’re offline. Switch on to get new requests.</Note> : null}
 
       {!items ? <Loading /> : !items.length ? (
-        approved ? <Empty title="No new requests" text="New delivery requests near you appear here." /> : null
+        approved ? <Empty art="truck" title="No new requests" text="New delivery requests near you appear here." /> : null
       ) : items.map((r) => (
         <Card key={r.id} style={{ marginBottom: S.md }}>
           <View style={st.leg}><View style={st.fromDot} /><Text style={st.place} numberOfLines={1}>{r.from_area || r.from}</Text></View>

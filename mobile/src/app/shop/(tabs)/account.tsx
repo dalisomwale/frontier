@@ -26,7 +26,7 @@ export default function Account() {
   );
 
   return (
-    <Screen tabs>
+    <Screen tabs title="Profile">
       <ProfileCard name={me.full_name} phone={me.phone} email={me.email} location={me.location} onEdit={() => router.push("/shop/details")} />
       {me.verified === false ? <Row icon={<Mail size={18} color={C.orange} />} title="Confirm your email" subtitle="Tap to send the link again" chevron onPress={() => router.push("/shop/confirm-email")} /> : null}
       <Row icon={<Lock size={18} color={C.green} />} title="Change password" chevron onPress={() => router.push("/shop/password")} />

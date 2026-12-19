@@ -32,7 +32,7 @@ export default function Fleet() {
       </>}>
       {error ? <ErrorNote message={error} onRetry={load} /> : null}
       <H2 style={{ marginBottom: 2 }}>Vehicles</H2>
-      {!vehicles ? <Loading /> : !vehicles.length ? <Empty title="No vehicles yet" text="Add your vehicle to get requests." /> : vehicles.map((v, i) => (
+      {!vehicles ? <Loading /> : !vehicles.length ? <Empty art="truck" title="No vehicles yet" text="Add your vehicle to get requests." /> : vehicles.map((v, i) => (
         <Row key={v.id} icon={<Truck size={18} color={C.green} />} title={v.vehicle_type} subtitle={`${v.registration} · ${v.size_label}${v.driver_name ? ` · ${v.driver_name}` : ""}`}
           right={<Badge label={v.busy_booking ? "On a delivery" : v.status === "active" ? "Active" : "Off"} tone={v.status === "active" ? "good" : "off"} />}
           last={i === vehicles.length - 1} onPress={() => router.push(`/transport/vehicle/${v.id}`)} />
@@ -40,7 +40,7 @@ export default function Fleet() {
       {company ? (
         <>
           <H2 style={{ marginTop: S.xl, marginBottom: 2 }}>Drivers</H2>
-          {!drivers.length ? <Empty title="No drivers yet" /> : drivers.map((d, i) => (
+          {!drivers.length ? <Empty art="list" small title="No drivers yet" /> : drivers.map((d, i) => (
             <Row key={d.id} icon={<User size={18} color={C.green} />} title={d.name}
               subtitle={`${d.phone}${d.vehicle ? ` · ${d.vehicle.registration}` : " · no vehicle yet"}`}
               right={!d.is_active ? <Badge label="Off" tone="off" /> : !d.has_code ? <Badge label="No code" tone="warn" /> : undefined}

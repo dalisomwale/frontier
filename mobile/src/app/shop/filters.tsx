@@ -1,5 +1,6 @@
 // 02 Filters (a sheet over Home): animal, production purpose, breed,
 // province. Each list narrows the next, with how many listings each has.
+// Only choices that have listings right now are offered.
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -22,7 +23,7 @@ export default function Filters() {
 
   useEffect(() => {
     api(null, `/api/animals?kind=${encodeURIComponent(kind)}`).then(({ data }) =>
-      setAnimals((data || []).map((a: any) => ({ value: String(a.id), label: a.name, hint: a.livestock_count ? `${a.livestock_count} listed` : undefined })))).catch(() => null);
+      setAnimals((data || []).filter((a: any) => Number(a.livestock_count) > 0).map((a: any) => ({ value: String(a.id), label: a.name, hint: `${a.livestock_count} listed` })))).catch(() => null);
   }, [kind]);
 
   useEffect(() => {
@@ -30,9 +31,10 @@ export default function Filters() {
     if (animal) sp.set("animal_id", animal);
     if (purpose) sp.set("category_id", purpose);
     api(null, `/api/livestock/filters?${sp}`).then(({ data }) => {
-      setPurposes((data.purposes || []).map((x: any) => ({ value: String(x.id), label: x.name, hint: `${x.count} listed` })));
-      setBreeds((data.breeds || []).map((x: any) => ({ value: String(x.id), label: x.name, hint: `${x.count} listed` })));
-      setProvinces([{ value: "", label: "All provinces" }, ...(data.locations || []).map((x: any) => ({ value: x.value, label: x.value, hint: `${x.count} listed` }))]);
+      const live = (x: any) => Number(x.count) > 0;
+      setPurposes((data.purposes || []).filter(live).map((x: any) => ({ value: String(x.id), label: x.name, hint: `${x.count} listed` })));
+      setBreeds((data.breeds || []).filter(live).map((x: any) => ({ value: String(x.id), label: x.name, hint: `${x.count} listed` })));
+      setProvinces([{ value: "", label: "All provinces" }, ...(data.locations || []).filter(live).map((x: any) => ({ value: x.value, label: x.value, hint: `${x.count} listed` }))]);
     }).catch(() => null);
   }, [kind, animal, purpose]);
 

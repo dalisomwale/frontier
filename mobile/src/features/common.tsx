@@ -71,13 +71,13 @@ export function NotificationsScreen({ role }: { role: Role }) {
   const title = role === "buyer" ? "Notifications" : "Alerts";
   if (!signedIn) return (
     <Screen title={title} tabs>
-      <Empty title="Sign in to see your notifications" action={<Button title="Sign in" onPress={() => router.push({ pathname: "/auth/sign-in", params: { next: HOME[role] + "/notifications" } })} />} />
+      <Empty art="key" title="Sign in to see your notifications" action={<Button title="Sign in" onPress={() => router.push({ pathname: "/auth/sign-in", params: { next: HOME[role] + "/notifications" } })} />} />
     </Screen>
   );
   return (
     <Screen title={title} tabs onRefresh={load}>
       {error ? <ErrorNote message={error} onRetry={load} /> : null}
-      {!items ? <Loading /> : !items.length ? <Empty title="Nothing new" text="Updates about your orders and account appear here." /> : items.map((n, i) => {
+      {!items ? <Loading /> : !items.length ? <Empty art="bell" title="Nothing new" text="Updates about your orders and account appear here." /> : items.map((n, i) => {
         const to = appLink(role, n.link);
         return (
           <Row key={n.id} icon={noticeIcon(n)} title={n.title} subtitle={`${n.body ? `${n.body} · ` : ""}${timeAgo(n.created_at)}`} subLines={1}

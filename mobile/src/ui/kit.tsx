@@ -12,6 +12,7 @@ import { Image } from "expo-image";
 import { ChevronLeft, ChevronRight, Eye, EyeOff, X } from "lucide-react-native";
 import { C, F, R, S, TONE, Tone } from "./theme";
 import { Grad, GradientText, Wash } from "./Gradient";
+import { EmptyArt, EmptyKind } from "./Illustrations";
 
 export { Grad, GradientText, Wash };
 
@@ -177,9 +178,9 @@ export function Confirm({ open, title, text, yes, no = "Cancel", danger, busy, o
         <Pressable style={st.dialog} onPress={() => null} accessibilityViewIsModal>
           <RNText style={st.dialogTitle} accessibilityRole="header">{title}</RNText>
           {text ? <Small style={{ textAlign: "center", marginTop: 6, lineHeight: 20 }}>{text}</Small> : null}
-          <View style={{ gap: S.sm, marginTop: S.xl }}>
-            <Button title={yes} onPress={onYes} loading={busy} variant={danger ? "danger" : "primary"} />
-            <Button title={no} variant="ghost" onPress={onNo} />
+          <View style={{ flexDirection: "row", gap: S.sm, marginTop: S.xl }}>
+            <Button title={no} variant="outline" onPress={onNo} style={{ flex: 1 }} />
+            <Button title={yes} onPress={onYes} loading={busy} variant={danger ? "danger" : "primary"} style={{ flex: 1 }} />
           </View>
         </Pressable>
       </Pressable>
@@ -257,6 +258,30 @@ export function Chips<T extends string>({ options, value, onChange, style }: { o
         );
       })}
     </ScrollView>
+  );
+}
+
+// Choices as words in a row, split by thin lines, with a green line under
+// the chosen one (Delivery / Self collection, Airtel / MTN / Card).
+export function UnderlineTabs<T extends string>({ options, value, onChange, label }: { options: [T, string, React.ReactNode?][]; value: T | null; onChange: (v: T) => void; label?: string }) {
+  return (
+    <View style={st.uTabs} accessibilityRole="radiogroup" accessibilityLabel={label}>
+      {options.map(([k, text, icon], i) => {
+        const on = k === value;
+        return (
+          <React.Fragment key={k}>
+            {i > 0 ? <View style={st.uSep} /> : null}
+            <Pressable onPress={() => onChange(k)} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={text} style={({ pressed }) => [st.uTab, pressed && { opacity: 0.7 }]}>
+              <View style={st.uInner}>
+                {icon || null}
+                <RNText style={[st.uText, on && st.uTextOn]} numberOfLines={1}>{text}</RNText>
+              </View>
+              <View style={[st.uLine, on && st.uLineOn]} />
+            </Pressable>
+          </React.Fragment>
+        );
+      })}
+    </View>
   );
 }
 
@@ -386,9 +411,11 @@ export function Loading({ style }: { style?: StyleProp<ViewStyle> }) {
   return <View style={[{ paddingVertical: 48, alignItems: "center" }, style]}><ActivityIndicator color={C.green} /></View>;
 }
 
-export function Empty({ title, text, action }: { title: string; text?: string; action?: React.ReactNode }) {
+// An empty screen: a cartoon picture, what's missing, and what to do.
+export function Empty({ title, text, action, art = "box", small }: { title: string; text?: string; action?: React.ReactNode; art?: EmptyKind | null; small?: boolean }) {
   return (
-    <View style={{ paddingVertical: 48, alignItems: "center", paddingHorizontal: S.xl }}>
+    <View style={{ paddingVertical: small ? S.lg : 36, alignItems: "center", paddingHorizontal: S.xl }}>
+      {art ? <View style={{ marginBottom: S.md }}><EmptyArt kind={art} width={small ? 110 : 150} /></View> : null}
       <H2 style={{ textAlign: "center" }}>{title}</H2>
       {text ? <Small style={{ textAlign: "center", marginTop: 6 }}>{text}</Small> : null}
       {action ? <View style={{ marginTop: S.lg, alignSelf: "stretch" }}>{action}</View> : null}
@@ -418,6 +445,14 @@ export function useBottomInset() {
 }
 
 const st = StyleSheet.create({
+  uTabs: { flexDirection: "row", alignItems: "center", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border },
+  uTab: { flex: 1, alignItems: "center", paddingTop: 10 },
+  uInner: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 26, paddingHorizontal: 4 },
+  uText: { fontFamily: F.medium, fontSize: 14, color: C.muted },
+  uTextOn: { fontFamily: F.bold, color: C.ink },
+  uLine: { height: 3, borderRadius: 2, alignSelf: "stretch", marginHorizontal: 14, marginTop: 9, backgroundColor: "transparent" },
+  uLineOn: { backgroundColor: C.green },
+  uSep: { width: StyleSheet.hairlineWidth, height: 22, backgroundColor: C.faint },
   screen: { flex: 1, backgroundColor: C.page },
   topRow: { height: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: S.sm },
   iconHit: { width: 36, height: 36, alignItems: "flex-start", justifyContent: "center" },
