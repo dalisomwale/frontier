@@ -450,10 +450,33 @@ body.sf .hero-x .hero-accent { text-shadow: none; filter: drop-shadow(0 2px 10px
 .getapp-hero-title, .getapp-band h2 { background: linear-gradient(90deg, #fff 0%, #fff 55%, #d9f99d 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .getapp-hero-art { position: relative; justify-self: center; align-self: end; }
 .getapp-hero-art .getapp-phone-hero { margin-top: 36px; }
-@media (prefers-reduced-motion: reduce) { @media (max-width: 960px) { @media (max-width: 760px) {
+@media (max-width: 760px) {
   .getapp-hero, .getapp-band { background:
     radial-gradient(circle at 50% 85%, rgba(190, 242, 100, .3) 0%, rgba(190, 242, 100, 0) 45%),
     linear-gradient(180deg, rgba(7, 22, 13, .95) 0%, rgba(7, 22, 13, .8) 50%, rgba(10, 36, 20, .5) 100%),
     url("/images/hero/hero-reel-1.webp") center / cover no-repeat; }
   .getapp-hero-art .getapp-phone-hero { margin-top: 22px; }
-    }
+}
+
+/* Home hero: the app badges under the buttons, and on wide screens the app
+   on a phone at the right, rising from the bottom of the hero. */
+.hero-apps { margin-top: 16px; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.getapp-badge-sm { min-width: 0; gap: 8px; padding: 6px 14px 6px 10px; border-radius: 12px; background: rgba(0, 0, 0, .72); }
+.getapp-badge-sm span { font-size: 15px; }
+.getapp-badge-sm small { font-size: 10px; }
+.hero-phone { display: none; }
+@media (min-width: 1024px) {
+  body.sf .hero-x { align-items: stretch; overflow: hidden; }
+  body.sf .hero-x::before {
+    background:
+      linear-gradient(90deg, rgba(6, 12, 5, .78) 0%, rgba(6, 12, 5, .45) 50%, rgba(6, 12, 5, .2) 100%),
+      linear-gradient(0deg, rgba(6, 12, 5, .7) 0%, rgba(6, 12, 5, 0) 50%) !important;
+  }
+  body.sf .hero-x-inner.hero-x-grid { display: grid; grid-template-columns: minmax(0, 1fr) 280px; column-gap: 48px; padding-bottom: 0; }
+  .hero-x-grid .hero-x-copy { max-width: 40rem; margin: 0; text-align: left; align-self: center; padding-bottom: 40px; }
+  .hero-x-grid .hero-cta, .hero-x-grid .hero-apps { justify-content: flex-start; }
+  .hero-x-grid .hero-nav { align-items: flex-start; }
+  .hero-x-grid .hero-x-copy .hero-x-text { margin-left: 0; margin-right: 0; }
+  .hero-x-grid .hero-x-copy .hero-x-text::after { left: 0; transform: rotate(-1.5deg); }
+  .hero-phone { display: block; align-self: end; justify-self: center; width: 260px; height: 430px; margin-top: 0; }
+}
