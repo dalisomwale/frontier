@@ -26,18 +26,6 @@ body { font-size: 16px; }
 body.sf { background: #fff !important; color: var(--sf-ink); }
 body.sf .bg-gray-50 { background-color: #fff; }
 
-/* ---------- small links row above the header ---------- */
-.sf-topbar { position: relative; z-index: 51; background: #0b1a10; }
-.sf-util { max-width: 80rem; margin: 0 auto; padding: 7px 32px; display: flex; justify-content: space-between; gap: 12px; font-size: 14.5px; color: rgba(255, 255, 255, .6); }
-.sf-util-left, .sf-util-right { display: flex; gap: 18px; }
-.sf-util a { color: rgba(255, 255, 255, .72); transition: color .15s; }
-.sf-util a:hover { color: #fde047; }
-@media (max-width: 640px) {
-  .sf-util { padding: 6px 16px; }
-  .sf-util-left { display: none; }
-  .sf-util-right { width: 100%; justify-content: flex-end; }
-}
-
 /* ---------- header: a solid white bar with dark text ---------- */
 body.sf .has-site-nav { padding: 0 !important; border: 0 !important; border-bottom: 1px solid var(--sf-line) !important; background: #fff !important; box-shadow: 0 6px 20px -16px rgba(16, 35, 26, .35) !important; }
 body.sf .has-site-nav > div:first-child,
