@@ -460,7 +460,12 @@ body.sf .hero-x .hero-accent { text-shadow: none; filter: drop-shadow(0 2px 10px
 
 /* Home hero: the app badges under the buttons, and on wide screens the app
    on a phone at the right, rising from the bottom of the hero. */
-.hero-apps { margin-top: 16px; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.hero-app-head { margin-top: 26px; }
+.hero-app-kicker { font-size: 11px; font-weight: 700; letter-spacing: .18em; color: #d9f99d; text-shadow: 0 2px 10px rgba(0, 0, 0, .45); }
+.hero-app-title { margin-top: 2px; font-size: 18px; font-weight: 700; color: #fff; text-shadow: 0 2px 12px rgba(0, 0, 0, .45); }
+/* The slides still change by themselves; the dots are not shown. */
+.hero-x .hero-nav { display: none !important; }
+.hero-apps { margin-top: 10px; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .getapp-badge-sm { min-width: 0; gap: 8px; padding: 6px 14px 6px 10px; border-radius: 12px; background: rgba(0, 0, 0, .72); }
 .getapp-badge-sm span { font-size: 15px; }
 .getapp-badge-sm small { font-size: 10px; }
