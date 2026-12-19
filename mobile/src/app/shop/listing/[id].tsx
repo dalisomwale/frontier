@@ -203,7 +203,7 @@ function ReviewsBlock({ data }: { data: Reviews | null }) {
     <View style={[st.card, { alignItems: "center", paddingVertical: S.md }]}>
       <EmptyArt kind="star" width={110} />
       <Text style={[st.dv, { textAlign: "center", marginTop: 4 }]}>No reviews yet</Text>
-      <Small style={{ fontSize: 12.5, marginTop: 2, textAlign: "center" }}>Buyers review the seller after they receive their order.</Small>
+      <Small style={{ fontSize: 12.5, marginTop: 2, textAlign: "center" }}>Customers review the seller after they receive their order.</Small>
     </View>
   );
   return (

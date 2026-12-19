@@ -12,7 +12,7 @@ import { C, F, S } from "@/ui/theme";
 const SLIDES = [
   { key: "buy", Art: Herd, kicker: "BUY", title: "Healthy livestock, from real farms", text: "Cattle, goats, pigs, poultry, feed and farm supplies from sellers across Zambia." },
   { key: "deliver", Art: Delivery, kicker: "DELIVER", title: "Delivered right to your door", text: "Book a trusted transporter at checkout and follow your delivery all the way." },
-  { key: "sell", Art: Earn, kicker: "SELL", title: "Sell and earn, from your phone", text: "List what you have in minutes and reach buyers everywhere. Get paid safely." },
+  { key: "sell", Art: Earn, kicker: "SELL", title: "Sell and earn, from your phone", text: "List what you have in minutes and reach customers everywhere. Get paid safely." },
 ];
 
 export default function GetStarted({ onDone }: { onDone: () => void }) {

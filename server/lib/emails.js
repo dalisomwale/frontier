@@ -187,8 +187,8 @@ async function listingVisibility(sellerId, listing, published, { first = false }
     subject: published ? `Your listing is ${first ? "live" : "back on the website"}: ${listing.title}` : `Your listing was taken off the website: ${listing.title}`,
     heading: published ? (first ? "Your listing is live" : "Your listing is back on the website") : "Your listing is off the website",
     paragraphs: published
-      ? [hi(seller.name), `${listing.title} is on Frontier Marketplace${first ? "" : " again"}. Buyers can see it, ask questions and order it.`]
-      : [hi(seller.name), `${listing.title} has been taken off the website for now, so buyers can't see it.`],
+      ? [hi(seller.name), `${listing.title} is on Frontier Marketplace${first ? "" : " again"}. Customers can see it, ask questions and order it.`]
+      : [hi(seller.name), `${listing.title} has been taken off the website for now, so customers can't see it.`],
     button: published ? { label: "View it on the website", url: listingLink(listing.id) } : null,
     after: published ? [] : ["If you think this is a mistake, reply to this email and we'll look into it."],
   });
@@ -234,19 +234,19 @@ async function sellerOrder(order, event, extra = {}) {
       text: `Good news: ${order.price_unit === "lot" ? "the whole lot" : units} from ${order.livestock_title} ${order.quantity === 1 && order.price_unit !== "lot" ? "has" : "have"} been ordered.`,
       rows: [["Order", ref], ["Quantity", what], ["Total", kwacha(order.total)], ["Payment", order.payment_status === "paid" ? "Paid online" : "Being arranged by Frontier"],
         ...(leftOnListing !== undefined ? [["Left on the listing", String(leftOnListing)]] : [])],
-      after: ["Please keep these aside for the buyer. When they have them, mark the order as delivered or collected, with photos, in your seller account. Frontier pays you once the order is complete."],
+      after: ["Please keep these aside for the customer. When they have them, mark the order as delivered or collected, with photos, in your seller account. Frontier pays you once the order is complete."],
     },
     sent: {
       subject: `Order ${ref} marked as ${extra.how || "delivered"}`,
       heading: `Frontier marked your order as ${extra.how || "delivered"}`,
       text: `Frontier marked ${what} of ${order.livestock_title} as ${extra.how || "delivered"}, with photos.`,
       rows: [["Order", ref], ["Quantity", what], ["Total", kwacha(order.total)]],
-      after: ["The buyer has been asked to confirm. Once they do, you can mark the order as handed over."],
+      after: ["The customer has been asked to confirm. Once they do, you can mark the order as handed over."],
     },
     received: {
-      subject: `Buyer confirmed order ${ref}: please mark it as handed over`,
-      heading: "The buyer has received their order",
-      text: `The buyer confirmed they received ${what} of ${order.livestock_title}, with photos.`,
+      subject: `Customer confirmed order ${ref}: please mark it as handed over`,
+      heading: "The customer has received their order",
+      text: `The customer confirmed they received ${what} of ${order.livestock_title}, with photos.`,
       rows: [["Order", ref], ["Quantity", what], ["Total", kwacha(order.total)]],
       after: ["Please mark the order as handed over in your seller account. Frontier will then process your payment."],
     },
@@ -267,7 +267,7 @@ async function sellerOrder(order, event, extra = {}) {
     cancelled: {
       subject: `Order ${ref} was cancelled`,
       heading: "An order was cancelled",
-      text: `Order ${ref} for ${what} from ${order.livestock_title} has been cancelled. ${order.livestock_id ? "They're back on your listing and buyers can order them again." : ""}`.trim(),
+      text: `Order ${ref} for ${what} from ${order.livestock_title} has been cancelled. ${order.livestock_id ? "They're back on your listing and customers can order them again." : ""}`.trim(),
       rows: [["Order", ref], ["Back on the listing", what]],
       after: [],
     },

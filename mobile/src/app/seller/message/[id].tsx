@@ -27,12 +27,12 @@ export default function SellerThread() {
 
   const bubbles: Bubble[] = m.messages?.length
     ? m.messages.map((x: any) => ({ id: x.id, mine: x.sender === "seller", body: x.body, at: x.created_at }))
-    : [{ id: "f", mine: false, body: m.forward_message || "A buyer asked about this listing.", at: m.forwarded_at }];
+    : [{ id: "f", mine: false, body: m.forward_message || "A customer asked about this listing.", at: m.forwarded_at }];
 
   return (
     <Chat
       title={m.livestock_title}
-      subtitle="Frontier passes your replies on to the buyer"
+      subtitle="Frontier passes your replies on to the customer"
       bubbles={bubbles}
       placeholder="Reply"
       onSend={async (reply) => { await api("seller", `/api/seller/messages/${id}/reply`, { body: { reply } }); await load(); }}

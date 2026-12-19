@@ -50,7 +50,7 @@
           <div class="search-export tx-search">
             <div class="relative search-export-in">
             <span class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" data-icon="search"></span>
-            <input id="search" type="search" placeholder="Order, payment reference, Lipila ID, buyer" class="field-input !py-2 !pl-9 !text-sm" />
+            <input id="search" type="search" placeholder="Order, payment reference, Lipila ID, customer" class="field-input !py-2 !pl-9 !text-sm" />
           </div>
             <button type="button" id="export" class="tx-export tx-export-icon tx-export-bar" title="Export Excel" aria-label="Export Excel"><span data-icon="download"></span></button>
           </div>
@@ -80,7 +80,7 @@
       };
       const METHOD = { mobile_money: "Mobile money", card: "Visa / Mastercard", bank_transfer: "Bank transfer" };
       const NETWORK = { airtel: "Airtel", mtn: "MTN", zamtel: "Zamtel" };
-      const ACTOR = { buyer: "Buyer", lipila: "Lipila", website: "Website", admin: "Admin", seller: "Seller" };
+      const ACTOR = { buyer: "Customer", lipila: "Lipila", website: "Website", admin: "Admin", seller: "Seller" };
       const EVENT = {
         order_placed: "Order placed",
         terms_accepted: "Terms accepted",
@@ -102,12 +102,12 @@
         email_skipped: "No email",
         admin_status: "Order status changed",
         admin_marked_paid: "Marked Paid by hand",
-        admin_message: "Message to buyer",
+        admin_message: "Message to customer",
         admin_check_payment: "Checked with Lipila",
         seller_sent: "Delivered or collected",
         handed_over: "Handed over: ready to pay the seller",
         seller_paid: "Seller paid",
-        buyer_confirmed: "Buyer confirmed receipt",
+        buyer_confirmed: "Customer confirmed receipt",
       };
       const TONE = {
         payment_confirmed: "ok", admin_marked_paid: "ok", stock_taken: "ok", email_sent: "ok", buyer_confirmed: "ok", seller_sent: "ok", seller_paid: "ok",
@@ -293,7 +293,7 @@
               <div class="txd-receipt-top"><b>${escapeHtml(t.reference)}</b><span>${formatDate(t.created_at)}</span></div>
               <div class="txd-parts">
                 <div class="txd-part txd-c-payment"><h3>Payment</h3><dl class="txd-list">${payment}</dl></div>
-                <div class="txd-part txd-c-buyer"><h3>Buyer</h3><dl class="txd-list">
+                <div class="txd-part txd-c-buyer"><h3>Customer</h3><dl class="txd-list">
                   ${row("Name", escapeHtml(t.full_name))}
                   ${row("Email", `<a href="mailto:${escapeHtml(t.email)}">${escapeHtml(t.email)}</a>`)}
                   ${row("Phone", `<a href="tel:${escapeHtml(String(t.phone).replace(/[^\d+]/g, ""))}">${escapeHtml(t.phone)}</a>`)}
@@ -359,7 +359,7 @@
         if (t.payment_status === "failed" && t.payment_failure) row("Reason", t.payment_failure);
         y += 2; dashed();
 
-        heading("Buyer", "#0f766e");
+        heading("Customer", "#0f766e");
         row("Name", t.full_name || "");
         row("Email", t.email || "");
         row("Phone", t.phone || "");
@@ -477,15 +477,15 @@
             const all = [r.event, ...r.extra];
             const sent = all.filter((x) => x.event === "email_sent").length;
             const notSent = all.length - sent;
-            const who = [...new Set(all.map((x) => (/to the seller/.test(x.detail) ? "Seller" : /to the buyer/.test(x.detail) ? "Buyer" : /to the team/.test(x.detail) ? "Team" : null)).filter(Boolean))];
+            const who = [...new Set(all.map((x) => (/to the seller/.test(x.detail) ? "Seller" : /to the (buyer|customer)/.test(x.detail) ? "Customer" : /to the team/.test(x.detail) ? "Team" : null)).filter(Boolean))];
             r.title = `${sent} email${sent === 1 ? "" : "s"} sent${notSent ? ` · ${notSent} not sent` : ""}`;
             r.sub = who.join(" · ");
           });
           return rows;
         };
         const reached = [true, paid || has("admin_marked_paid"), has("seller_sent"), has("buyer_confirmed"), has("handed_over"), has("seller_paid")];
-        const names = ["Order placed", paid ? `Paid · ${kwacha(t.total)}` : failed ? "Payment not completed" : "Payment", sentWord, "Buyer confirmed", "Handed over", "Seller paid"];
-        const waiting = ["", "Waiting for payment", "Waiting for the seller", "Waiting for the buyer", "Waiting for the seller", "Waiting for Frontier to pay the seller"];
+        const names = ["Order placed", paid ? `Paid · ${kwacha(t.total)}` : failed ? "Payment not completed" : "Payment", sentWord, "Customer confirmed", "Handed over", "Seller paid"];
+        const waiting = ["", "Waiting for payment", "Waiting for the seller", "Waiting for the customer", "Waiting for the seller", "Waiting for Frontier to pay the seller"];
         if (!paysSeller) { reached.pop(); names.pop(); waiting.pop(); }
         const nowAt = failed ? -1 : reached.findIndex((r) => !r);
         const stages = names.map((name, i) => {

@@ -18,8 +18,8 @@ function steps(o: any): Step[] {
     ["Ordered", stamp(o.created_at), true],
     ["Paid", stamp(o.paid_at), o.payment_status === "paid"],
     ...(t ? [["Frontier transport", t.status_label, ["completed"].includes(t.status)] as [string, string, boolean]] : []),
-    [o.sent_method === "collected" ? "Buyer collected" : "Handed over", stamp(o.sent_at || o.handed_over_at), Boolean(o.sent_at || o.handed_over_at)],
-    ["Buyer confirmed", stamp(o.received_at), Boolean(o.received_at)],
+    [o.sent_method === "collected" ? "Customer collected" : "Handed over", stamp(o.sent_at || o.handed_over_at), Boolean(o.sent_at || o.handed_over_at)],
+    ["Customer confirmed", stamp(o.received_at), Boolean(o.received_at)],
     ["Seller paid", stamp(o.seller_paid_at), Boolean(o.seller_paid_at)],
   ];
   if (o.status === "cancelled") return [...raw.filter(([, , d]) => d).map(([title, sub]) => ({ title, sub, state: "done" as const })), { title: "Cancelled", sub: stamp(o.updated_at), state: "now" }];
@@ -55,11 +55,11 @@ export default function AdminOrder() {
         <View style={{ flexDirection: width >= 980 ? "row" : "column", gap: S.md, alignItems: "flex-start" }}>
           <Card style={{ flex: 1.3, alignSelf: "stretch" }}>
             <H2 style={{ marginBottom: 4 }}>Order</H2>
-            <Line label="Buyer" value={o.full_name} />
+            <Line label="Customer" value={o.full_name} />
             <Line label="Seller" value={o.seller_name || "Frontier"} />
             <Line label="Items" value={`${o.livestock_title} × ${o.quantity}`} />
             <Line label="Total" value={kwacha(o.total)} />
-            <Line label="Delivery" value={o.transport ? `Frontier transport · ${o.transport.reference}` : o.delivery === "deliver" ? o.delivery_address : "Buyer collects"} />
+            <Line label="Delivery" value={o.transport ? `Frontier transport · ${o.transport.reference}` : o.delivery === "deliver" ? o.delivery_address : "Customer collects"} />
             <Line label="Paid with" value={paidWith} />
             <Line label="Payment reference" value={o.payment_reference} />
           </Card>

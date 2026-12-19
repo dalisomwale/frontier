@@ -118,7 +118,7 @@
         const res = await adminApi("/api/admin/transport/bands");
         bands = res.data;
         document.getElementById("gaps").innerHTML = res.gaps.length && bands.some((b) => b.is_active)
-          ? `<p class="tr-warn-box">No active band covers: ${res.gaps.map(escapeHtml).join(", ")}. Buyers can't choose transport for journeys of those distances.</p>`
+          ? `<p class="tr-warn-box">No active band covers: ${res.gaps.map(escapeHtml).join(", ")}. Customers can't choose transport for journeys of those distances.</p>`
           : !bands.some((b) => b.is_active) ? `<p class="tr-warn-box">No active bands: transport isn't offered at checkout.</p>` : "";
         document.getElementById("bands").innerHTML = bands.length ? `<table class="admin-table ad-band-table"><thead><tr><th>Distance</th><th>Base fee</th><th>Per km</th><th>Example</th><th>Status</th><th></th></tr></thead>
           <tbody>${bands.map((b) => {
@@ -249,7 +249,7 @@
         const s = res.data;
         const r = res.routing;
         document.getElementById("routing").innerHTML = r.enabled
-          ? `<p class="tr-note-box">Road distances come from <b>${escapeHtml(r.provider.toUpperCase())}</b>${res.geocoder ? `; place search from ${escapeHtml(res.geocoder.toUpperCase())}` : "; place search is off (buyers place the pin on the map)"}.</p>`
+          ? `<p class="tr-note-box">Road distances come from <b>${escapeHtml(r.provider.toUpperCase())}</b>${res.geocoder ? `; place search from ${escapeHtml(res.geocoder.toUpperCase())}` : "; place search is off (customers place the pin on the map)"}.</p>`
           : `<p class="tr-warn-box">${escapeHtml(r.problem || "")} Transport is off until it is set.</p>`;
         const f = document.getElementById("settings");
         f.enabled.checked = s.enabled;

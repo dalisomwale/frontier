@@ -239,7 +239,7 @@ pages.get("/return/:id/:token", async (req, res) => {
   try {
     const found = id && /^[a-f0-9]{32}$/.test(token) ? await checkout.load(id) : null;
     if (found && found.public_token === token) {
-      txlog.record({ checkoutId: id, reference: found.payment_reference, event: "buyer_returned", actor: "buyer", ip: req.ip, detail: "Buyer came back from Lipila's card page." });
+      txlog.record({ checkoutId: id, reference: found.payment_reference, event: "buyer_returned", actor: "buyer", ip: req.ip, detail: "Customer came back from Lipila's card page." });
     }
     if (found && found.public_token === token && found.payment_status === "pending" && found.payment_provider === "lipila") {
       await checkout.refreshLipila(found);

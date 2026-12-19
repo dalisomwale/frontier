@@ -753,7 +753,7 @@ async function trFollow(holder, d, trackUrl, api) {
 const TR_STAGES = [
   ["provider_collection", "Provider's collection record", "provider_collected"],
 ];
-const TR_PARTY = { seller: "Seller", provider: "Transport provider", customer: "Buyer", admin: "Frontier (for the seller)" };
+const TR_PARTY = { seller: "Seller", provider: "Transport provider", customer: "Customer", admin: "Frontier (for the seller)" };
 
 // Each party's record of each step, as they submitted it: who, when, note,
 // quantities per order, and their own photos.

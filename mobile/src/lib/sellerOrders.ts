@@ -21,9 +21,9 @@ export function nextStep(o: SellerOrder): string {
     if (t === "collection_submitted") return "Frontier transport · confirm the collection";
     return `Frontier transport · ${o.transport.status_label.toLowerCase()}`;
   }
-  if (o.can_send) return "Deliver it or let the buyer collect";
-  if (o.can_hand_over) return "Buyer confirmed · mark as handed over";
-  if (o.sent_at) return "Waiting for the buyer to confirm";
+  if (o.can_send) return "Deliver it or let the customer collect";
+  if (o.can_hand_over) return "Customer confirmed · mark as handed over";
+  if (o.sent_at) return "Waiting for the customer to confirm";
   if (!o.paid) return "Waiting for payment";
   return "Paid";
 }

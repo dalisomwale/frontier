@@ -80,11 +80,11 @@ function canPaySeller(order) {
 
 function handoverProblem(order) {
   if (!order) return "Order not found.";
-  if (byTransport(order) && !order.handed_over_at) return "This order is being delivered by a transport provider: it's handed over when the buyer confirms the delivery.";
+  if (byTransport(order) && !order.handed_over_at) return "This order is being delivered by a transport provider: it's handed over when the customer confirms the delivery.";
   if (order.status === "cancelled") return "This order was cancelled.";
   if (order.status === "completed" || order.handed_over_at) return "This order has already been marked as handed over.";
   if (!isPaid(order)) return "This order can be handed over once it has been paid.";
-  return "You can mark this order as handed over once the buyer has confirmed they received it.";
+  return "You can mark this order as handed over once the customer has confirmed they received it.";
 }
 
 const methodText = (m) => (m === "delivered" ? "delivered" : "collected");
@@ -176,7 +176,7 @@ async function markSent(orderId, method, by, files, note, ip = null) {
     event: "seller_sent",
     actor: by.kind === "admin" ? "admin" : "seller",
     admin: by.admin || null,
-    detail: `${ref} (${order.livestock_title}) marked as ${how} by ${by.kind === "admin" ? "Frontier" : "the seller"}${by.kind === "seller" && by.name ? ` (${by.name})` : ""} with ${saved.length} photo${saved.length === 1 ? "" : "s"}. Waiting for the buyer to confirm.`,
+    detail: `${ref} (${order.livestock_title}) marked as ${how} by ${by.kind === "admin" ? "Frontier" : "the seller"}${by.kind === "seller" && by.name ? ` (${by.name})` : ""} with ${saved.length} photo${saved.length === 1 ? "" : "s"}. Waiting for the customer to confirm.`,
     data: { photos: saved.map((p) => p.image_path) },
     ip,
   });
@@ -207,7 +207,7 @@ async function markSent(orderId, method, by, files, note, ip = null) {
     notifySeller(order.seller_id, {
       type: "order",
       title: `Order ${ref} marked as ${how}`,
-      body: `Frontier marked ${order.livestock_title} as ${how}. The buyer will confirm.`,
+      body: `Frontier marked ${order.livestock_title} as ${how}. The customer will confirm.`,
       link: `/seller/?tab=orders&id=${order.id}`,
     });
     emails.sellerOrder(order, "sent", { units, how });
@@ -216,8 +216,8 @@ async function markSent(orderId, method, by, files, note, ip = null) {
     to: recipients(),
     subject: `Order ${how}: ${ref}`,
     heading: `${ref} was ${how}`,
-    paragraphs: [`${by.kind === "admin" ? "Frontier" : `The seller${by.name ? ` (${by.name})` : ""}`} marked ${ref} (${order.livestock_title}) as ${how}, with ${saved.length} photo${saved.length === 1 ? "" : "s"}. ${order.buyer_id ? "The buyer has been asked to confirm." : "The buyer has no account, so they can't confirm online."}`],
-    rows: [["Order", ref], ["Seller", await sellerName(order.seller_id)], ["Buyer", order.full_name], ["Quantity", units], ["Total", kwacha(order.total)]],
+    paragraphs: [`${by.kind === "admin" ? "Frontier" : `The seller${by.name ? ` (${by.name})` : ""}`} marked ${ref} (${order.livestock_title}) as ${how}, with ${saved.length} photo${saved.length === 1 ? "" : "s"}. ${order.buyer_id ? "The customer has been asked to confirm." : "The customer has no account, so they can't confirm online."}`],
+    rows: [["Order", ref], ["Seller", await sellerName(order.seller_id)], ["Customer", order.full_name], ["Quantity", units], ["Total", kwacha(order.total)]],
     button: { label: "Open the order", url: appUrl(`/admin/orders?id=${order.id}`) },
     log: true,
   });
@@ -267,7 +267,7 @@ async function handOver(orderId, by, ip = null) {
     to: recipients(),
     subject: `Ready to pay the seller: ${ref}`,
     heading: "An order is complete: the seller can be paid",
-    paragraphs: [`The buyer confirmed ${how === "delivered" ? "delivery" : "collection"} and ${by.kind === "admin" ? "Frontier" : "the seller"} marked ${ref} (${order.livestock_title}) as handed over. Please pay the seller, then mark it on the order with a photo of the proof of payment.`],
+    paragraphs: [`The customer confirmed ${how === "delivered" ? "delivery" : "collection"} and ${by.kind === "admin" ? "Frontier" : "the seller"} marked ${ref} (${order.livestock_title}) as handed over. Please pay the seller, then mark it on the order with a photo of the proof of payment.`],
     rows: [
       ["Order", ref],
       ["Seller", await sellerName(order.seller_id)],
@@ -398,23 +398,23 @@ async function confirmReceipt(orderId, buyer, method, files, note, ip = null) {
   if (order.seller_id) {
     notifySeller(order.seller_id, {
       type: "order",
-      title: `Buyer confirmed order ${ref}`,
-      body: `The buyer confirmed they received ${order.livestock_title}. Mark it as handed over so Frontier can process your payment.`,
+      title: `Customer confirmed order ${ref}`,
+      body: `The customer confirmed they received ${order.livestock_title}. Mark it as handed over so Frontier can process your payment.`,
       link: `/seller/?tab=orders&id=${order.id}`,
     });
     emails.sellerOrder(order, "received", { units: headCount(order.quantity, order.animal_name, order.animal_kind, order.price_unit) });
   }
   sendEmail({
     to: recipients(),
-    subject: `Buyer confirmed ${how === "delivered" ? "delivery" : "collection"}: ${ref}`,
+    subject: `Customer confirmed ${how === "delivered" ? "delivery" : "collection"}: ${ref}`,
     heading: `${order.full_name} confirmed they received their order`,
-    paragraphs: [`The buyer's photos are on ${ref} (${order.livestock_title}). ${order.seller_id ? "Waiting for the seller to mark it as handed over." : "Mark it as handed over to complete it."}`],
+    paragraphs: [`The customer's photos are on ${ref} (${order.livestock_title}). ${order.seller_id ? "Waiting for the seller to mark it as handed over." : "Mark it as handed over to complete it."}`],
     rows: [
       ["Order", ref],
       ["Checkout", order.checkout_id ? checkoutRef(order.checkout_id) : "-"],
       ["How", how === "delivered" ? "Delivered" : "Collected"],
       ["Photos", String(saved.length)],
-      ...(clean ? [["Buyer's note", clean]] : []),
+      ...(clean ? [["Customer's note", clean]] : []),
     ],
     button: { label: "Open the order", url: appUrl(`/admin/orders?id=${order.id}`) },
     log: true,

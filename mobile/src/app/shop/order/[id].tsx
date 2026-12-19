@@ -28,7 +28,7 @@ export default function OrderTracking() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState("");
-  const [rating, setRating] = useState<any>(null); // can the buyer rate this purchase?
+  const [rating, setRating] = useState<any>(null); // can the customer rate this purchase?
 
   const loaded = useRef(false);
   const load = useCallback(async () => {
@@ -225,7 +225,7 @@ function RateSeller({ order, onDone }: { order: Order; onDone: () => void }) {
   return (
     <View style={st.rate}>
       <Text style={st.rateTitle}>{locked ? "Your review of the seller" : "Rate the seller"}</Text>
-      <Small style={{ marginTop: 2 }}>{locked ? "Thank you. Other buyers see it on the seller's listings." : "How were the animals and the seller? Other buyers will see your review."}</Small>
+      <Small style={{ marginTop: 2 }}>{locked ? "Thank you. Other customers see it on the seller's listings." : "How were the animals and the seller? Other customers will see your review."}</Small>
       <View style={st.stars} accessibilityLabel={`${stars} of 5 stars`}>
         {[1, 2, 3, 4, 5].map((n) => (
           <Pressable key={n} disabled={locked} onPress={() => { setStars(n); setError(""); }} accessibilityRole="button" accessibilityLabel={`${n} star${n === 1 ? "" : "s"}`} hitSlop={6}>
@@ -235,7 +235,7 @@ function RateSeller({ order, onDone }: { order: Order; onDone: () => void }) {
       </View>
       {!locked ? (
         <>
-          <Field placeholder="Tell other buyers about it (optional)" value={comment} onChangeText={setComment} multiline maxLength={600} />
+          <Field placeholder="Tell other customers about it (optional)" value={comment} onChangeText={setComment} multiline maxLength={600} />
           {error ? <Small style={{ color: C.redText, marginBottom: 6 }}>{error}</Small> : null}
           <Button title="Send review" onPress={send} loading={busy} small />
         </>

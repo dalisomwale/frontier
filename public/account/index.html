@@ -29,7 +29,7 @@
       <aside class="acc-nav" id="acc-nav" aria-label="My account">
         <div class="acc-user">
           <span class="acc-av" id="nav-av"></span>
-          <div class="min-w-0"><p class="acc-user-name" id="nav-name"></p><p class="acc-user-sub">Buyer account</p></div>
+          <div class="min-w-0"><p class="acc-user-name" id="nav-name"></p><p class="acc-user-sub">Customer account</p></div>
         </div>
         <nav class="acc-links">
           <p class="acc-section">Shopping</p>
@@ -437,7 +437,7 @@
         overlay.innerHTML = `
           <form class="rate-modal bg-white rounded-xl shadow-xl max-w-md w-full p-6" role="dialog" aria-modal="true" aria-labelledby="rate-modal-title" novalidate>
             <h3 id="rate-modal-title" class="text-lg font-bold text-gray-900">How did it go?</h3>
-            <p class="text-sm text-gray-600 mt-1">Thank you for purchasing with Frontier. Your rating helps other buyers.</p>
+            <p class="text-sm text-gray-600 mt-1">Thank you for purchasing with Frontier. Your rating helps other customers.</p>
             ${provider ? section("provider_stars", `Rate ${provider.name}`, "Reliability, communication, timeliness and care of your animals or feed.") : ""}
             ${platform ? section("platform_stars", "Rate Frontier Marketplace", "From finding your order to receiving it.") : ""}
             <div class="flex gap-3 justify-end mt-5">
@@ -735,7 +735,7 @@
         renderCartButtons();
         document.getElementById("nav-av").textContent = buyerInitials(me.full_name);
         document.getElementById("nav-name").textContent = me.full_name;
-        addPortalHero(document.getElementById("acc-main"), me.full_name, "Buyer account");
+        addPortalHero(document.getElementById("acc-main"), me.full_name, "Customer account");
         document.getElementById("verify-banner").hidden = Boolean(me.verified);
         document.getElementById("verify-email").textContent = me.email;
       }

@@ -52,7 +52,7 @@ export default function AdminAnalytics() {
               <ColumnChart values={(d.series || []).map((x: any) => Number(x.revenue) || 0)} height={170} format={compactKwacha} empty="No paid orders in this period." />
             </Card>
             <Card style={{ flex: 1 }}>
-              <H2 style={{ marginBottom: S.md }}>How buyers pay</H2>
+              <H2 style={{ marginBottom: S.md }}>How customers pay</H2>
               <BarList items={(d.payments || []).map((x: any) => ({ label: PAY[x.label] || x.label, value: Number(x.value) || 0 }))} empty="No paid orders in this period." />
             </Card>
           </View>

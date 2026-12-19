@@ -287,7 +287,7 @@ const SELLER_DELIVERY_STAGES = [
   [/arriving to collect/i, "Arriving now", "location", { stay: true }],
   [/were collected|collection of/i, "Collected", "check"],
   [/has started/i, "Delivery started", "truck"],
-  [/arrived at the destination/i, "Arrived at the buyer", "location"],
+  [/arrived at the destination/i, "Arrived at the customer", "location"],
   [/^delivered|recorded$/i, "Delivered", "check"],
   [/is complete/i, "Completed", "check"],
   [/reassigned|cancel/i, "Delivery update", "alert", { tone: "warn" }],

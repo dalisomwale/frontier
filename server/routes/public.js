@@ -368,7 +368,7 @@ router.get("/livestock/:id/reviews", async (req, res, next) => {
           stars: r.stars,
           comment: r.comment,
           created_at: r.created_at,
-          name: String(r.buyer_name || "Buyer").trim().split(/\s+/)[0],
+          name: String(r.buyer_name || "Customer").trim().split(/\s+/)[0],
         })),
       },
     });

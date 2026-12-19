@@ -90,17 +90,17 @@ export default function SellerOrderScreen() {
       {!o.transport && o.can_send ? (
         <View style={{ marginTop: S.xl }}>
           <H2 style={{ marginBottom: S.sm }}>Hand it over</H2>
-          <Options options={[["delivered", "I delivered it"], ["collected", "Buyer collected"]]} value={method} onChange={setMethod} />
+          <Options options={[["delivered", "I delivered it"], ["collected", "Customer collected"]]} value={method} onChange={setMethod} />
           {errors.method ? <Small style={{ color: C.redText, marginTop: 4 }}>{errors.method}</Small> : null}
           <Label style={{ marginTop: S.lg, marginBottom: 8 }}>Photos of what you handed over</Label>
           <PhotoSlots photos={photos} onChange={setPhotos} error={errors.images} />
           <Field placeholder="Note (optional)" value={note} onChangeText={setNote} multiline box={{ marginTop: S.md }} />
-          <Button title="Mark as handed over" loading={busy} onPress={() => act(sent, "Saved. The buyer is asked to confirm.")} />
+          <Button title="Mark as handed over" loading={busy} onPress={() => act(sent, "Saved. The customer is asked to confirm.")} />
         </View>
       ) : null}
       {!o.transport && o.can_hand_over ? (
         <View style={{ marginTop: S.xl }}>
-          <Note tone="good">The buyer confirmed they received it.</Note>
+          <Note tone="good">The customer confirmed they received it.</Note>
           <Button title="Mark as handed over" loading={busy} onPress={() => act(() => api("seller", `/api/seller/orders/${o.id}/handover`, { body: {} }), "Handed over. Your payout is on its way.")} />
         </View>
       ) : null}
@@ -144,14 +144,14 @@ function progress(o: SellerOrder, t: any): Step[] {
         ["Paid", stamp(tm.paid_at || o.ordered_at), o.paid],
         ["Provider assigned", t.provider?.name || null, Boolean(tm.accepted_at)],
         ["Collected", tm.collection_confirmed_at ? `From your farm, ${stamp(tm.collection_confirmed_at).replace(/^\w+ /, "")}` : null, Boolean(tm.collection_confirmed_at)],
-        ["On the way to the buyer", tm.started_at ? stamp(tm.started_at) : null, Boolean(tm.arrived_at || tm.completed_at)],
+        ["On the way to the customer", tm.started_at ? stamp(tm.started_at) : null, Boolean(tm.arrived_at || tm.completed_at)],
         ["Delivered", tm.completed_at ? stamp(tm.completed_at) : null, Boolean(tm.completed_at)],
         ["Paid to you", o.seller_paid_at ? stamp(o.seller_paid_at) : null, Boolean(o.seller_paid_at)],
       ]
     : [
         ["Paid", stamp(o.ordered_at), o.paid],
-        [o.sent_method === "collected" ? "Buyer collected" : "Handed over", stamp(o.sent_at || o.handed_over_at), Boolean(o.sent_at || o.handed_over_at)],
-        ["Buyer confirmed", stamp(o.received_at), Boolean(o.received_at || o.handed_over_at)],
+        [o.sent_method === "collected" ? "Customer collected" : "Handed over", stamp(o.sent_at || o.handed_over_at), Boolean(o.sent_at || o.handed_over_at)],
+        ["Customer confirmed", stamp(o.received_at), Boolean(o.received_at || o.handed_over_at)],
         ["Paid to you", stamp(o.seller_paid_at), Boolean(o.seller_paid_at)],
       ];
   const next = raw.findIndex(([, , d]) => !d);

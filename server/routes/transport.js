@@ -1134,7 +1134,7 @@ router.post("/bookings/:id/accept", requireProvider, requireApproved, async (req
     }
     await bookings.accept(req.provider.id, bookingId, vehicleId);
     if (driver) await setDriver(bookingId, driver, req.who);
-    res.json({ success: true, message: "Accepted. The seller and buyer have been told." });
+    res.json({ success: true, message: "Accepted. The seller and customer have been told." });
   } catch (error) {
     next(error);
   }
@@ -1161,7 +1161,7 @@ router.patch("/bookings/:id/driver", requireProvider, ownerOnly, companyOnly, as
       if (!["provider_accepted", "vehicle_selected", "awaiting_collection"].includes(b.status)) throw validationError({ driver_id: `The goods are already in ${b.vehicle_registration}. Only its driver can take this delivery now.` });
       const choice = (await vehicleChoices(req.provider.id, b)).find((v) => Number(v.id) === Number(d.vehicle_id));
       if (!choice || choice.busy) throw validationError({ driver_id: `${d.name}'s vehicle is on another delivery.` });
-      if (!choice.fits) throw validationError({ driver_id: `${d.name}'s vehicle ${choice.registration} can't take this delivery${choice.wrong_size ? " (not the size the buyer chose)" : ""}.` });
+      if (!choice.fits) throw validationError({ driver_id: `${d.name}'s vehicle ${choice.registration} can't take this delivery${choice.wrong_size ? " (not the size the customer chose)" : ""}.` });
       const [[v]] = await pool.query("SELECT registration, vehicle_type FROM transport_vehicles WHERE id = ?", [d.vehicle_id]);
       await pool.query("UPDATE transport_bookings SET vehicle_id = ?, vehicle_registration = ?, vehicle_type = ? WHERE id = ?", [d.vehicle_id, v.registration, v.vehicle_type, b.id]);
       await core.logEvent(pool, b.id, { event: "vehicle_selected", actor: "provider", actorName: req.who.name, detail: `Vehicle ${v.registration} (${v.vehicle_type}).` });
@@ -1198,7 +1198,7 @@ async function onlyAssigned(req, res, next) {
 router.post("/bookings/:id/collection", requireProvider, requireApproved, onlyAssigned, uploadTransportPhotos, async (req, res, next) => {
   try {
     await bookings.providerCollected(req.who, positiveInt(req.params.id), req.files, req.body);
-    res.json({ success: true, message: "Collected. The delivery has started; the buyer and seller have been told." });
+    res.json({ success: true, message: "Collected. The delivery has started; the customer and seller have been told." });
   } catch (error) {
     next(error);
   }
@@ -1234,7 +1234,7 @@ router.post("/bookings/:id/arrive", requireProvider, requireApproved, onlyAssign
 router.post("/bookings/:id/delivery", requireProvider, requireApproved, onlyAssigned, uploadTransportPhotos, async (req, res, next) => {
   try {
     await bookings.providerDelivered(req.who, positiveInt(req.params.id), req.files, req.body);
-    res.json({ success: true, message: "Delivery code confirmed. The buyer has been told." });
+    res.json({ success: true, message: "Delivery code confirmed. The customer has been told." });
   } catch (error) {
     next(error);
   }

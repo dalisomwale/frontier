@@ -904,7 +904,7 @@ router.post("/orders/:id/sent", requireSeller, uploadImages, async (req, res, ne
     );
     if (!own) throw notFound("Order not found.");
     await handover.markSent(id, String(req.body.method || ""), { kind: "seller", name: sellerLabel(req.seller) }, req.files, text(req.body.note, 500) || null, req.ip);
-    res.json({ success: true, message: "Done. The buyer has been asked to confirm." });
+    res.json({ success: true, message: "Done. The customer has been asked to confirm." });
   } catch (error) {
     next(error);
   }
@@ -938,7 +938,7 @@ router.put("/me/pickup", requireSeller, async (req, res, next) => {
     const { errors, pickup } = readPickup(req.body, req.seller.province, { required: true });
     if (Object.keys(errors).length) throw validationError(errors);
     await pool.query("UPDATE sellers SET pickup_district = ?, pickup_address = ?, pickup_lat = ?, pickup_lng = ? WHERE id = ?", [pickup.district, pickup.address, pickup.lat, pickup.lng, req.seller.id]);
-    res.json({ success: true, message: "Pickup point saved. Buyers can now choose transport for your listings.", data: await loadSeller(req.seller.id) });
+    res.json({ success: true, message: "Pickup point saved. Customers can now choose transport for your listings.", data: await loadSeller(req.seller.id) });
   } catch (error) {
     next(error);
   }

@@ -35,7 +35,7 @@
       AN.kpi({ label: "Average order", value: AN.compact(c.avg_order), title: AN.money(c.avg_order), foot: AN.delta(c.avg_order, p.avg_order, r, { money: true }) }),
       AN.kpi({ label: "Listing visitors", value: AN.int(c.visitors), foot: AN.delta(c.visitors, p.visitors, r) }),
       AN.kpi({ label: "Inquiries", value: AN.int(c.inquiries), foot: AN.delta(c.inquiries, p.inquiries, r) }),
-      AN.kpi({ label: "Visitors who bought", value: AN.pct(c.conversion), foot: `<span>${AN.int(c.buyers)} buyer${c.buyers === 1 ? "" : "s"}, ${AN.int(c.repeat_buyers)} came back</span>` }),
+      AN.kpi({ label: "Visitors who bought", value: AN.pct(c.conversion), foot: `<span>${AN.int(c.buyers)} customer${c.buyers === 1 ? "" : "s"}, ${AN.int(c.repeat_buyers)} came back</span>` }),
     ].join("");
   }
 

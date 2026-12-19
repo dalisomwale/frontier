@@ -46,7 +46,7 @@ export default function BookDelivery() {
   // clears as it is filled in).
   const [checked, setChecked] = useState(false);
   const [note, setNote] = useState("");
-  const [chosen, setChosen] = useState(false); // the buyer picked the area themselves
+  const [chosen, setChosen] = useState(false); // the customer picked the area themselves
   const seq = useRef(0);
   const items = getBookingItems();
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -97,7 +97,7 @@ export default function BookDelivery() {
     const t = setTimeout(async () => {
       setPlanBusy(true);
       try {
-        const name = who.name.trim().length >= 2 ? who.name.trim() : "Buyer";
+        const name = who.name.trim().length >= 2 ? who.name.trim() : "Customer";
         const phone = who.phone.replace(/\D/g, "").length >= 9 ? who.phone.trim() : "0970000000";
         const { data } = await api<Plan>("buyer", "/api/checkout/transport-quote", {
           body: { items, dest_province: area.province, dest_district: area.district, dest_address: place.trim().length >= 3 ? place.trim() : "Map pin", dest_lat: point.lat, dest_lng: point.lng, contact_name: name, contact_phone: phone },

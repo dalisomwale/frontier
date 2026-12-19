@@ -58,7 +58,7 @@
         { value: "cancelled", label: "Cancelled" },
       ];
       const TABS = [{ value: "", label: "All" }, ...STATUSES];
-      const DELIVERY = { collect: "Collect from farm", deliver: "Deliver to buyer" };
+      const DELIVERY = { collect: "Collect from farm", deliver: "Deliver to customer" };
       const PAYMENT = { mobile_money: "Mobile money", bank_transfer: "Bank transfer", card: "Card" };
       const CARDS = { visa: "Visa", mastercard: "Mastercard" };
       const OPERATORS = { airtel: "Airtel Money", mtn: "MTN Mobile Money", zamtel: "Zamtel Kwacha" };
@@ -92,7 +92,7 @@
         const on = `${o.listing_quantity ?? 0} on the listing`;
         if (o.stock_deducted) return `Taken off the listing (${o.listing_quantity ?? 0} left)`;
         if (o.status === "cancelled" || o.status === "completed") return `Not taken (${on})`;
-        if (Number(o.on_hold)) return `Held while the buyer pays (${on})`;
+        if (Number(o.on_hold)) return `Held while the customer pays (${on})`;
         return `Not taken yet: comes off when the payment is confirmed (${on})`;
       }
 
@@ -103,7 +103,7 @@
         if (o.seller_paid_at) return tag("Seller paid", true);
         if (o.handed_over_at && o.seller_id) return tag("Ready to pay seller");
         if (o.handed_over_at) return tag("Handed over", true);
-        if (o.received_at) return tag("Buyer confirmed");
+        if (o.received_at) return tag("Customer confirmed");
         return "";
       }
 
@@ -183,7 +183,7 @@
           params.set("export", "1");
           const res = await adminApi(`/api/admin/orders?${params}`);
           const fmt = (d) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit", year: "numeric" }) : "");
-          const header = ["Order", "Date", "Items", "Quantity", "Name", "Email", "Phone", "Delivery", "Payment method", "Amount (ZMW)", "Collection", "Status", "Payment", "Seller", "Delivered / collected", "Buyer confirmed", "Handed over", "Seller paid"];
+          const header = ["Order", "Date", "Items", "Quantity", "Name", "Email", "Phone", "Delivery", "Payment method", "Amount (ZMW)", "Collection", "Status", "Payment", "Seller", "Delivered / collected", "Customer confirmed", "Handed over", "Seller paid"];
           const lines = res.data.map((o) => [
             o.reference, fmt(o.created_at), o.livestock_title, Number(o.quantity) || 0,
             o.full_name, o.email || "", o.phone || "", DELIVERY[o.delivery] || "", paymentShort(o),
@@ -210,7 +210,7 @@
       // buyer's confirmation (with photos), then "handed over" completes it.
       const proofPhotos = (o, party) => {
         const list = (o.receipt_photos || []).filter((p) => (p.party || "buyer") === party);
-        const alt = party === "seller" ? "Seller's photo" : party === "payout" ? "Proof of payment" : "Buyer's photo";
+        const alt = party === "seller" ? "Seller's photo" : party === "payout" ? "Proof of payment" : "Customer's photo";
         return list.length ? `<div class="order-proof-photos">${list.map((p) => proofFileHtml(p.image_path, p.thumb_path, alt)).join("")}</div>` : "";
       };
       // The order's steps, newest first. Each step opens and closes; the one
@@ -247,12 +247,12 @@
                      <p class="field-error hidden" data-error-for="images"></p>
                      <button type="submit" class="acc-btn mt-3" style="width:auto">Save</button>
                    </form>`
-                : o.transport && paid ? `<p class="tl-body-line">By transport: <a class="underline" href="/admin/transport?id=${Number(o.transport.id)}">${escapeHtml(o.transport.reference)}</a> (${escapeHtml(o.transport.status_label)}). Delivered, confirmed and handed over when the buyer confirms the delivery.</p>`
+                : o.transport && paid ? `<p class="tl-body-line">By transport: <a class="underline" href="/admin/transport?id=${Number(o.transport.id)}">${escapeHtml(o.transport.reference)}</a> (${escapeHtml(o.transport.status_label)}). Delivered, confirmed and handed over when the customer confirms the delivery.</p>`
                 : paid ? `<p class="tl-body-line">Waiting for the seller to mark it as delivered or collected, with photos.</p>` : "" });
-          steps.push({ name: "Buyer confirmed", done: Boolean(o.received_at), date: o.received_at,
+          steps.push({ name: "Customer confirmed", done: Boolean(o.received_at), date: o.received_at,
             body: o.received_at
               ? `${by(o.full_name, o.received_at)}${o.received_note ? `<p class="tl-body-line">"${escapeHtml(o.received_note)}"</p>` : ""}${proofPhotos(o, "buyer")}`
-              : o.sent_at ? `<p class="tl-body-line">${o.buyer_id ? "Waiting for the buyer. They confirm with photos." : "No account: mark the order Completed when it's done."}</p>` : "" });
+              : o.sent_at ? `<p class="tl-body-line">${o.buyer_id ? "Waiting for the customer. They confirm with photos." : "No account: mark the order Completed when it's done."}</p>` : "" });
           steps.push({ name: "Handed over", done: Boolean(o.handed_over_at), date: o.handed_over_at,
             body: o.handed_over_at
               ? by(o.handed_over_by || "-", o.handed_over_at)
@@ -342,7 +342,7 @@
         if (o.payment_status === "failed" && o.payment_failure) row("Why it failed", o.payment_failure);
         y += 2; dashed();
 
-        heading("Buyer", "#0f766e");
+        heading("Customer", "#0f766e");
         row("Name", o.full_name || "");
         row("Phone", o.phone || "");
         row("Email", o.email || "");
@@ -444,7 +444,7 @@
         if (!res.data.length) {
           return renderEmptyState(list, state.q || state.status
             ? { title: "No orders here", message: state.q ? "No orders match your search." : "No orders with this status.", icon: "search" }
-            : { title: "No orders yet", message: "When buyers press Buy Now on a listing, their orders appear here.", icon: "cart" });
+            : { title: "No orders yet", message: "When customers press Buy Now on a listing, their orders appear here.", icon: "cart" });
         }
         renderTable();
         if (res.pagination.total > 1) pag.appendChild(createPagination(res.pagination.current, res.pagination.total, loadList));
@@ -500,7 +500,7 @@
         }[value] || (o.status === "cancelled" && o.livestock_id ? `${o.quantity} will be taken off the listing again.` : "");
         const ok = await confirmAction({
           title: `Mark ${o.reference} as ${statusLabel(value).toLowerCase()}?`,
-          message: ["The buyer is emailed about the change.", confirmText].filter(Boolean).join(" "),
+          message: ["The customer is emailed about the change.", confirmText].filter(Boolean).join(" "),
           confirmText: `Mark ${statusLabel(value).toLowerCase()}`,
           variant: value === "cancelled" ? "danger" : undefined,
         });
@@ -607,7 +607,7 @@
                   ${rrow("Bank", o.payment_method === "bank_transfer" && o.payment_bank ? escapeHtml(o.payment_bank) : "")}
                   ${rrow("Account", o.payment_method === "bank_transfer" && o.payment_account ? escapeHtml(o.payment_account) : "")}
                 </dl></div>
-                <div class="txd-part txd-c-buyer"><h3>Buyer</h3><dl class="txd-list">
+                <div class="txd-part txd-c-buyer"><h3>Customer</h3><dl class="txd-list">
                   ${rrow("Name", escapeHtml(o.full_name))}
                   ${rrow("Phone", o.phone ? `<a href="${telLink(o.phone)}">${escapeHtml(o.phone)}</a>` : "")}
                   ${rrow("Email", o.email ? `<a href="mailto:${escapeHtml(o.email)}">${escapeHtml(o.email)}</a>` : "")}

@@ -24,7 +24,7 @@ export default function SellerProfile() {
         <View style={st.pickup}>
           <MapPin size={16} color={me.pickup_lat ? C.green : C.orange} />
           <Txt style={[st.pickupText, !me.pickup_lat && { color: C.orange }]} numberOfLines={1}>
-            {me.pickup_lat ? [me.pickup_address, me.pickup_district].filter(Boolean).join(", ") : "Not set: buyers can't book transport yet"}
+            {me.pickup_lat ? [me.pickup_address, me.pickup_district].filter(Boolean).join(", ") : "Not set: customers can't book transport yet"}
           </Txt>
           <Small style={{ color: C.green, fontFamily: F.semibold }}>{me.pickup_lat ? "Change" : "Set"}</Small>
         </View>

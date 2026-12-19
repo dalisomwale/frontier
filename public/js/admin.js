@@ -86,7 +86,7 @@ function listenForChanges() {
     const note = {
       paid: `Payment received: ${ref}`,
       sent: `Order ${detail.id ? `FM-${1000 + Number(detail.id)}` : ""} delivered or collected`,
-      received: `Buyer confirmed they received ${detail.id ? `FM-${1000 + Number(detail.id)}` : "an order"}`,
+      received: `Customer confirmed they received ${detail.id ? `FM-${1000 + Number(detail.id)}` : "an order"}`,
       handed_over: `Order ${detail.id ? `FM-${1000 + Number(detail.id)}` : ""} complete: ready to pay the seller`,
     }[detail.change] || (detail.kind === "inquiry" ? "New inquiry received" : "");
     if (note) showNotification(note, "info");

@@ -125,13 +125,13 @@ async function checkHandoverCode(b, entered, who) {
       paragraphs: ["The driver needs this code to mark your order as delivered. Give it to them only once your animals or feed have been handed over to you."],
       rows: [["Delivery code", code]],
     });
-    throw conflict("The buyer has just been sent their delivery code. Ask them for it, then try again.");
+    throw conflict("The customer has just been sent their delivery code. Ask them for it, then try again.");
   }
   if (b.handover_locked_until && new Date(b.handover_locked_until) > new Date()) {
     throw conflict(`Too many wrong codes. Try again after ${pauseEnds(b.handover_locked_until)}, or call Frontier for help.`);
   }
   const code = String(entered || "").replace(/\D/g, "");
-  if (!code) throw invalid({ code: "Enter the buyer's 4-digit delivery code." });
+  if (!code) throw invalid({ code: "Enter the customer's 4-digit delivery code." });
   if (code.length === 4 && crypto.timingSafeEqual(Buffer.from(code), Buffer.from(b.handover_code))) return;
   await pool.query(
     `UPDATE transport_bookings SET
@@ -146,12 +146,12 @@ async function checkHandoverCode(b, entered, who) {
     notify.team(fresh, {
       subject: `Wrong delivery codes: ${bookingRef(b.id)}`,
       heading: "A provider entered the wrong delivery code several times",
-      paragraphs: [`${who.name} entered ${CODE_TRIES} wrong codes for this delivery, so entry is paused for ${CODE_PAUSE_MIN} minutes.`, "Please call the buyer and the provider. If the buyer confirms they received their order, you can mark it delivered from the delivery page."],
+      paragraphs: [`${who.name} entered ${CODE_TRIES} wrong codes for this delivery, so entry is paused for ${CODE_PAUSE_MIN} minutes.`, "Please call the customer and the provider. If the customer confirms they received their order, you can mark it delivered from the delivery page."],
     });
     throw conflict(`Too many wrong codes. Try again after ${pauseEnds(fresh.handover_locked_until)}, or call Frontier for help.`);
   }
   const left = CODE_TRIES - fresh.handover_failures;
-  throw invalid({ code: `That code isn't right. Ask the buyer for the code in their order (${left} ${left === 1 ? "try" : "tries"} left).` });
+  throw invalid({ code: `That code isn't right. Ask the customer for the code in their order (${left} ${left === 1 ? "try" : "tries"} left).` });
 }
 
 const liveOrders = (orders) => orders.filter((o) => o.status !== "cancelled");
@@ -316,7 +316,7 @@ async function onPaid(checkoutId, { shortOrderIds = [], actor = "system", actorN
       subject: `Paid order to be collected by transport: ${bookingRef(b.id)}`,
       heading: "A paid order will be collected by a transport provider",
       paragraphs: [
-        "The buyer chose delivery. A transport provider approved by Frontier will collect the goods from your pickup point.",
+        "The customer chose delivery. A transport provider approved by Frontier will collect the goods from your pickup point.",
         "We'll tell you who is coming and with which vehicle as soon as a provider accepts. Please have the goods ready, and record the handover with photos in your seller account when they arrive.",
       ],
       rows: [["Load", b.cargo_summary || "-"], ["Destination", core.destPlace(b)]],
@@ -325,7 +325,7 @@ async function onPaid(checkoutId, { shortOrderIds = [], actor = "system", actorN
       notify.team(b, {
         subject: `Delivery ${bookingRef(b.id)} held: an item sold out`,
         heading: "A paid delivery is held back from providers",
-        paragraphs: ["One of the items in this delivery sold out before the payment came through. Sort out the order with the buyer, then send the delivery to providers (or cancel it) from the delivery page."],
+        paragraphs: ["One of the items in this delivery sold out before the payment came through. Sort out the order with the customer, then send the delivery to providers (or cancel it) from the delivery page."],
       });
     }
     notify.live(b, "paid");
@@ -420,7 +420,7 @@ async function accept(providerId, bookingId, vehicleId, { admin = null, force = 
     // The buyer chose (and paid for) a vehicle size: that size or bigger.
     if (b0.vehicle_size && core.sizeRank(vehicle.size_class) < core.sizeRank(b0.vehicle_size)) {
       const want = core.sizeLabel(b0.vehicle_size);
-      throw invalid({ vehicle_id: `The buyer chose a ${want} vehicle. Choose ${admin ? "a" : "one of your"} ${want} or bigger vehicle${admin ? "" : "s"}.` });
+      throw invalid({ vehicle_id: `The customer chose a ${want} vehicle. Choose ${admin ? "a" : "one of your"} ${want} or bigger vehicle${admin ? "" : "s"}.` });
     }
   }
   const actor = admin ? "admin" : "provider";
@@ -704,7 +704,7 @@ async function providerCollected(who, bookingId, files, body = {}) {
     body: `${who.name} collected them${b.vehicle_registration ? ` with ${b.vehicle_registration}` : ""} and is on the way to ${core.destPlace(b)}. ${c.note}`,
     subject: `Collected: ${bookingRef(b.id)}`,
     heading: "Your goods have been collected",
-    paragraphs: [`${who.name} collected the goods and the delivery to the buyer has started. You can see their photos and follow the delivery live in your seller account.`, `Provider's comment: ${c.note}`],
+    paragraphs: [`${who.name} collected the goods and the delivery to the customer has started. You can see their photos and follow the delivery live in your seller account.`, `Provider's comment: ${c.note}`],
   });
   notify.customer(b, {
     title: `Your delivery is on its way (${bookingRef(b.id)})`,
@@ -740,7 +740,7 @@ async function providerDelivered(who, bookingId, files, body = {}, { admin = nul
   if (!admin) mustOwn(b0, who);
   if (!TRACKING.includes(b0.status)) throw conflict(`The delivery can be recorded once it's on the way (now: "${STATUS_LABELS[b0.status]}").`);
   const adminNote = admin ? cleanNote(body.note, 500) : null;
-  if (admin && !adminNote) throw invalid({ note: "Say how the delivery was confirmed (e.g. the buyer confirmed by phone)." });
+  if (admin && !adminNote) throw invalid({ note: "Say how the delivery was confirmed (e.g. the customer confirmed by phone)." });
   if (!admin) await checkHandoverCode(b0, body.code, who);
   let by = who.name;
   if (admin) {
@@ -764,9 +764,9 @@ async function providerDelivered(who, bookingId, files, body = {}, { admin = nul
       await insertSubmission(conn, b.id, { stage: "provider_delivery", party: admin ? "admin" : "provider", actorName: who.name, note: admin ? adminNote : c.note, discrepancy: c.problem, point });
       if (saved.length) await storePhotos(conn, b.id, "provider_delivery", "provider", saved, point);
       await conn.query("UPDATE transport_bookings SET handover_failures = 0, handover_locked_until = NULL WHERE id = ?", [b.id]);
-      const proof = admin ? `Marked delivered by ${who.name} (Frontier) without the delivery code: ${adminNote}` : `${by} delivered the goods. The buyer's delivery code was confirmed.`;
+      const proof = admin ? `Marked delivered by ${who.name} (Frontier) without the delivery code: ${adminNote}` : `${by} delivered the goods. The customer's delivery code was confirmed.`;
       await core.transition(conn, b, "delivery_submitted", { event: "delivery_submitted", actor, actorName: who.name, detail: `${proof}${c.problem ? ` ${c.note}` : ""}`, set: { delivery_submitted_at: { raw: "NOW()" } } });
-      await core.transition(conn, b, "awaiting_confirmation", { event: "awaiting_confirmation", actor: "system", detail: settings.auto_complete_hours ? `Completes automatically in ${settings.auto_complete_hours} hour${settings.auto_complete_hours === 1 ? "" : "s"} unless the buyer reports a problem.` : "Completing now." });
+      await core.transition(conn, b, "awaiting_confirmation", { event: "awaiting_confirmation", actor: "system", detail: settings.auto_complete_hours ? `Completes automatically in ${settings.auto_complete_hours} hour${settings.auto_complete_hours === 1 ? "" : "s"} unless the customer reports a problem.` : "Completing now." });
       if (!settings.auto_complete_hours && !c.problem) {
         await core.transition(conn, b, "completed", { event: "auto_completed", actor: "system", detail: "Completed on delivery.", set: { completed_at: { raw: "NOW()" } } });
         orders = await completeOrders(conn, b, null);
@@ -795,11 +795,11 @@ async function providerDelivered(who, bookingId, files, body = {}, { admin = nul
       "Thank you for purchasing with Frontier.",
     ],
   });
-  notify.seller(b, { title: `Delivered: ${bookingRef(b.id)}`, body: `${by} delivered the goods to the buyer.`, subject: `Delivered: ${bookingRef(b.id)}`, heading: "Your goods have been delivered", paragraphs: [`${by} delivered the goods to the buyer. The order completes once the buyer confirms, or automatically on ${until} unless they report a problem; Frontier then pays you.`] });
+  notify.seller(b, { title: `Delivered: ${bookingRef(b.id)}`, body: `${by} delivered the goods to the customer.`, subject: `Delivered: ${bookingRef(b.id)}`, heading: "Your goods have been delivered", paragraphs: [`${by} delivered the goods to the customer. The order completes once the customer confirms, or automatically on ${until} unless they report a problem; Frontier then pays you.`] });
   notify.team(b, {
     subject: `Delivered: ${bookingRef(b.id)}`,
     heading: "Goods delivered",
-    paragraphs: [`${by} delivered the goods.`, `Completes automatically on ${until} unless the buyer reports a problem.`],
+    paragraphs: [`${by} delivered the goods.`, `Completes automatically on ${until} unless the customer reports a problem.`],
   });
   notify.live(b, "awaiting_confirmation");
   return b;
@@ -1001,7 +1001,7 @@ async function submitDelivery(who, bookingId, files, body = {}) {
       }
       const summary = list.map((x) => `${orderRef(x.order.id)}: ${x.quantity} delivered of ${x.expected} collected`).join("; ");
       await core.transition(conn, b, "delivery_submitted", { event: "delivery_submitted", actor: "provider", actorName: who.name, detail: `${who.name} recorded the delivery with ${saved.length} photo${saved.length === 1 ? "" : "s"}. ${summary}.${differs ? ` Note: ${note}` : ""}`, set: { delivery_submitted_at: { raw: "NOW()" } } });
-      await core.transition(conn, b, "awaiting_confirmation", { event: "awaiting_confirmation", actor: "system", detail: "Waiting for the buyer to check the goods and confirm." });
+      await core.transition(conn, b, "awaiting_confirmation", { event: "awaiting_confirmation", actor: "system", detail: "Waiting for the customer to check the goods and confirm." });
     });
   } catch (error) {
     dropPhotos(saved);
@@ -1015,7 +1015,7 @@ async function submitDelivery(who, bookingId, files, body = {}) {
     heading: "Your delivery is waiting for your confirmation",
     paragraphs: ["The transport provider has recorded the delivery. Please check the goods, then open your order to add a few photos and confirm, or report a problem if anything isn't right.", "The order is only completed once you confirm."],
   });
-  notify.seller(b, { title: `Delivery ${bookingRef(b.id)} recorded`, body: "Waiting for the buyer to confirm." });
+  notify.seller(b, { title: `Delivery ${bookingRef(b.id)} recorded`, body: "Waiting for the customer to confirm." });
   if (differs) notify.team(b, { subject: `Delivery difference reported on ${bookingRef(b.id)}`, heading: "The provider delivered a different quantity", paragraphs: [note], rows: list.map((x) => [`${orderRef(x.order.id)} ${x.order.livestock_title}`, `${x.quantity} delivered of ${x.expected} collected`]) });
   notify.live(b, "awaiting_confirmation");
   return b;
@@ -1042,7 +1042,7 @@ async function completeOrders(conn, b, note) {
 
 function afterCompleted(b, orders, { viaDispute = false, auto = false } = {}) {
   const notifications = require("../../services/notifications");
-  const how = viaDispute ? "completed by Frontier after reviewing the buyer's report" : auto ? "completed (no problem was reported)" : "confirmed by the buyer";
+  const how = viaDispute ? "completed by Frontier after reviewing the customer's report" : auto ? "completed (no problem was reported)" : "confirmed by the customer";
   notify.customer(b, {
     title: `Delivery ${bookingRef(b.id)} is complete`,
     body: "Thank you. Please rate the transport provider and your experience with Frontier Marketplace.",
@@ -1143,12 +1143,12 @@ async function dispute(buyer, bookingId, files, body = {}) {
   const b = await loadBooking(bookingId);
   notify.team(b, {
     subject: `Delivery problem reported: ${bookingRef(b.id)} (${DISPUTE_REASONS[reason]})`,
-    heading: "A buyer reported a problem with a delivery",
-    paragraphs: [`${buyer.full_name} reported: ${description}`, "The delivery has not been completed. Please review the seller's, provider's and buyer's photos and quantities on the delivery page, then resolve it."],
-    rows: [["Problem", DISPUTE_REASONS[reason]], ["Buyer", `${buyer.full_name} (${buyer.phone || buyer.email})`]],
+    heading: "A customer reported a problem with a delivery",
+    paragraphs: [`${buyer.full_name} reported: ${description}`, "The delivery has not been completed. Please review the seller's, provider's and customer's photos and quantities on the delivery page, then resolve it."],
+    rows: [["Problem", DISPUTE_REASONS[reason]], ["Customer", `${buyer.full_name} (${buyer.phone || buyer.email})`]],
   });
-  if (b.provider_id) notify.provider(b.provider_id, b, { title: `Problem reported on ${bookingRef(b.id)}`, body: `The buyer reported: ${DISPUTE_REASONS[reason]}. Frontier will review it and may contact you.`, subject: `Problem reported on delivery ${bookingRef(b.id)}`, paragraphs: [`The buyer reported a problem (${DISPUTE_REASONS[reason]}). Frontier will review the records and may contact you.`] });
-  notify.seller(b, { title: `Problem reported on ${bookingRef(b.id)}`, body: `The buyer reported: ${DISPUTE_REASONS[reason]}. Frontier will review it.` });
+  if (b.provider_id) notify.provider(b.provider_id, b, { title: `Problem reported on ${bookingRef(b.id)}`, body: `The customer reported: ${DISPUTE_REASONS[reason]}. Frontier will review it and may contact you.`, subject: `Problem reported on delivery ${bookingRef(b.id)}`, paragraphs: [`The customer reported a problem (${DISPUTE_REASONS[reason]}). Frontier will review the records and may contact you.`] });
+  notify.seller(b, { title: `Problem reported on ${bookingRef(b.id)}`, body: `The customer reported: ${DISPUTE_REASONS[reason]}. Frontier will review it.` });
   notify.customer(b, { title: `We've received your report (${bookingRef(b.id)})`, body: "Our team will review it and contact you." });
   notify.live(b, "disputed");
   return b;
@@ -1158,7 +1158,7 @@ async function dispute(buyer, bookingId, files, body = {}) {
 async function resolve(admin, bookingId, resolution, note) {
   const clean = cleanNote(note);
   if (!["completed", "refund"].includes(resolution)) throw invalid({ resolution: "Please choose how it was resolved." });
-  if (!clean) throw invalid({ note: "Please explain the outcome: the buyer, seller and provider are told." });
+  if (!clean) throw invalid({ note: "Please explain the outcome: the customer, seller and provider are told." });
   let orders = [];
   await core.withBooking(bookingId, async (conn, b) => {
     if (b.status !== "disputed") throw conflict("Only a disputed delivery can be resolved.");

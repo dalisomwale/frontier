@@ -265,7 +265,7 @@ router.patch("/:id", async (req, res, next) => {
         });
       }
       if (message) {
-        txlog.record({ checkoutId: order.checkout_id, orderId: id, event: "admin_message", actor: "admin", admin: req.admin, ip: req.ip, detail: `Message to the buyer about ${orderRef(id)}: "${message.slice(0, 300)}"` });
+        txlog.record({ checkoutId: order.checkout_id, orderId: id, event: "admin_message", actor: "admin", admin: req.admin, ip: req.ip, detail: `Message to the customer about ${orderRef(id)}: "${message.slice(0, 300)}"` });
       }
     }
 
@@ -308,7 +308,7 @@ router.patch("/:id", async (req, res, next) => {
       success: true,
       message: [
         changed ? `Order marked ${STATUS_LABELS[newStatus].toLowerCase()}.` : "Message sent.",
-        buyerMail.sent ? "The buyer was emailed." : `The buyer email was not sent (${buyerMail.error}).`,
+        buyerMail.sent ? "The customer was emailed." : `The customer email was not sent (${buyerMail.error}).`,
         soldOut ? "The listing is now sold out and hidden from the website." : "",
       ].filter(Boolean).join(" "),
       data,
@@ -331,7 +331,7 @@ router.post("/:id/sent", uploadImages, async (req, res, next) => {
     if (!own) throw notFound("Order not found.");
     if (own.seller_id) throw new HttpError(403, "The seller marks this order as delivered or collected.");
     await handover.markSent(id, String(req.body.method || ""), { kind: "admin", name: `Frontier (${req.admin.name})`, admin: req.admin }, req.files, text(req.body.note, 500) || null, req.ip);
-    res.json({ success: true, message: "Done. The buyer has been asked to confirm.", data: await loadOrder(id) });
+    res.json({ success: true, message: "Done. The customer has been asked to confirm.", data: await loadOrder(id) });
   } catch (error) {
     next(error);
   }
@@ -394,7 +394,7 @@ router.post("/:id/check-payment", async (req, res, next) => {
     });
     res.json({
       success: true,
-      message: `${answer} ${paidNow ? "The order is now marked Paid and the buyer and seller have been emailed." : after.payment_status === "paid" ? "The payment is recorded as paid." : "Nothing changed."}`,
+      message: `${answer} ${paidNow ? "The order is now marked Paid and the customer and seller have been emailed." : after.payment_status === "paid" ? "The payment is recorded as paid." : "Nothing changed."}`,
       data: await loadOrder(id),
     });
   } catch (error) {

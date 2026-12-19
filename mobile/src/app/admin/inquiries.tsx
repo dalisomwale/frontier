@@ -103,7 +103,7 @@ function Thread({ id, onBack, onChanged }: { id: string; onBack?: () => void; on
   if (!i) return error ? <ErrorNote message={error} /> : <Loading />;
   const bubbles = [
     { id: "q", mine: false, who: i.full_name, body: i.message, at: i.created_at },
-    ...(i.messages || []).map((m: any) => ({ id: m.id, mine: m.sender === "admin", who: m.sender === "seller" ? "Seller" : m.sender === "admin" ? (m.to_seller ? "To the seller" : "To the buyer") : i.full_name, body: m.body, at: m.created_at })),
+    ...(i.messages || []).map((m: any) => ({ id: m.id, mine: m.sender === "admin", who: m.sender === "seller" ? "Seller" : m.sender === "admin" ? (m.to_seller ? "To the seller" : "To the customer") : i.full_name, body: m.body, at: m.created_at })),
   ];
   return (
     <View style={{ flex: 1 }}>
@@ -139,10 +139,10 @@ function Thread({ id, onBack, onChanged }: { id: string; onBack?: () => void; on
       </ScrollView>
       {error ? <Small style={{ color: C.redText, paddingHorizontal: S.lg }}>{error}</Small> : null}
       <View style={{ paddingHorizontal: S.lg, paddingTop: 6 }}>
-        <Chips options={[["customer", "Reply to buyer"], ["seller", i.seller_id ? "Pass to seller" : "No seller"]]} value={to} onChange={(v) => (v === "seller" && !i.seller_id ? null : setTo(v as any))} />
+        <Chips options={[["customer", "Reply to customer"], ["seller", i.seller_id ? "Pass to seller" : "No seller"]]} value={to} onChange={(v) => (v === "seller" && !i.seller_id ? null : setTo(v as any))} />
       </View>
       <View style={st.composer}>
-        <TextInput value={text} onChangeText={setText} placeholder={to === "customer" ? "Message to the buyer (emailed)" : "Question for the seller"} placeholderTextColor={C.faint} style={st.input} multiline accessibilityLabel="Message" />
+        <TextInput value={text} onChangeText={setText} placeholder={to === "customer" ? "Message to the customer (emailed)" : "Question for the seller"} placeholderTextColor={C.faint} style={st.input} multiline accessibilityLabel="Message" />
         <Pressable onPress={send} disabled={busy || !text.trim()} accessibilityRole="button" accessibilityLabel="Send" style={(busy || !text.trim()) && { opacity: 0.5 }}>
           <Grad name="button" diagonal style={st.send}><Send size={18} color="#fff" /></Grad>
         </Pressable>

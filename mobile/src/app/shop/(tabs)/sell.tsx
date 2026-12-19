@@ -12,7 +12,7 @@ export default function Sell() {
   return (
     <Screen tabs>
       <H1 style={{ marginTop: S.xl }}>Sell on Frontier</H1>
-      <Small style={{ marginTop: 6, fontSize: 14 }}>List your animals and farm supplies. Frontier handles the buyers, payment and transport; you hand over and get paid.</Small>
+      <Small style={{ marginTop: 6, fontSize: 14 }}>List your animals and farm supplies. Frontier handles the customers, payment and transport; you hand over and get paid.</Small>
       <View style={{ marginTop: S.xl, gap: S.sm }}>
         {accounts.seller ? (
           <Button title="Open my seller account" onPress={() => { setActive("seller"); router.replace("/seller"); }} />

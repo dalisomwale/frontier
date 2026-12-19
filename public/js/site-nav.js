@@ -272,12 +272,12 @@
     const wrap = document.createElement("div");
     wrap.className = "snav-acct";
     wrap.innerHTML = `
-      <button type="button" class="snav-acct-btn" aria-label="Log in or register: buyers, sellers, transport providers" aria-haspopup="true" aria-expanded="false">
+      <button type="button" class="snav-acct-btn" aria-label="Log in or register: customers, sellers, transport providers" aria-haspopup="true" aria-expanded="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
       </button>
       <div class="snav-acct-menu" hidden>
         ${[
-          ["Buyer", "/account/login", "/account/register"],
+          ["Customer", "/account/login", "/account/register"],
           ["Seller", "/seller/login", "/seller/register"],
           ["Transport provider", "/transport/login", "/transport/register"],
         ].map(([who, login, register]) => `<p class="snav-acct-line">${who} <a href="${login}">log in</a>/<a href="${register}">register</a></p>`).join("")}

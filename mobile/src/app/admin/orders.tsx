@@ -43,7 +43,7 @@ export default function AdminOrders() {
       <Table rows={rows} keyOf={(r) => r.id} empty="No orders here." onPress={(r) => router.push(`/admin/order/${r.id}`)}
         columns={[
           { key: "ref", label: "Order", render: (r) => r.reference },
-          { key: "buyer", label: "Buyer", flex: 1.3, render: (r) => r.full_name },
+          { key: "buyer", label: "Customer", flex: 1.3, render: (r) => r.full_name },
           { key: "items", label: "Items", flex: 2, render: (r) => `${r.livestock_title} × ${r.quantity}` },
           { key: "total", label: "Total", render: (r) => kwacha(r.total) },
           { key: "payment", label: "Payment", render: pay },

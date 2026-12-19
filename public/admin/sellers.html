@@ -369,7 +369,7 @@
             </div>`;
         const business = `
             <div class="admin-pickup">
-              <p class="field-label">Their Business <span class="text-gray-400 font-normal">(the pickup point: buyers can order transport once it's set)</span></p>
+              <p class="field-label">Their Business <span class="text-gray-400 font-normal">(the pickup point: customers can order transport once it's set)</span></p>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 ${field({ name: "province", label: "Province", value: s.province || "", options: [{ value: "", label: "Choose…" }, ...ZAMBIA_PROVINCES.map((p) => ({ value: p, label: p }))] })}
                 ${field({ name: "pickup_district", label: "District", value: s.pickup_district, attrs: 'maxlength="80"' })}
@@ -544,7 +544,7 @@
                     <div><dt>Phone</dt><dd>${escapeHtml(s.phone)}</dd></div>
                     <div><dt>Email</dt><dd class="break-all">${s.email ? escapeHtml(s.email) : "-"}</dd></div>
                     <div><dt>Province</dt><dd>${s.province ? escapeHtml(s.province) : "-"}</dd></div>
-                    <div><dt>Pickup point</dt><dd>${s.pickup_lat !== null && s.pickup_lat !== undefined ? escapeHtml([s.pickup_address, s.pickup_district].filter(Boolean).join(", ")) : '<span class="text-amber-700">Not set: buyers can\'t choose transport</span>'}</dd></div>
+                    <div><dt>Pickup point</dt><dd>${s.pickup_lat !== null && s.pickup_lat !== undefined ? escapeHtml([s.pickup_address, s.pickup_district].filter(Boolean).join(", ")) : '<span class="text-amber-700">Not set: customers can\'t choose transport</span>'}</dd></div>
                     <div><dt>Town / address</dt><dd>${s.address ? escapeHtml(s.address) : "-"}</dd></div>
                     <div><dt>Added</dt><dd>${formatDateShort(s.created_at)}</dd></div>
                   </dl>

@@ -237,7 +237,7 @@ async function create(lines, buyer, ip, pay = null, delivery = null) {
       const lot = l.price_unit === "lot";
       const free = Number(l.quantity) - (held.get(id) || 0);
       if (free <= 0 || (lot && free < Number(l.quantity))) {
-        problems.push(`Another buyer is paying for ${l.title} right now. Try again in a few minutes.`);
+        problems.push(`Another customer is paying for ${l.title} right now. Try again in a few minutes.`);
         return null;
       }
       const quantity = lot ? Number(l.quantity) : qty;
@@ -309,12 +309,12 @@ async function create(lines, buyer, ip, pay = null, delivery = null) {
   if (buyer.acceptedTerms) await pool.query("UPDATE checkouts SET terms_accepted_at = NOW() WHERE id = ?", [checkoutId]);
   let checkout = await load(checkoutId);
   if (buyer.acceptedTerms) {
-    txlog.record({ checkoutId, event: "terms_accepted", actor: "buyer", ip, detail: "Buyer ticked the box: read and accepted the Terms, Refund, Return and Cancellation policies." });
+    txlog.record({ checkoutId, event: "terms_accepted", actor: "buyer", ip, detail: "Customer ticked the box: read and accepted the Terms, Refund, Return and Cancellation policies." });
   }
   txlog.record({
     checkoutId, event: "order_placed", actor: "buyer", amount: checkout.total, ip,
     status: holdsStock(method) ? "held" : "reserved",
-    detail: `${buyer.full_name} placed the order: ${created.map((o) => `${o.l.title} (${orderRef(o.id)}, ${kwacha(o.total)})`).join("; ")}.${plan ? ` Include transport: ${kwacha(plan.transport_total)} for ${plan.groups.length} journey${plan.groups.length === 1 ? "" : "s"} (${plan.groups.map((g) => `${g.distance_km} km`).join(", ")}).` : " Self-collection."} Paying by ${METHOD_LABELS[method] || method}. ${holdsStock(method) ? `Items held for ${HOLD_MINUTES} minutes while the buyer pays.` : "Items reserved."}`,
+    detail: `${buyer.full_name} placed the order: ${created.map((o) => `${o.l.title} (${orderRef(o.id)}, ${kwacha(o.total)})`).join("; ")}.${plan ? ` Include transport: ${kwacha(plan.transport_total)} for ${plan.groups.length} journey${plan.groups.length === 1 ? "" : "s"} (${plan.groups.map((g) => `${g.distance_km} km`).join(", ")}).` : " Self-collection."} Paying by ${METHOD_LABELS[method] || method}. ${holdsStock(method) ? `Items held for ${HOLD_MINUTES} minutes while the customer pays.` : "Items reserved."}`,
   });
   // Mobile money: the PIN prompt goes to the buyer's phone right away.
   // Card: the payment opens on Lipila's card page. Bank transfer: the buyer
@@ -348,15 +348,15 @@ async function notifyCreated(checkout, created) {
       paragraphs: [
         `${checkout.full_name} checked out ${created.length} item${created.length === 1 ? "" : "s"}${sellers > 1 ? ` from ${sellers} sellers` : ""}. Each item is its own order in Admin > Orders. The stock has been taken off the listings; cancelling an order puts it back.`,
         online
-            ? `The buyer is paying by ${method === "card" ? "card" : "mobile money"} on the website. You'll get another email when the payment goes through.`
-            : "Online payment is switched off, so please arrange payment with the buyer.",
+            ? `The customer is paying by ${method === "card" ? "card" : "mobile money"} on the website. You'll get another email when the payment goes through.`
+            : "Online payment is switched off, so please arrange payment with the customer.",
       ],
       rows: [
         ...itemRows,
         ...(Number(checkout.transport_total) ? [["Transport", kwacha(checkout.transport_total)]] : []),
         ["Total", kwacha(checkout.total)],
         ["Payment", METHOD_LABELS[method]],
-        ["Buyer", checkout.full_name],
+        ["Customer", checkout.full_name],
         ["WhatsApp", checkout.phone],
         ["Email", checkout.email],
         ...created.filter((o) => o.sellerName).map((o) => [`Seller (${orderRef(o.id)})`, o.sellerName]),
@@ -631,7 +631,7 @@ async function markPaid(checkout, data) {
   }
   for (const { order, left } of stock.short) {
     console.error(`Order ${orderRef(order.id)}: paid, but not enough left on the listing`);
-    txlog.record({ checkoutId: checkout.id, orderId: order.id, event: "stock_short", status: "action_needed", detail: `${orderRef(order.id)} ${order.livestock_title}: paid, but only ${left} left on the listing. Contact the buyer about a replacement or a refund.` });
+    txlog.record({ checkoutId: checkout.id, orderId: order.id, event: "stock_short", status: "action_needed", detail: `${orderRef(order.id)} ${order.livestock_title}: paid, but only ${left} left on the listing. Contact the customer about a replacement or a refund.` });
   }
   const taken = orders.filter((o) => o.livestock_id && !stock.short.some((x) => x.order.id === o.id));
   if (taken.length) {
@@ -682,12 +682,12 @@ async function markPaid(checkout, data) {
     log: true,
     heading: `New paid order ${ref}`,
     paragraphs: [
-      `${checkout.full_name} paid ${amount} by ${how}. ${orders.length === 1 ? "The order is" : `All ${orders.length} orders are`} now marked Paid, the stock has been taken off the listings, and each seller has been told.${transport ? ` The buyer chose transport (${kwacha(checkout.transport_total)}): the delivery has been sent to eligible transport providers (Admin > Transport).` : ""}`,
-      ...stock.short.map(({ order, left }) => `Action needed: ${orderRef(order.id)} (${order.livestock_title}) was paid, but only ${left} ${left === 1 ? "is" : "are"} left on the listing. Contact the buyer to offer a replacement or a refund.`),
+      `${checkout.full_name} paid ${amount} by ${how}. ${orders.length === 1 ? "The order is" : `All ${orders.length} orders are`} now marked Paid, the stock has been taken off the listings, and each seller has been told.${transport ? ` The customer chose transport (${kwacha(checkout.transport_total)}): the delivery has been sent to eligible transport providers (Admin > Transport).` : ""}`,
+      ...stock.short.map(({ order, left }) => `Action needed: ${orderRef(order.id)} (${order.livestock_title}) was paid, but only ${left} ${left === 1 ? "is" : "are"} left on the listing. Contact the customer to offer a replacement or a refund.`),
     ],
     rows: [
       ...rows,
-      ["Buyer", checkout.full_name],
+      ["Customer", checkout.full_name],
       ["WhatsApp", checkout.phone],
       ["Email", checkout.email],
       ...orders.filter((o) => o.seller_name).map((o) => [`Seller (${orderRef(o.id)})`, o.seller_name]),
@@ -774,7 +774,7 @@ async function holdItems(checkout) {
         return !l || l.status !== "published" || Number(l.quantity) - (held.get(Number(o.livestock_id)) || 0) < Number(o.quantity);
       });
       if (gone.length) {
-        const e = new Error(`${gone.map((o) => o.livestock_title).join(", ")} ${gone.length === 1 ? "is" : "are"} no longer available, or another buyer is paying for ${gone.length === 1 ? "it" : "them"} right now. Please try again in a few minutes or contact us.`);
+        const e = new Error(`${gone.map((o) => o.livestock_title).join(", ")} ${gone.length === 1 ? "is" : "are"} no longer available, or another customer is paying for ${gone.length === 1 ? "it" : "them"} right now. Please try again in a few minutes or contact us.`);
         e.status = 409;
         e.expose = true;
         throw e;
@@ -1005,9 +1005,9 @@ async function alertIfUnconfirmed(checkout) {
     heading: `Payment for order ${ref} not confirmed`,
     paragraphs: [
       `${checkout.full_name}'s payment of ${amount} by ${how} hasn't been confirmed by Lipila after ${ALERT_AFTER_MIN} minutes${checkout.payment_check_error ? ` (Lipila's status check answers: ${checkout.payment_check_error})` : ""}.`,
-      `Look up ${checkout.payment_reference} in the Lipila dashboard. If it was paid there, open the order and press "Check payment with Lipila", or mark the orders Paid; the buyer and seller are then emailed. The website keeps checking in the meantime.`,
+      `Look up ${checkout.payment_reference} in the Lipila dashboard. If it was paid there, open the order and press "Check payment with Lipila", or mark the orders Paid; the customer and seller are then emailed. The website keeps checking in the meantime.`,
     ],
-    rows: [...items, ["Amount", amount], ["Payment reference", checkout.payment_reference], ["Buyer", checkout.full_name], ["WhatsApp", checkout.phone], ["Email", checkout.email]],
+    rows: [...items, ["Amount", amount], ["Payment reference", checkout.payment_reference], ["Customer", checkout.full_name], ["WhatsApp", checkout.phone], ["Email", checkout.email]],
     button: orders[0] ? { label: "Open order", url: appUrl(`/admin/orders?id=${orders[0].id}`) } : undefined,
     replyTo: checkout.email,
   });

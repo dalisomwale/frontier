@@ -16,9 +16,9 @@ export default function SellerMessages() {
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   return (
-    <Screen tabs title="Frontier" subtitle="Buyer inquiries come here" onRefresh={load}>
+    <Screen tabs title="Frontier" subtitle="Customer inquiries come here" onRefresh={load}>
       {error ? <ErrorNote message={error} onRetry={load} /> : null}
-      {!items ? <Loading /> : !items.length ? <Empty art="chat" title="No messages yet" text="When a buyer asks about your listing, Frontier passes it on here." /> : items.map((m, i) => {
+      {!items ? <Loading /> : !items.length ? <Empty art="chat" title="No messages yet" text="When a customer asks about your listing, Frontier passes it on here." /> : items.map((m, i) => {
         const last = m.messages?.[m.messages.length - 1];
         const unseen = !m.seller_seen_at;
         return (

@@ -88,7 +88,7 @@
         deliveries: "",
         vehicles: "The vehicles you deliver with.",
         drivers: "They sign in with their phone number and the code you give them.",
-        ratings: "What buyers said about your deliveries.",
+        ratings: "What customers said about your deliveries.",
         notifications: "",
         profile: "",
       };
@@ -324,8 +324,8 @@
         overlay.className = "fixed inset-0 z-[150] flex items-center justify-center bg-black bg-opacity-50 p-4";
         overlay.innerHTML = `
           <form class="bg-white rounded-xl shadow-xl max-w-sm w-full p-6" role="dialog" aria-modal="true" aria-labelledby="code-title" novalidate>
-            <h3 id="code-title" class="text-lg font-bold text-gray-900">Buyer's Delivery Code</h3>
-            <p class="text-sm text-gray-600 mt-1">Hand the goods over, then ask the buyer for the 4-digit code in their order.</p>
+            <h3 id="code-title" class="text-lg font-bold text-gray-900">Customer's Delivery Code</h3>
+            <p class="text-sm text-gray-600 mt-1">Hand the goods over, then ask the customer for the 4-digit code in their order.</p>
             <label class="sr-only" for="code-input">Delivery code</label>
             <input id="code-input" name="code" class="code-input" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="4" placeholder="••••">
             <p class="field-error hidden" data-error-for="code"></p>
@@ -481,13 +481,13 @@
         if (can.collect) {
           action = commentForm("data-collect", "At The Pickup", "Check the goods, add photos, then tap Collected. The delivery starts straight away.", d.comments.collection, "Collected");
         } else if (can.start) {
-          action = `<div class="acc-card tp-next"><h2 class="tp-next-title">Collected</h2><p class="tp-next-text">Tap when you leave for the buyer.</p><button type="button" class="acc-btn mt-4" data-start>${uiIcon("truck")}<span>Start Delivery</span></button></div>`;
+          action = `<div class="acc-card tp-next"><h2 class="tp-next-title">Collected</h2><p class="tp-next-text">Tap when you leave for the customer.</p><button type="button" class="acc-btn mt-4" data-start>${uiIcon("truck")}<span>Start Delivery</span></button></div>`;
         } else if (can.deliver) {
-          action = `<div class="acc-card tp-next"><h2 class="tp-next-title">${d.status === "arrived" ? "You've Arrived" : "On The Way"}</h2><p class="tp-next-text">Hand over the goods, then tap Delivered and enter the buyer's 4-digit delivery code.</p><button type="button" class="acc-btn mt-4" data-delivered>${uiIcon("check")}<span>Delivered</span></button></div>`;
-        } else if (d.status === "awaiting_confirmation") action = `<div class="acc-card tp-next"><h2 class="tp-next-title">Delivered</h2><p class="tp-next-text">Waiting for the buyer to confirm.</p></div>`;
-        else if (d.status === "disputed") action = `<div class="tr-warn-box"><b>The buyer reported a problem.</b> Frontier will contact you.</div>`;
+          action = `<div class="acc-card tp-next"><h2 class="tp-next-title">${d.status === "arrived" ? "You've Arrived" : "On The Way"}</h2><p class="tp-next-text">Hand over the goods, then tap Delivered and enter the customer's 4-digit delivery code.</p><button type="button" class="acc-btn mt-4" data-delivered>${uiIcon("check")}<span>Delivered</span></button></div>`;
+        } else if (d.status === "awaiting_confirmation") action = `<div class="acc-card tp-next"><h2 class="tp-next-title">Delivered</h2><p class="tp-next-text">Waiting for the customer to confirm.</p></div>`;
+        else if (d.status === "disputed") action = `<div class="tr-warn-box"><b>The customer reported a problem.</b> Frontier will contact you.</div>`;
         const ratingCard = d.status === "completed"
-          ? `<div class="acc-card"><h2 class="txd-card-title">Buyer's Rating</h2>${d.rating ? `<p>${trStarsHtml(d.rating.stars)}</p>${d.rating.feedback ? `<p class="text-sm text-gray-700 mt-1">"${escapeHtml(d.rating.feedback)}"</p>` : ""}` : `<p class="text-sm text-gray-500">Not rated yet.</p>`}</div>`
+          ? `<div class="acc-card"><h2 class="txd-card-title">Customer's Rating</h2>${d.rating ? `<p>${trStarsHtml(d.rating.stars)}</p>${d.rating.feedback ? `<p class="text-sm text-gray-700 mt-1">"${escapeHtml(d.rating.feedback)}"</p>` : ""}` : `<p class="text-sm text-gray-500">Not rated yet.</p>`}</div>`
           : "";
         const showMap = TR_MOVING.includes(d.status) || ["delivery_submitted", "awaiting_confirmation"].includes(d.status);
         const goTo = onWay ? d.pickup : d.destination;
@@ -500,7 +500,7 @@
             <div class="space-y-4 min-w-0">
               ${action}
               ${can.share_location ? `<div data-gps></div>` : ""}
-              ${showMap ? `<div class="acc-card"><div class="flex items-center justify-between gap-3 mb-3"><h2 class="txd-card-title !mb-0">${onWay ? "To The Pickup" : TR_MOVING.includes(d.status) ? "To The Buyer" : "Route"}</h2>
+              ${showMap ? `<div class="acc-card"><div class="flex items-center justify-between gap-3 mb-3"><h2 class="txd-card-title !mb-0">${onWay ? "To The Pickup" : TR_MOVING.includes(d.status) ? "To The Customer" : "Route"}</h2>
                 ${TR_MOVING.includes(d.status) && goTo.lat ? `<a class="tp-navigate" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${goTo.lat},${goTo.lng}&travelmode=driving&dir_action=navigate">${uiIcon("location")}<span>Navigate</span></a>` : ""}</div><div data-track></div></div>` : ""}
             </div>
             <div class="space-y-4 min-w-0">
@@ -567,7 +567,7 @@
         view.body.querySelector("[data-delivered]")?.addEventListener("click", () => askDeliveryCode(d, () => { gps.stop(); reopen(); }));
         view.body.querySelector("[data-start]")?.addEventListener("click", async (e) => {
           const btn = e.currentTarget;
-          if (!(await confirmAction({ title: "Start the delivery?", message: "The buyer and seller are told you're on the way and can follow you until you mark it delivered. Keep this page open during the trip.", confirmText: "Start delivery" }))) return;
+          if (!(await confirmAction({ title: "Start the delivery?", message: "The customer and seller are told you're on the way and can follow you until you mark it delivered. Keep this page open during the trip.", confirmText: "Start delivery" }))) return;
           try {
             const res = await withBusy(btn, "Starting…", async () => {
               const here = await currentPosition();
@@ -579,7 +579,7 @@
         });
         view.body.querySelector("[data-arrive]")?.addEventListener("click", async (e) => {
           const btn = e.currentTarget;
-          if (!(await confirmAction({ title: "Mark your arrival?", message: "The buyer is told you've arrived.", confirmText: "I've arrived" }))) return;
+          if (!(await confirmAction({ title: "Mark your arrival?", message: "The customer is told you've arrived.", confirmText: "I've arrived" }))) return;
           try {
             const res = await withBusy(btn, "Saving…", async () => transportApi(`/api/transport/bookings/${d.id}/arrive`, { method: "POST", body: (await currentPosition()) || {} }));
             showNotification(res.message, "success");
@@ -864,7 +864,7 @@
         document.getElementById("ratings-list").innerHTML = `
           <div class="acc-card mb-4"><p class="text-sm text-gray-600">Your average from buyers</p><p class="text-2xl mt-1">${trStarsHtml(s.rating, s.ratings)}</p></div>
           ${rows.length ? `<div class="tp-card-list">${rows.map((r) => `<div class="acc-card"><div class="flex justify-between gap-2"><span>${trStarsHtml(r.stars)}</span><span class="text-sm text-gray-500">${escapeHtml(r.reference)} · ${escapeHtml(formatDateShort(r.created_at))}</span></div>${r.feedback ? `<p class="text-sm text-gray-700 mt-2">"${escapeHtml(r.feedback)}"</p>` : ""}</div>`).join("")}</div>`
-            : `<div class="empty-state">${emptyArt("star")}<p class="font-semibold text-gray-800">No ratings yet</p><p class="text-sm mt-1">Buyers rate you after they confirm a delivery.</p></div>`}`;
+            : `<div class="empty-state">${emptyArt("star")}<p class="font-semibold text-gray-800">No ratings yet</p><p class="text-sm mt-1">Customers rate you after they confirm a delivery.</p></div>`}`;
       }
 
       // ------------------------------------------------------- notifications

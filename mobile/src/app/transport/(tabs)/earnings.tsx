@@ -36,12 +36,12 @@ export default function Earnings() {
             <Stat label="To be paid" value={compactKwacha(sum.owed)} />
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: C.fill, borderRadius: R.lg, padding: 14, marginTop: 12 }}
-            accessible accessibilityLabel={sum.ratings ? `Rated ${Number(sum.rating).toFixed(1)} out of 5 by ${sum.ratings} buyers` : "No ratings yet"}>
+            accessible accessibilityLabel={sum.ratings ? `Rated ${Number(sum.rating).toFixed(1)} out of 5 by ${sum.ratings} customers` : "No ratings yet"}>
             <View style={{ flexDirection: "row", gap: 3 }}>
               {[1, 2, 3, 4, 5].map((i) => <Star key={i} size={17} color={C.dot} fill={i <= stars ? C.dot : "transparent"} />)}
             </View>
             <Text style={{ fontFamily: F.bold, fontSize: 15, color: C.ink }}>{sum.ratings ? Number(sum.rating).toFixed(1) : "–"}</Text>
-            <Small>{sum.ratings ? `from ${sum.ratings} buyer${sum.ratings === 1 ? "" : "s"}` : "No ratings yet"}</Small>
+            <Small>{sum.ratings ? `from ${sum.ratings} customer${sum.ratings === 1 ? "" : "s"}` : "No ratings yet"}</Small>
           </View>
           <Small style={{ marginTop: 8 }}>{kwacha(sum.paid)} paid to you so far · {sum.completed} completed deliveries</Small>
 

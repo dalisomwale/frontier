@@ -563,7 +563,7 @@ function orderTrackerHtml(o) {
   const stages = [
     ["Paid", step(o.paid, true, o.failed)],
     ["Delivered", step(o.sent, o.paid)],
-    [o.buyer ? "Confirmed" : "Buyer confirmed", step(o.received, o.sent)],
+    [o.buyer ? "Confirmed" : "Customer confirmed", step(o.received, o.sent)],
     ...(o.buyer ? [] : [["Handed over", step(o.handed, o.received)]]),
     ...(!o.buyer && o.paysSeller ? [["Seller paid", step(o.sellerPaid, o.handed)]] : []),
   ];

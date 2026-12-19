@@ -553,7 +553,7 @@ router.post("/:id/review", async (req, res, next) => {
         subject: action === "approve" ? `Your listing is live: ${row.title}` : `Changes needed: ${row.title}`,
         heading: action === "approve" ? "Your listing is live" : "Your listing needs changes",
         paragraphs: action === "approve"
-          ? [`Hi ${String(row.seller_name).split(" ")[0]},`, `${row.title} is now on Frontier Marketplace. Buyers can see it, ask questions and order it.`]
+          ? [`Hi ${String(row.seller_name).split(" ")[0]},`, `${row.title} is now on Frontier Marketplace. Customers can see it, ask questions and order it.`]
           : [`Hi ${String(row.seller_name).split(" ")[0]},`, `Before ${row.title} can go live, please make this change:`],
         quote: note || null,
         button: action === "approve"

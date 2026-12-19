@@ -37,7 +37,7 @@ export default function AdminTransactions() {
         columns={[
           { key: "ref", label: "Reference", flex: 1.1, render: (r) => r.payment_reference || r.reference },
           { key: "order", label: "Order", render: (r) => r.reference },
-          { key: "buyer", label: "Buyer", flex: 1.3, render: (r) => r.full_name },
+          { key: "buyer", label: "Customer", flex: 1.3, render: (r) => r.full_name },
           { key: "method", label: "Method", flex: 1.1, render: (r) => (r.payment_method === "card" ? "Card" : METHOD[r.mobile_operator] || "Mobile money") },
           { key: "amount", label: "Amount", render: (r) => kwacha(r.total) },
           { key: "date", label: "Date", flex: 0.8, hideNarrow: true, render: (r) => shortDate(r.created_at) },

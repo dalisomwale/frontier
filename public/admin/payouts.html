@@ -181,7 +181,7 @@
                     <span class="po-order-top"><a href="/admin/orders?id=${o.id}" class="po-ref" target="_blank" rel="noopener">${escapeHtml(o.reference)}</a>
                       ${o.checkout_reference ? `<a href="/admin/transactions?id=${o.checkout_id}" class="po-cart" target="_blank" rel="noopener">${escapeHtml(o.checkout_reference)}</a>` : ""}</span>
                     <b>${escapeHtml(o.livestock_title)}</b>
-                    <small>Qty ${o.price_unit === "lot" ? `Whole lot (${o.quantity})` : o.quantity} · Buyer ${escapeHtml(o.buyer_name)} · Handed over ${dateOnly(o.handed_over_at)}</small>
+                    <small>Qty ${o.price_unit === "lot" ? `Whole lot (${o.quantity})` : o.quantity} · Customer ${escapeHtml(o.buyer_name)} · Handed over ${dateOnly(o.handed_over_at)}</small>
                   </span>
                   <span class="po-amount">${kwacha(o.total)}</span>
                 </label></li>`).join("")}</ul>

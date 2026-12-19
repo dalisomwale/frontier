@@ -40,7 +40,7 @@ export default function Insights() {
           <View style={[st.row, { marginTop: S.xl }]}><Stat label="Sales" value={compactKwacha(c.revenue)} /><Stat label="Paid orders" value={String(c.paid_orders)} /></View>
           <View style={[st.row, { marginTop: 12 }]}><Stat label="Listing visitors" value={String(c.visitors)} /><Stat label="Visitors who bought" value={pct(c.conversion)} /></View>
           <Card style={{ marginTop: S.md }}>
-            <H2 style={{ marginBottom: S.md }}>How buyers pay</H2>
+            <H2 style={{ marginBottom: S.md }}>How customers pay</H2>
             <BarList items={(d.payments || []).map((x: any) => ({ label: PAY[x.label] || x.label, value: x.orders }))} empty="No paid orders in this period." />
           </Card>
           <Card style={{ marginTop: S.md }}>
@@ -49,7 +49,7 @@ export default function Insights() {
             <Small style={{ marginTop: 8 }}>{kwacha(d.payouts.paid_lifetime)} paid to you in total.</Small>
           </Card>
           <Card style={{ marginTop: S.md }}>
-            <H2 style={{ marginBottom: 4 }}>Answering buyers</H2>
+            <H2 style={{ marginBottom: 4 }}>Answering customers</H2>
             <Small>Replied to {pct(d.service.reply_rate)} of {d.service.forwarded} questions · handed over {d.service.handed_over} of {d.service.paid} paid orders</Small>
           </Card>
 

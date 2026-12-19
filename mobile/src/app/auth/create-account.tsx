@@ -60,8 +60,8 @@ export default function CreateAccount() {
       <Wizard step={0} total={1} art={<Herd width={210} />} title="How will you use Frontier?" text="Choose one. You can add another kind of account later."
         action="Continue" disabled={!kind} onAction={() => { setChoosing(false); setAt(0); }} below={haveAccount}>
         <ChoiceCard title="I want to buy" text="Livestock, feed and farm supplies, delivered to you." icon={<ShoppingBasket {...icon} size={26} />} on={kind === "buyer"} onPress={() => setKind("buyer")} />
-        <ChoiceCard title="I want to sell" text="List animals and farm goods, and reach buyers across Zambia." icon={<Store {...icon} size={26} />} on={kind === "seller"} onPress={() => setKind("seller")} />
-        <ChoiceCard title="I provide transport" text="Carry livestock and goods for buyers, and earn per trip." icon={<Truck {...icon} size={26} />} on={kind === "transport"} onPress={() => setKind("transport")} />
+        <ChoiceCard title="I want to sell" text="List animals and farm goods, and reach customers across Zambia." icon={<Store {...icon} size={26} />} on={kind === "seller"} onPress={() => setKind("seller")} />
+        <ChoiceCard title="I provide transport" text="Carry livestock and goods for customers, and earn per trip." icon={<Truck {...icon} size={26} />} on={kind === "transport"} onPress={() => setKind("transport")} />
       </Wizard>
     );
   }
@@ -146,14 +146,14 @@ export default function CreateAccount() {
 
   if (key === "name") return (
     <Wizard {...common} art={<Spot icon={<UserRound {...icon} />} />} title="What's your name?"
-      text={kind === "seller" ? "Buyers see it on your listings." : kind === "transport" ? "Your own name. A company name comes later." : "So sellers and drivers know who you are."}>
+      text={kind === "seller" ? "Customers see it on your listings." : kind === "transport" ? "Your own name. A company name comes later." : "So sellers and drivers know who you are."}>
       {note}
       <Field placeholder="Full name" value={f.name} onChangeText={set("name")} autoComplete="name" textContentType="name" autoFocus returnKeyType="next" onSubmitEditing={next} error={errors.name || errors.full_name} />
     </Wizard>
   );
   if (key === "phone") return (
     <Wizard {...common} art={<Spot icon={<Smartphone {...icon} />} tone="gold" />} title="Your phone number"
-      text={kind === "seller" ? "You'll sign in with it, and buyers can reach you on it (WhatsApp works best)." : "You'll sign in with it. Drivers and Frontier call it about your orders."}>
+      text={kind === "seller" ? "You'll sign in with it, and customers can reach you on it (WhatsApp works best)." : "You'll sign in with it. Drivers and Frontier call it about your orders."}>
       {note}
       <PhoneField placeholder="977 123 456" value={f.phone} onChangeText={set("phone")} autoFocus returnKeyType="next" onSubmitEditing={next} error={errors.phone} />
     </Wizard>
@@ -175,7 +175,7 @@ export default function CreateAccount() {
     </Wizard>
   );
   if (key === "farm") return (
-    <Wizard {...common} art={<Spot icon={<Tractor {...icon} />} />} title="Tell us about your farm" text="Buyers see your area on your listings.">
+    <Wizard {...common} art={<Spot icon={<Tractor {...icon} />} />} title="Tell us about your farm" text="Customers see your area on your listings.">
       {note}
       <Field placeholder="Farm or business name (optional)" value={f.business_name} onChangeText={set("business_name")} error={errors.business_name} />
       <Select placeholder="Province" title="Your province" value={f.province} error={errors.province}

@@ -107,7 +107,7 @@ async function notifyBuyer(buyerId, { type, title, body = null, link = null }) {
     }
     return row;
   } catch (error) {
-    console.error("Buyer notification failed:", error.message);
+    console.error("Customer notification failed:", error.message);
     return null;
   }
 }

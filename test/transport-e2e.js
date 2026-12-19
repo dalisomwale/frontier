@@ -473,7 +473,7 @@ function client(base, header) {
     const busyOff = await provider("PATCH", `/api/transport/drivers/${addDrv.body.data.id}/status`, { active: false });
     ok(busyOff.status === 409, "a driver on a delivery can't be switched off", busyOff.body);
     const smallDrv = await provider("PATCH", `/api/transport/bookings/${bk.id}/driver`, { driver_id: add2.body.data.id });
-    ok(smallDrv.status === 422 && /not the size the buyer chose/.test(smallDrv.body.errors.driver_id), "a driver whose vehicle is the wrong size can't take it", smallDrv.body);
+    ok(smallDrv.status === 422 && /not the size the customer chose/.test(smallDrv.body.errors.driver_id), "a driver whose vehicle is the wrong size can't take it", smallDrv.body);
     const med2 = await admin("POST", `/api/admin/transport/providers/${pid}/vehicles`, vf(`MED2 ${tag}`, "medium"), { form: true });
     const med2Id = med2.body.data.vehicle_list.find((v) => v.registration === `MED2 ${tag}`).id;
     await provider("PUT", `/api/transport/drivers/${add2.body.data.id}`, { name: "Ruth Mbewe", phone: add2.body.data.phone, vehicle_id: med2Id });

@@ -248,12 +248,12 @@ router.post("/bookings/:id/assign", act((req, b) => {
   const vehicleId = positiveInt(req.body.vehicle_id);
   if (!providerId || !vehicleId) throw validationError({ provider_id: "Choose a provider and one of their vehicles." });
   return bookings.accept(providerId, b.id, vehicleId, { admin: req.admin, force: req.body.force === true || req.body.force === "1" });
-}, "Provider assigned. The provider, seller and buyer have been told."));
+}, "Provider assigned. The provider, seller and customer have been told."));
 router.post("/bookings/:id/release", act((req, b) => bookings.release(req.admin, b.id, req.body.reason), "Taken back from the provider and offered again."));
 router.post("/bookings/:id/cancel", act((req, b) => bookings.cancel(req.admin, b.id, req.body.reason), (b) => (b.status === "refund_pending" ? "Cancelled. The transport fee is marked for refund." : "Cancelled.")));
 router.post("/bookings/:id/resolve", act((req, b) => bookings.resolve(req.admin, b.id, req.body.resolution, req.body.note), (b) => (b.status === "completed" ? "Resolved: delivery completed." : "Resolved: refund pending.")));
-router.post("/bookings/:id/delivered", act((req, b) => bookings.providerDelivered({ party: "admin", id: req.admin.id, name: req.admin.name }, b.id, [], { note: req.body.note }, { admin: req.admin }), "Marked delivered. The buyer, seller and provider have been told."));
-router.post("/bookings/:id/refunded", act((req, b) => bookings.markRefunded(req.admin, b.id, req.body.reference), "Marked as refunded. The buyer has been told."));
+router.post("/bookings/:id/delivered", act((req, b) => bookings.providerDelivered({ party: "admin", id: req.admin.id, name: req.admin.name }, b.id, [], { note: req.body.note }, { admin: req.admin }), "Marked delivered. The customer, seller and provider have been told."));
+router.post("/bookings/:id/refunded", act((req, b) => bookings.markRefunded(req.admin, b.id, req.body.reference), "Marked as refunded. The customer has been told."));
 router.post("/bookings/:id/provider-paid", act((req, b) => bookings.markProviderPaid(req.admin, b.id, req.body.reference), "Provider marked as paid."));
 router.post("/bookings/:id/seller-ready", act((req, b) => bookings.sellerReady(adminWho(req), b.id), "Marked ready. The provider has been told."));
 router.post("/bookings/:id/confirm-collection", act((req, b) => bookings.confirmCollection(adminWho(req), b.id), "Collection confirmed."));
@@ -951,7 +951,7 @@ router.put("/rates", async (req, res, next) => {
     res.json({
       success: true,
       message: mode === "rates"
-        ? `Saved. Transport is now priced by vehicle type.${unpriced.length ? ` ${unpriced.join(", ")} ${unpriced.length === 1 ? "has" : "have"} no rates, so buyers can't choose ${unpriced.length === 1 ? "it" : "them"}.` : ""}`
+        ? `Saved. Transport is now priced by vehicle type.${unpriced.length ? ` ${unpriced.join(", ")} ${unpriced.length === 1 ? "has" : "have"} no rates, so customers can't choose ${unpriced.length === 1 ? "it" : "them"}.` : ""}`
         : "Saved. Transport is priced by the distance bands.",
       data: await ratesView(),
     });

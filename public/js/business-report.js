@@ -107,7 +107,7 @@
     ].join("") : "";
 
     const payCard = `<article class="an-card${admin ? " span-5" : ""}">
-        <div class="an-card-head"><div><h2>How buyers pay</h2></div></div>
+        <div class="an-card-head"><div><h2>How customers pay</h2></div></div>
         ${AN.bars(pay, { empty: `No paid orders in ${words}.` })}
         ${delivTotal ? `<div class="an-stats" style="margin-top:18px">
           <div class="an-stat"><span>Delivered</span><b>${Math.round(((deliv.deliver || 0) / delivTotal) * 100)}%</b><small>${plural(deliv.deliver || 0, "order")}</small></div>
@@ -205,12 +205,12 @@
           ${statsHtml([
             { label: "Average time to hand over", value: AN.hours(sv.handover_minutes), sub: "From payment to handover", tone: sv.handover_minutes !== null && sv.handover_minutes > 4320 ? "warn" : "" },
             { label: "Handed over", value: `${AN.int(sv.handed_over)} / ${AN.int(sv.paid)}`, sub: sv.paid ? `${Math.round((sv.handed_over / sv.paid) * 100)}% of paid orders` : "" },
-            { label: "Buyer confirmed receipt", value: AN.int(sv.received), sub: sv.handed_over ? `${Math.round((sv.received / sv.handed_over) * 100)}% of handovers` : "" },
+            { label: "Customer confirmed receipt", value: AN.int(sv.received), sub: sv.handed_over ? `${Math.round((sv.received / sv.handed_over) * 100)}% of handovers` : "" },
             { label: "Waiting now", value: AN.int(sv.waiting), sub: sv.waiting ? `Oldest ${fmtDate(sv.waiting_since)}` : "Nothing waiting", tone: sv.waiting ? "warn" : "good" },
           ])}
         </article>
         <article class="an-card span-4">
-          <div class="an-card-head"><div><h2>Answering buyers</h2></div>${link("onMessages", "Messages")}</div>
+          <div class="an-card-head"><div><h2>Answering customers</h2></div>${link("onMessages", "Messages")}</div>
           ${statsHtml([
             { label: "Replied", value: AN.pct(sv.reply_rate), sub: `${AN.int(sv.replied)} of ${AN.int(sv.forwarded)}`, tone: sv.reply_rate === null ? "" : sv.reply_rate >= 90 ? "good" : sv.reply_rate < 70 ? "warn" : "" },
             { label: "Average reply time", value: AN.hours(sv.reply_minutes) },

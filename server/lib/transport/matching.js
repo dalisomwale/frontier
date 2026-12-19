@@ -245,7 +245,7 @@ async function offer(bookingId, { actor = "system", actorName = null, all: every
     notify.team(b, {
       subject: `No transport provider for ${core.bookingRef(b.id)}`,
       heading: "A paid delivery has no eligible provider",
-      paragraphs: ["No approved, available provider covers this pickup and destination with a suitable free vehicle. Please assign a provider from the delivery page, or contact the buyer. The request has not been cancelled."],
+      paragraphs: ["No approved, available provider covers this pickup and destination with a suitable free vehicle. Please assign a provider from the delivery page, or contact the customer. The request has not been cancelled."],
       rows: [["Pickup", `${b.pickup_label}, ${core.pickupPlace(b)}`], ["Destination", core.destPlace(b)], ["Distance", `${Number(b.distance_km)} km`], ["Load", b.cargo_summary || "-"]],
     });
     notify.live(b, "no_provider");

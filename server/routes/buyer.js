@@ -36,7 +36,7 @@ const BUYER_FIELDS = "id, full_name, email, phone, location, status, email_verif
 router.use((req, res, next) => {
   if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
   if (req.get("X-Frontier-Buyer") === "1") return next();
-  return res.status(403).json({ success: false, message: "Request blocked (missing buyer header)." });
+  return res.status(403).json({ success: false, message: "Request blocked (missing customer header)." });
 });
 
 async function loadBuyer(id) {

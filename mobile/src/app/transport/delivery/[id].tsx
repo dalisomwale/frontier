@@ -140,9 +140,9 @@ export default function Delivery() {
           </View>
           <View style={{ flexDirection: "row", gap: 12, marginTop: 64 }}>
             {!driver && d.provider_earning != null ? <Stat dark label="You earn" value={kwacha(d.provider_earning)} /> : null}
-            <Stat label="Buyer rating" value={d.rating ? Number(d.rating.stars).toFixed(1) : "–"} />
+            <Stat label="Customer rating" value={d.rating ? Number(d.rating.stars).toFixed(1) : "–"} />
           </View>
-          {d.status !== "completed" ? <Small style={{ marginTop: S.md, textAlign: "center" }}>Waiting for the buyer to confirm everything is fine.</Small> : null}
+          {d.status !== "completed" ? <Small style={{ marginTop: S.md, textAlign: "center" }}>Waiting for the customer to confirm everything is fine.</Small> : null}
           {d.rating?.feedback ? <Small style={{ marginTop: S.md, textAlign: "center" }}>“{d.rating.feedback}”</Small> : null}
           <Small style={{ marginTop: S.md, textAlign: "center" }}>{d.reference} · {d.cargo_summary}</Small>
         </ScrollView>
@@ -177,7 +177,7 @@ export default function Delivery() {
 
           {error ? <ErrorNote message={error} /> : null}
           {d.on_hold ? <Note tone="warn">Frontier has put this delivery on hold. Wait for their call.</Note> : null}
-          {sharing === "denied" ? <Note tone="warn">Allow location access so Frontier and the buyer can follow the delivery.</Note> : null}
+          {sharing === "denied" ? <Note tone="warn">Allow location access so Frontier and the customer can follow the delivery.</Note> : null}
 
           {/* The next step */}
           {d.can?.assign_driver && company && !driver ? (
@@ -193,9 +193,9 @@ export default function Delivery() {
           {d.can?.arrive ? <Button title="I've arrived" variant="outline" loading={busy} style={{ marginTop: S.lg }} onPress={async () => step("arrive", await here())} /> : null}
           {d.can?.deliver ? (
             <View style={{ marginTop: S.lg }}>
-              <Label style={{ marginBottom: 6 }}>Buyer’s delivery code</Label>
+              <Label style={{ marginBottom: 6 }}>Customer’s delivery code</Label>
               <Field placeholder="4-digit code" value={code} onChangeText={(t) => setCode(t.replace(/\D/g, "").slice(0, 6))} keyboardType="number-pad" error={errors.code} />
-              <Small style={{ marginBottom: S.md }}>The buyer gives you the code once they’ve checked the goods.</Small>
+              <Small style={{ marginBottom: S.md }}>The customer gives you the code once they’ve checked the goods.</Small>
               <Options options={COMMENTS.slice(0, 2)} value={comment} onChange={setComment} />
               <View style={{ height: 8 }} />
               <Options options={COMMENTS.slice(2)} value={comment} onChange={setComment} />
@@ -209,7 +209,7 @@ export default function Delivery() {
           {/* Details */}
           <View style={{ marginTop: S.lg }}>
             <Person icon={<Store size={18} color={C.green} />} name={d.pickup?.label || "Seller"} place={`Seller · ${d.pickup?.place || d.pickup?.address || ""}`} phone={d.pickup?.phone} onCall={call} />
-            <Person icon={<MapPin size={18} color={C.green} />} name={d.destination?.contact_name || "Buyer"} place={`Deliver to · ${d.destination?.place || d.destination?.address || ""}`} phone={d.destination?.contact_phone} onCall={call} note={d.destination?.notes} />
+            <Person icon={<MapPin size={18} color={C.green} />} name={d.destination?.contact_name || "Customer"} place={`Deliver to · ${d.destination?.place || d.destination?.address || ""}`} phone={d.destination?.contact_phone} onCall={call} note={d.destination?.notes} />
           </View>
           <H2 style={{ marginTop: S.lg, marginBottom: 4 }}>Load</H2>
           <Txt>{d.cargo_summary}</Txt>

@@ -57,7 +57,7 @@ async function unaccepted(settings) {
       heading: "A paid delivery hasn't been accepted",
       paragraphs: [
         `No provider has accepted this delivery ${settings.accept_window_minutes} minutes after it was paid. The request was sent to ${Number(offers.sent) || 0} provider${Number(offers.sent) === 1 ? "" : "s"}${Number(offers.declined) ? `, and ${Number(offers.declined)} declined` : ""}.`,
-        "Please assign a provider from the delivery page, or contact the buyer. Nothing has been cancelled.",
+        "Please assign a provider from the delivery page, or contact the customer. Nothing has been cancelled.",
       ],
       rows: [["Pickup", `${b.pickup_label}, ${core.pickupPlace(b)}`], ["Destination", core.destPlace(b)], ["Distance", `${Number(b.distance_km)} km`], ["Load", b.cargo_summary || "-"]],
     });
@@ -114,7 +114,7 @@ async function reminders(settings) {
      ORDER BY b.id LIMIT 20`,
   );
   for (const b of unrated) {
-    if (!(await once(b.id, "rating_reminder", "Buyer reminded to rate the delivery."))) continue;
+    if (!(await once(b.id, "rating_reminder", "Customer reminded to rate the delivery."))) continue;
     notify.customer(b, { title: `How was your delivery? (${bookingRef(b.id)})`, body: "Rate the transport provider and Frontier Marketplace: it takes a minute." });
   }
 }
