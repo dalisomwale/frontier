@@ -438,32 +438,22 @@ body.sf .hero-x .hero-accent { text-shadow: none; filter: drop-shadow(0 2px 10px
 .getapp-disclaimer { margin-top: 28px; font-size: 14px; line-height: 1.5; color: var(--sf-muted); text-align: center; }
 .getapp-disclaimer strong { color: #92400e; }
 
-/* /get-app hero: a pasture photo under a dark green fade, a lime glow
-   behind the phone, and two frosted app alerts floating beside it. */
-.getapp-hero { position: relative; isolation: isolate;
+/* The app cards (/get-app hero and the home page band): a pasture photo
+   under a dark green fade, a lime glow behind the phone, and a dotted
+   texture on the text side. */
+.getapp-hero, .getapp-band { position: relative; isolation: isolate;
   background:
     radial-gradient(circle at 78% 38%, rgba(190, 242, 100, .32) 0%, rgba(190, 242, 100, 0) 38%),
     linear-gradient(90deg, rgba(7, 22, 13, .96) 0%, rgba(7, 22, 13, .86) 42%, rgba(10, 36, 20, .45) 100%),
     url("/images/hero/hero-reel-1.webp") center 60% / cover no-repeat; }
-.getapp-hero::before { content: ""; position: absolute; z-index: -1; inset: 0; background-image: radial-gradient(rgba(255, 255, 255, .09) 1px, transparent 1.4px); background-size: 18px 18px; mask-image: linear-gradient(90deg, #000 0%, transparent 55%); -webkit-mask-image: linear-gradient(90deg, #000 0%, transparent 55%); }
-.getapp-hero-title { background: linear-gradient(90deg, #fff 0%, #fff 55%, #d9f99d 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.getapp-hero::before, .getapp-band::before { content: ""; position: absolute; z-index: -1; inset: 0; background-image: radial-gradient(rgba(255, 255, 255, .09) 1px, transparent 1.4px); background-size: 18px 18px; mask-image: linear-gradient(90deg, #000 0%, transparent 55%); -webkit-mask-image: linear-gradient(90deg, #000 0%, transparent 55%); }
+.getapp-hero-title, .getapp-band h2 { background: linear-gradient(90deg, #fff 0%, #fff 55%, #d9f99d 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .getapp-hero-art { position: relative; justify-self: center; align-self: end; }
 .getapp-hero-art .getapp-phone-hero { margin-top: 36px; }
-.getapp-float { position: absolute; z-index: 3; display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 10px; border-radius: 16px; background: rgba(9, 28, 16, .78); border: 1px solid rgba(217, 249, 157, .28); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 10px 30px rgba(0, 0, 0, .25); color: #fff; white-space: nowrap; animation: getapp-bob 5s ease-in-out infinite; }
-.getapp-float b { display: block; font-size: 13px; }
-.getapp-float small { display: block; font-size: 11.5px; color: rgba(255, 255, 255, .78); }
-.getapp-float-icon { width: 32px; height: 32px; border-radius: 10px; background: #fff; color: #166534; font-weight: 800; display: flex; align-items: center; justify-content: center; font-size: 16px; }
-.getapp-float-a { top: 120px; left: -150px; }
-.getapp-float-b { top: 250px; right: -120px; animation-delay: -2.5s; }
-@keyframes getapp-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
-@media (prefers-reduced-motion: reduce) { .getapp-float { animation: none; } }
-@media (max-width: 960px) { .getapp-float-b { display: none; } .getapp-float-a { left: -110px; } }
-@media (max-width: 760px) {
-  .getapp-hero { background:
+@media (prefers-reduced-motion: reduce) { @media (max-width: 960px) { @media (max-width: 760px) {
+  .getapp-hero, .getapp-band { background:
     radial-gradient(circle at 50% 85%, rgba(190, 242, 100, .3) 0%, rgba(190, 242, 100, 0) 45%),
     linear-gradient(180deg, rgba(7, 22, 13, .95) 0%, rgba(7, 22, 13, .8) 50%, rgba(10, 36, 20, .5) 100%),
     url("/images/hero/hero-reel-1.webp") center / cover no-repeat; }
   .getapp-hero-art .getapp-phone-hero { margin-top: 22px; }
-  .getapp-float-a { top: 150px; left: -36px; padding: 8px 12px 8px 8px; }
-  .getapp-float-a .getapp-float-icon { width: 28px; height: 28px; font-size: 14px; }
-}
+    }
