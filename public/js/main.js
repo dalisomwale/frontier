@@ -413,6 +413,7 @@ function renderSiteFooter() {
           <h2>Browse</h2>
           ${link("/#listings", "Livestock")}
           ${link("/feed", "Farm Supplies")}
+          ${link("/app", "Get the app")}
         </nav>
         <nav class="site-footer-col" aria-label="Work with us">
           <h2>Work With Us</h2>

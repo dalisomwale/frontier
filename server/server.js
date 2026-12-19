@@ -300,6 +300,9 @@ app.use(
   express.static(path.join(PUBLIC_DIR, "uploads"), { maxAge: "30d", immutable: true, fallthrough: false }),
 );
 app.use("/images", express.static(path.join(PUBLIC_DIR, "images"), { maxAge: "7d" }));
+// The app download page; /iphone is the short link shared with iPhone users.
+app.get("/iphone", (req, res) => res.redirect(302, "/app#iphone"));
+app.get("/android", (req, res) => res.redirect(302, "/app#android"));
 app.use(express.static(PUBLIC_DIR, { extensions: ["html"] }));
 
 // ---------------------------------------------------------------------------
