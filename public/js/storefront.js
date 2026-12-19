@@ -55,7 +55,7 @@ function sfCatTile({ href, name, photo, count, title, attrs = "", on = false, fa
   </a>`;
 }
 
-// A product: photo (Add to Cart over it on hover), then type, title, price
+// A product: photo, then type, title, price
 // with its unit and province.
 function sfProductCard(l) {
   const url = listingUrl(l.id);
@@ -69,7 +69,6 @@ function sfProductCard(l) {
       </a>
       ${cond ? `<span class="sf-prod-tag">${escapeHtml(cond)}</span>` : ""}
       ${l.verification === "verified" ? `<span class="sf-prod-verified">${uiIcon("check")}Verified</span>` : ""}
-      ${priced ? `<button type="button" class="sf-prod-add" data-sf-add="${l.id}">Add to Cart</button>` : ""}
     </div>
     <span class="sf-prod-type">${escapeHtml([l.animal_name, l.category_name].filter(Boolean).join(" · "))}</span>
     <a class="sf-prod-title" href="${url}">${escapeHtml(l.title)}</a>

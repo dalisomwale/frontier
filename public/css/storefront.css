@@ -152,10 +152,6 @@ body.sf .page-hero-accent, body.sf .hero-x .hero-accent {
 .sf-prod-tag { position: absolute; top: 10px; left: 10px; padding: 3px 9px; border-radius: 999px; background: #fff; color: var(--sf-ink); font-size: 12.5px; font-weight: 600; }
 .sf-prod-verified { position: absolute; top: 10px; right: 10px; display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px 4px 8px; border-radius: 999px; background: var(--sf-grad-green); color: #fff; font-size: 12px; font-weight: 700; }
 .sf-prod-verified svg { width: 12px; height: 12px; }
-.sf-prod-add { position: absolute; left: 10px; right: 10px; bottom: 10px; padding: 10px; border-radius: 999px; background: var(--sf-grad); color: #10231a; font-size: 14px; font-weight: 700; opacity: 0; transform: translateY(6px); transition: opacity .15s, transform .15s, filter .15s; }
-.sf-prod-add:hover { filter: brightness(1.05); }
-.sf-prod:hover .sf-prod-add, .sf-prod-add:focus-visible { opacity: 1; transform: none; }
-@media (hover: none) { .sf-prod-add { opacity: 1; transform: none; padding: 8px; font-size: 13px; } }
 .sf-prod-type { font-size: 13.5px; color: var(--sf-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sf-prod-title { font-size: 16px; font-weight: 600; color: var(--sf-ink); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .sf-prod-title:hover { color: var(--sf-green); }
