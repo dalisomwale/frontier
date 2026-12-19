@@ -276,8 +276,14 @@ body.sf .site-footer-bottom, body.sf .site-footer-bottom p { font-size: 14px; }
 @media (min-width: 1024px) and (max-width: 1150px) {
   body.sf .has-site-nav .snav-tab { padding: 8px 7px !important; font-size: 15.5px !important; }
 }
-body.sf .hero-cta .hero-cta-btn { font-size: 16px !important; padding: 14px 28px !important; }
-@media (max-width: 640px) { body.sf .hero-cta .hero-cta-btn { font-size: 15px !important; padding: 13px 16px !important; } }
+/* Three hero buttons (browse, sell, delivery), a size smaller. Phones:
+   Browse listings across the top, the other two side by side under it. */
+body.sf .hero-cta { gap: 10px; }
+body.sf .hero-cta .hero-cta-btn { min-width: 0; font-size: 15px !important; padding: 11px 22px !important; }
+@media (max-width: 640px) {
+  body.sf .hero-cta .hero-cta-btn { flex: 1 1 0; min-height: 45px !important; font-size: 14px !important; padding: 11px 12px !important; }
+  body.sf .hero-cta .hero-cta-btn:first-child { flex-basis: 100%; }
+}
 /* Menu panels: a type without a photo has its list under its name, not indented. */
 body.sf .snav-feed-col:not(:has(.snav-head-photo)) ul a { padding-left: 0 !important; }
 

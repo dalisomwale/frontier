@@ -75,8 +75,9 @@
               <p class="hero-x-text" data-hero-sub>Find all kinds of livestock and farm supplies from farmers across Zambia.</p>
             </div>
             <div class="hero-cta">
-              <a href="/seller/register" class="btn-grad hero-cta-btn" data-hero-sell>Sell on Frontier</a>
-              <a href="#listings" class="hero-cta-btn hero-cta-ghost" data-browse>Browse Listings</a>
+              <a href="#listings" class="btn-grad hero-cta-btn" data-browse>Browse listings</a>
+              <a href="/seller/register" class="hero-cta-btn hero-cta-ghost">Sell with us</a>
+              <a href="/transport/register" class="hero-cta-btn hero-cta-ghost">Provide delivery</a>
             </div>
             <div class="hero-app-head">
               <p class="hero-app-kicker">THE FRONTIER APP</p>
@@ -340,11 +341,8 @@
         words.classList.remove("is-in"); void words.offsetWidth; words.classList.add("is-in");
         document.querySelector("[data-hero-title]").innerHTML = sl.titleHtml;
         document.querySelector("[data-hero-sub]").textContent = sl.sub;
-        const sell = document.querySelector("[data-hero-sell]");
-        sell.textContent = sl.sell;
-        const browse = document.querySelector("[data-browse]");
-        browse.textContent = sl.browse;
-        browse.href = sl.browseHref;
+        // Browse listings opens the slide's own category.
+        document.querySelector("[data-browse]").href = sl.browseHref;
         document.querySelectorAll("[data-hero-dots] button").forEach((d, k) => { d.classList.toggle("is-on", k === hero.index); d.setAttribute("aria-selected", String(k === hero.index)); });
         const v = hero.els[hero.index].querySelector("video");
         if (v) {
@@ -362,8 +360,6 @@
           label: "Livestock marketplace",
           titleHtml: `Trade on Zambia's Number&nbsp;1 <span class="hero-accent">Livestock Marketplace</span>`,
           sub: "Find all kinds of livestock and farm supplies from farmers across Zambia.",
-          sell: "Sell on Frontier",
-          browse: "Browse Listings",
           browseHref: "#listings",
           video: hero.reduce ? null : intro.video,
           src: intro.src,
@@ -399,16 +395,12 @@
           added.push({ label: name, ...copy, photos, turn: 0, src: photos[0].src, alt: photos[0].alt, ...extra });
         };
         animals.forEach((a) => slideFor(a.name, a.name, {
-          sell: `Sell Your ${a.name}`,
-          browse: `Shop ${a.name}`,
           browseHref: `/?animal_id=${a.id}#listings`,
           animalId: a.id,
         }));
         ["feed", "manure", "equipment"].forEach((k) => {
           if (!feedTypes.some((t) => t.kind === k)) return;
           slideFor(k, KIND_NAMES[k], {
-            sell: `Sell ${KIND_NAMES[k]}`,
-            browse: `Shop ${KIND_NAMES[k]}`,
             browseHref: `/feed?dept=${k}`,
             dept: k,
           });
