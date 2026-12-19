@@ -289,7 +289,7 @@
         const [title, sub] = hit ? hit[2] : [`Buy and Sell ${name} [the Easy Way]`, "Pay with mobile money or card, and get it delivered to your farm."];
         return { photoKey: hit ? hit[0] : null, titleHtml: escapeHtml(title).replace(/\[(.+)\]/, '<span class="hero-accent">$1</span>'), sub };
       };
-      const hero = { slides: [], els: [], index: 0, timer: null, reduce: false };
+      const hero = { slides: [], els: [], index: 0, timer: null, reduce: false, light: false };
 
       function heroSlideEl(sl, first) {
         const el = document.createElement("div");
@@ -355,13 +355,17 @@
 
       function initHero() {
         hero.reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        // The video is 5.6 MB: phones, data saver and slow connections get its
+        // photo instead (the slides still change).
+        const net = navigator.connection || {};
+        hero.light = window.matchMedia("(max-width: 767px)").matches || net.saveData === true || /(^|-)2g|3g/.test(net.effectiveType || "");
         const intro = HERO_VIDEO;
         hero.slides = [{
           label: "Livestock marketplace",
           titleHtml: `Trade on Zambia's Number&nbsp;1 <span class="hero-accent">Livestock Marketplace</span>`,
           sub: "Find all kinds of livestock and farm supplies from farmers across Zambia.",
           browseHref: "#listings",
-          video: hero.reduce ? null : intro.video,
+          video: hero.reduce || hero.light ? null : intro.video,
           src: intro.src,
           alt: intro.alt,
         }];

@@ -10,6 +10,7 @@ const express = require("express");
 const session = require("express-session");
 const MySQLStore = require("express-mysql-session")(session);
 const helmet = require("helmet");
+const compression = require("compression");
 const cors = require("cors");
 const rateLimit = require("express-rate-limit");
 
@@ -34,6 +35,13 @@ if (isProduction && (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.l
 // req.ip (rate limiting / inquiry logs) and req.protocol are correct.
 app.set("trust proxy", Number(process.env.TRUST_PROXY ?? 1));
 app.disable("x-powered-by");
+
+// Pages, styles, scripts and API answers are sent compressed (style.css:
+// about 290 KB becomes about 45 KB), which matters on mobile data. Live
+// notification streams are left alone: compressing would hold their messages back.
+app.use(compression({
+  filter: (req, res) => !/event-stream/.test(String(res.getHeader("Content-Type") || "")) && compression.filter(req, res),
+}));
 
 // The transport maps (delivery point, tracking) are Google's (Map Tiles API),
 // with the browser key: GOOGLE_MAPS_BROWSER_KEY, restricted in Google Cloud to
@@ -304,6 +312,8 @@ app.use("/images", express.static(path.join(PUBLIC_DIR, "images"), { maxAge: "7d
 // kept on the server, so /app would open that folder); /iphone is the short link shared with iPhone users.
 app.get("/iphone", (req, res) => res.redirect(302, "/get-app#iphone"));
 app.get("/android", (req, res) => res.redirect(302, "/get-app#android"));
+// Old links to /app (the page's first address).
+app.get(["/app", "/app/"], (req, res) => res.redirect(302, "/get-app"));
 app.use(express.static(PUBLIC_DIR, { extensions: ["html"] }));
 
 // ---------------------------------------------------------------------------
