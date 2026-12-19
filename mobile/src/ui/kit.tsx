@@ -3,13 +3,13 @@
 // option boxes, list rows with a round icon, small status badges and stat cards.
 import React from "react";
 import {
-  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView,
+  ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView,
   StyleProp, StyleSheet, Text as RNText, TextInput, TextInputInstance, TextInputProps, TextStyle, View, ViewStyle,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Image } from "expo-image";
-import { ChevronLeft, ChevronRight, X } from "lucide-react-native";
+import { ChevronLeft, ChevronRight, Eye, EyeOff, X } from "lucide-react-native";
 import { C, F, R, S, TONE, Tone } from "./theme";
 import { Grad, GradientText, Wash } from "./Gradient";
 
@@ -105,6 +105,88 @@ export const Field = React.forwardRef<TextInputInstance, FieldProps>(function Fi
   );
 });
 
+// A password with an eye button to show or hide what's typed.
+export const PasswordField = React.forwardRef<TextInputInstance, FieldProps>(function PasswordField({ error, label, style, box, ...rest }, ref) {
+  const [shown, setShown] = React.useState(false);
+  return (
+    <View style={[{ marginBottom: S.sm }, box]}>
+      {label ? <Label style={{ marginBottom: 6 }}>{label}</Label> : null}
+      <View>
+        <TextInput
+          ref={ref}
+          placeholderTextColor={C.faint}
+          accessibilityLabel={label || (rest.placeholder as string)}
+          autoCapitalize="none"
+          autoCorrect={false}
+          {...rest}
+          secureTextEntry={!shown}
+          style={[st.input, { paddingRight: 52 }, error ? st.inputError : null, style]}
+        />
+        <Pressable
+          onPress={() => setShown((v) => !v)}
+          style={st.eye}
+          hitSlop={6}
+          accessibilityRole="button"
+          accessibilityLabel={shown ? "Hide password" : "Show password"}
+        >
+          {shown ? <EyeOff size={19} color={C.muted} /> : <Eye size={19} color={C.muted} />}
+        </Pressable>
+      </View>
+      {error ? <Small style={st.error}>{error}</Small> : null}
+    </View>
+  );
+});
+
+// A Zambian phone number: +260 shown in front; 0977…, 977… or +260 977…
+// all work (normalPhone turns them into 0977…).
+export const normalPhone = (v: string) => {
+  const d = v.replace(/\D/g, "");
+  if (d.length === 12 && d.startsWith("260")) return `0${d.slice(3)}`;
+  if (d.length === 9) return `0${d}`;
+  return d;
+};
+export const PhoneField = React.forwardRef<TextInputInstance, FieldProps>(function PhoneField({ error, label, style, box, ...rest }, ref) {
+  return (
+    <View style={[{ marginBottom: S.sm }, box]}>
+      {label ? <Label style={{ marginBottom: 6 }}>{label}</Label> : null}
+      <View style={[st.phone, error ? st.inputError : null]}>
+        <View style={st.cc}><RNText style={st.ccText}>+260</RNText></View>
+        <TextInput
+          ref={ref}
+          placeholderTextColor={C.faint}
+          accessibilityLabel={label || (rest.placeholder as string) || "Phone number"}
+          keyboardType="phone-pad"
+          autoComplete="tel"
+          textContentType="telephoneNumber"
+          {...rest}
+          style={[st.phoneInput, style]}
+        />
+      </View>
+      {error ? <Small style={st.error}>{error}</Small> : null}
+    </View>
+  );
+});
+
+// A yes/no question over the screen (Alert doesn't show buttons on the web).
+export function Confirm({ open, title, text, yes, no = "Cancel", danger, busy, onYes, onNo }: {
+  open: boolean; title: string; text?: string; yes: string; no?: string; danger?: boolean; busy?: boolean; onYes: () => void; onNo: () => void;
+}) {
+  return (
+    <Modal visible={open} transparent animationType="fade" onRequestClose={onNo}>
+      <Pressable style={st.scrim} onPress={onNo} accessibilityLabel={no}>
+        <Pressable style={st.dialog} onPress={() => null} accessibilityViewIsModal>
+          <RNText style={st.dialogTitle} accessibilityRole="header">{title}</RNText>
+          {text ? <Small style={{ textAlign: "center", marginTop: 6, lineHeight: 20 }}>{text}</Small> : null}
+          <View style={{ gap: S.sm, marginTop: S.xl }}>
+            <Button title={yes} onPress={onYes} loading={busy} variant={danger ? "danger" : "primary"} />
+            <Button title={no} variant="ghost" onPress={onNo} />
+          </View>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
+}
+
 // ---------------------------------------------------------------- button
 type BtnProps = {
   title: string;
@@ -119,8 +201,8 @@ type BtnProps = {
 export function Button({ title, onPress, variant = "primary", loading, disabled, style, small, icon }: BtnProps) {
   const off = disabled || loading;
   const primary = variant === "primary";
-  const look = primary ? null : variant === "outline" ? st.btnOutline : st.btnGhost;
-  const color = primary ? "#fff" : variant === "danger" ? C.orange : variant === "ghost" ? C.muted : C.ink;
+  const look = primary ? null : variant === "outline" ? st.btnOutline : variant === "danger" ? st.btnDanger : st.btnGhost;
+  const color = primary || variant === "danger" ? "#fff" : variant === "ghost" ? C.muted : C.ink;
   const inner = loading ? <ActivityIndicator color={color} /> : (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
       {icon}
@@ -347,12 +429,21 @@ const st = StyleSheet.create({
   label: { fontFamily: F.semibold, fontSize: 12.5, color: C.muted },
   input: { backgroundColor: C.fill, borderRadius: R.md, paddingHorizontal: 16, minHeight: 54, fontFamily: F.regular, fontSize: 15, color: C.ink, borderWidth: 1, borderColor: "transparent" },
   inputError: { borderColor: "#F2B8B5", backgroundColor: "#FBF1F0" },
+  phone: { flexDirection: "row", alignItems: "center", backgroundColor: C.fill, borderRadius: R.md, minHeight: 54, borderWidth: 1, borderColor: "transparent", paddingLeft: 6 },
+  cc: { backgroundColor: "#fff", borderRadius: 10, paddingHorizontal: 10, height: 40, justifyContent: "center" },
+  ccText: { fontFamily: F.semibold, fontSize: 14.5, color: C.ink },
+  phoneInput: { flex: 1, paddingHorizontal: 12, minHeight: 52, fontFamily: F.regular, fontSize: 15, color: C.ink },
+  eye: { position: "absolute", right: 6, top: 0, bottom: 0, width: 44, alignItems: "center", justifyContent: "center" },
+  scrim: { flex: 1, backgroundColor: "rgba(15,26,18,0.45)", alignItems: "center", justifyContent: "center", padding: S.gutter },
+  dialog: { width: "100%", maxWidth: 360, backgroundColor: "#fff", borderRadius: 24, padding: S.xl, paddingTop: S.xxl },
+  dialogTitle: { fontFamily: F.heavy, fontSize: 20, color: C.ink, textAlign: "center" },
   error: { color: C.redText, marginTop: 4 },
   btnWrap: { borderRadius: R.pill, overflow: "hidden" },
   btn: { minHeight: 56, borderRadius: R.pill, alignItems: "center", justifyContent: "center", paddingHorizontal: 22 },
   btnSmall: { minHeight: 40, paddingHorizontal: 16 },
   btnOutline: { backgroundColor: "#fff", borderWidth: 1, borderColor: C.border },
   btnGhost: { backgroundColor: "transparent", minHeight: 40 },
+  btnDanger: { backgroundColor: C.orange },
   btnText: { fontFamily: F.bold, fontSize: 15 },
   iconBtn: { width: 56, height: 56, borderRadius: 28, borderWidth: 1, borderColor: C.border, backgroundColor: "#fff", alignItems: "center", justifyContent: "center" },
   chipWrap: { borderRadius: R.pill, overflow: "hidden" },

@@ -1,4 +1,5 @@
-// 06 Checkout: the items, Book Delivery or Self collection, how to pay
+// 06 Checkout, in numbered steps: 1 your order, 2 Book Delivery or Self
+// collection, 3 how to pay
 // (Airtel, MTN, Zamtel, card: whatever is switched on), the total, Pay.
 // Book Delivery opens the delivery page (map, details, Confirm delivery);
 // back here, the delivery is summed up and priced by vehicle size.
@@ -11,7 +12,7 @@ import { setMode, useBooking } from "@/lib/booking";
 import { Line, Quote, useCart } from "@/lib/cart";
 import { kwacha } from "@/lib/format";
 import { useSession } from "@/lib/session";
-import { Button, ErrorNote, Field, Grad, Label, Loading, Note, Options, Screen, Small, Thumb } from "@/ui/kit";
+import { Button, ErrorNote, Field, Grad, Loading, Note, Options, Screen, Small, Thumb } from "@/ui/kit";
 import PayTiles, { PAY_NAMES } from "@/ui/PayTiles";
 import VehicleIcon from "@/ui/VehicleIcon";
 import { C, F, S } from "@/ui/theme";
@@ -138,94 +139,133 @@ export default function Checkout() {
       back="back"
       title="Checkout"
       footer={
-        <>
-          <View style={st.total}><Small>Total</Small><Text style={st.totalValue}>{kwacha(total)}</Text></View>
-          <Button title={payOptions.length ? "Pay" : "Place order"} onPress={placeOrder} loading={busy} disabled={!available.length || needsPlan || planBusy} />
-        </>
+        <Button title={`${payOptions.length ? "Pay" : "Place order"} · ${kwacha(total)}`} onPress={placeOrder} loading={busy} disabled={!available.length || needsPlan || planBusy} />
       }
     >
       {message ? <ErrorNote message={message} /> : null}
-      {available.map((it) => (
-        <View key={it.id} style={st.item}>
-          <Thumb uri={fileUrl(it.thumb_path)} size={52} />
-          <View style={{ flex: 1 }}>
-            <Text style={st.itemTitle} numberOfLines={1}>{it.title}</Text>
-            <Small>× {it.quantity}</Small>
-          </View>
-          <Text style={st.itemTitle}>{kwacha(it.line_total)}</Text>
-        </View>
-      ))}
 
-      <Label style={st.label}>Delivery</Label>
-      <Options<"transport" | "collect"> options={q.transport.offered ? [["transport", "Book Delivery"], ["collect", "Self collection"]] : [["collect", "Self collection"]]} value={delivery} onChange={chooseDelivery} />
-      {!q.transport.offered ? <Small style={{ marginTop: 6 }}>{q.transport.reason || "Delivery isn't available right now."}</Small> : null}
-      {errors.delivery_option ? <Small style={st.err}>{errors.delivery_option}</Small> : null}
-
-      {delivery === "transport" && booking ? (
-        <View style={{ marginTop: S.md }}>
-          <Pressable onPress={() => router.push("/shop/book-delivery")} accessibilityRole="button" accessibilityLabel="Change the delivery" style={[st.dest, destError ? { borderColor: C.redText } : null]}>
-            <View style={st.destIcon}><MapPin size={18} color={C.green} /></View>
+      <Step n={1} title="Your order" hint={`${available.length} item${available.length === 1 ? "" : "s"}`}>
+        {available.map((it, i) => (
+          <View key={it.id} style={[st.item, i > 0 && st.rule]}>
+            <Thumb uri={fileUrl(it.thumb_path)} size={48} />
             <View style={{ flex: 1 }}>
-              <Text style={st.itemTitle} numberOfLines={1}>{booking.address}</Text>
-              <Small numberOfLines={1}>{booking.district}, {booking.province}</Small>
-              <Small numberOfLines={1}>{booking.contact_name} · {booking.contact_phone}</Small>
+              <Text style={st.itemTitle} numberOfLines={1}>{it.title}</Text>
+              <Small style={{ fontSize: 12.5 }}>Quantity {it.quantity}</Small>
             </View>
-            <Text style={st.change}>Change</Text>
-          </Pressable>
-          {destError ? <Small style={st.err}>{destError}</Small> : null}
+            <Text style={st.itemPrice}>{kwacha(it.line_total)}</Text>
+          </View>
+        ))}
+      </Step>
 
-          {planBusy ? <Loading style={{ paddingVertical: 16 }} /> : plan ? (
-            plan.available ? (
-              <View style={{ marginTop: S.sm }}>
-                <Label style={{ marginBottom: 8 }}>Vehicle</Label>
-                {(plan.size_options || []).map((o: any) => {
-                  const on = (size || plan.vehicle_size) === o.key;
-                  return (
-                    <Pressable key={o.key} disabled={!o.available} onPress={() => setSize(o.key)} accessibilityRole="radio" accessibilityState={{ selected: on, disabled: !o.available }}
-                      style={[st.size, on && st.sizeOn, !o.available && st.sizeOff]}>
-                      {on ? <Grad name="gold" style={StyleSheet.absoluteFill} /> : null}
-                      <View style={[st.sizeArt, on && { backgroundColor: "#fff" }]}><VehicleIcon art={o.art || o.key} width={40} color={on ? C.ink : C.green} /></View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={st.sizeName}>{o.label}{o.range ? <Text style={st.sizeRange}> · {o.range}</Text> : null}</Text>
-                        <Small style={{ color: on ? C.text : C.muted }} numberOfLines={1}>{o.available ? (on ? "Fits your order" : "More room") : o.why_not}</Small>
-                      </View>
-                      {o.available ? <Text style={st.sizeFee}>{kwacha(o.fee_total)}</Text> : null}
-                    </Pressable>
-                  );
-                })}
-                {errors.vehicle_size ? <Small style={st.err}>{errors.vehicle_size}</Small> : null}
+      <Step n={2} title="Delivery" hint="Have it delivered, or collect it yourself">
+        <Options<"transport" | "collect"> options={q.transport.offered ? [["transport", "Book Delivery"], ["collect", "Self collection"]] : [["collect", "Self collection"]]} value={delivery} onChange={chooseDelivery} />
+        {!q.transport.offered ? <Small style={{ marginTop: 6 }}>{q.transport.reason || "Delivery isn't available right now."}</Small> : null}
+        {errors.delivery_option ? <Small style={st.err}>{errors.delivery_option}</Small> : null}
+
+        {delivery === "transport" && booking ? (
+          <View style={{ marginTop: S.md }}>
+            <Pressable onPress={() => router.push("/shop/book-delivery")} accessibilityRole="button" accessibilityLabel="Change the delivery" style={[st.dest, destError ? { borderColor: C.redText } : null]}>
+              <View style={st.destIcon}><MapPin size={18} color={C.green} /></View>
+              <View style={{ flex: 1 }}>
+                <Text style={st.itemTitle} numberOfLines={1}>{booking.address}</Text>
+                <Small numberOfLines={1} style={{ fontSize: 12.5 }}>{booking.district}, {booking.province}</Small>
+                <Small numberOfLines={1} style={{ fontSize: 12.5 }}>{booking.contact_name} · {booking.contact_phone}</Small>
               </View>
-            ) : <Note tone="warn">{plan.reason || "Transport isn't available for this delivery. Choose Self collection instead."}</Note>
-          ) : null}
-        </View>
-      ) : null}
+              <Text style={st.change}>Change</Text>
+            </Pressable>
+            {destError ? <Small style={st.err}>{destError}</Small> : null}
 
-      <Label style={st.label}>Payment</Label>
-      {payOptions.length ? (
-        <>
-          <PayTiles options={payOptions.map(([k]) => k)} value={pay} onChange={setPay} />
-          {errors.payment_method || errors.mobile_operator ? <Small style={st.err}>{errors.payment_method || errors.mobile_operator}</Small> : null}
-          {pay && pay !== "card" ? (
-            <Field placeholder={`${PAY_NAMES[pay] || "Mobile money"} number`} value={payPhone} onChangeText={setPayPhone} keyboardType="phone-pad" error={errors.payment_phone} box={{ marginTop: S.sm }} />
-          ) : pay === "card" ? <Small style={{ marginTop: 8 }}>You’ll enter your card on Lipila’s secure page next.</Small> : null}
-        </>
-      ) : <Note>Frontier will contact you to arrange payment.</Note>}
-      {errors.phone ? <Small style={st.err}>{errors.phone}</Small> : null}
-      {transportFee ? <Small style={{ marginTop: S.md }}>Includes {kwacha(transportFee)} transport.</Small> : null}
+            {planBusy ? <Loading style={{ paddingVertical: 16 }} /> : plan ? (
+              plan.available ? (
+                <View style={{ marginTop: S.sm }}>
+                  <Text style={st.sub}>Vehicle</Text>
+                  {(plan.size_options || []).map((o: any) => {
+                    const on = (size || plan.vehicle_size) === o.key;
+                    return (
+                      <Pressable key={o.key} disabled={!o.available} onPress={() => setSize(o.key)} accessibilityRole="radio" accessibilityState={{ selected: on, disabled: !o.available }}
+                        style={[st.size, on && st.sizeOn, !o.available && st.sizeOff]}>
+                        {on ? <Grad name="gold" style={StyleSheet.absoluteFill} /> : null}
+                        <View style={[st.sizeArt, on && { backgroundColor: "#fff" }]}><VehicleIcon art={o.art || o.key} width={40} color={on ? C.ink : C.green} /></View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={st.sizeName}>{o.label}{o.range ? <Text style={st.sizeRange}> · {o.range}</Text> : null}</Text>
+                          <Small style={{ color: on ? C.text : C.muted, fontSize: 12.5 }} numberOfLines={1}>{o.available ? (on ? "Fits your order" : "More room") : o.why_not}</Small>
+                        </View>
+                        {o.available ? <Text style={st.sizeFee}>{kwacha(o.fee_total)}</Text> : null}
+                      </Pressable>
+                    );
+                  })}
+                  {errors.vehicle_size ? <Small style={st.err}>{errors.vehicle_size}</Small> : null}
+                </View>
+              ) : <Note tone="warn">{plan.reason || "Transport isn't available for this delivery. Choose Self collection instead."}</Note>
+            ) : null}
+          </View>
+        ) : null}
+      </Step>
+
+      <Step n={3} title="Payment" hint={payOptions.length ? "Choose how you'll pay" : undefined}>
+        {payOptions.length ? (
+          <>
+            <PayTiles options={payOptions.map(([k]) => k)} value={pay} onChange={setPay} />
+            {errors.payment_method || errors.mobile_operator ? <Small style={st.err}>{errors.payment_method || errors.mobile_operator}</Small> : null}
+            {pay && pay !== "card" ? (
+              <Field placeholder={`${PAY_NAMES[pay] || "Mobile money"} number`} value={payPhone} onChangeText={setPayPhone} keyboardType="phone-pad" error={errors.payment_phone} box={{ marginTop: S.sm, marginBottom: 0 }} />
+            ) : pay === "card" ? <Small style={{ marginTop: 8 }}>You’ll enter your card on Lipila’s secure page next.</Small> : null}
+          </>
+        ) : <Small>Frontier will contact you to arrange payment.</Small>}
+        {errors.phone ? <Small style={st.err}>{errors.phone}</Small> : null}
+      </Step>
+
+      <View style={st.summary}>
+        <View style={st.sumRow}><Text style={st.sumKey}>Items</Text><Text style={st.sumVal}>{kwacha(q.total)}</Text></View>
+        {delivery === "transport" ? (
+          <View style={st.sumRow}><Text style={st.sumKey}>Delivery</Text><Text style={st.sumVal}>{transportFee ? kwacha(transportFee) : "—"}</Text></View>
+        ) : null}
+        <View style={[st.sumRow, st.sumTotal]}><Text style={st.totalKey}>Total</Text><Text style={st.totalBig}>{kwacha(total)}</Text></View>
+      </View>
     </Screen>
   );
 }
 
+// A numbered part of the checkout: heading, hint, and its card.
+function Step({ n, title, hint, children }: { n: number; title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <View style={st.step}>
+      <View style={st.stepHead}>
+        <Grad name="button" diagonal style={st.num}><Text style={st.numText}>{n}</Text></Grad>
+        <View style={{ flex: 1 }}>
+          <Text style={st.stepTitle} accessibilityRole="header">{title}</Text>
+          {hint ? <Text style={st.stepHint}>{hint}</Text> : null}
+        </View>
+      </View>
+      <View style={st.card}>{children}</View>
+    </View>
+  );
+}
+
 const st = StyleSheet.create({
-  item: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 8 },
-  itemTitle: { fontFamily: F.semibold, fontSize: 15, color: C.ink },
-  label: { marginTop: S.xl, marginBottom: 8 },
+  step: { marginTop: S.lg },
+  stepHead: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 10 },
+  num: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  numText: { fontFamily: F.bold, fontSize: 13.5, color: "#fff" },
+  stepTitle: { fontFamily: F.heavy, fontSize: 18, color: C.ink },
+  stepHint: { fontFamily: F.regular, fontSize: 12.5, color: C.muted, marginTop: 1 },
+  card: { backgroundColor: "#fff", borderRadius: 20, borderWidth: 1, borderColor: C.line, padding: S.md },
+  item: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 6 },
+  rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border, marginTop: 6, paddingTop: 12 },
+  itemTitle: { fontFamily: F.semibold, fontSize: 14, color: C.ink },
+  itemPrice: { fontFamily: F.bold, fontSize: 14, color: C.ink },
+  sub: { fontFamily: F.semibold, fontSize: 13, color: C.muted, marginBottom: 8 },
   err: { color: C.redText, marginTop: 4 },
-  total: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
-  totalValue: { fontFamily: F.heavy, fontSize: 24, color: C.ink },
+  summary: { marginTop: S.xl, backgroundColor: C.fill, borderRadius: 20, padding: S.lg, gap: 8 },
+  sumRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
+  sumKey: { fontFamily: F.regular, fontSize: 14, color: C.muted },
+  sumVal: { fontFamily: F.semibold, fontSize: 14, color: C.ink },
+  sumTotal: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border, paddingTop: 10, marginTop: 2 },
+  totalKey: { fontFamily: F.bold, fontSize: 16, color: C.ink },
+  totalBig: { fontFamily: F.heavy, fontSize: 24, color: C.green },
   size: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderColor: C.border, backgroundColor: "#fff", borderRadius: 16, paddingHorizontal: 12, height: 74, marginBottom: 8, overflow: "hidden" },
   sizeOn: { borderWidth: 0 },
-  dest: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderColor: C.border, backgroundColor: "#fff", borderRadius: 16, padding: 12, marginBottom: S.sm },
+  dest: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderColor: C.border, backgroundColor: C.page, borderRadius: 16, padding: 12, marginBottom: S.sm },
   destIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.fill, alignItems: "center", justifyContent: "center" },
   change: { fontFamily: F.semibold, fontSize: 13.5, color: C.green },
   sizeOff: { backgroundColor: C.page, opacity: 0.55 },

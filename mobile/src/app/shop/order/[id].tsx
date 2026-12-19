@@ -1,9 +1,11 @@
 // 09 Order tracking: where the order is (Ordered, Paid, Handed over,
 // Receive), the delivery code while it's on the way, and confirming receipt
-// with photos ("All good") or reporting a problem.
+// with photos ("All good") or reporting a problem; then rating the seller
+// (shown on their listings).
 import { useCallback, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { Star } from "lucide-react-native";
 import { api, API_URL, ApiError, appendFile } from "@/lib/api";
 import { kwacha, fullDate } from "@/lib/format";
 import { headline, Order, stepOf } from "@/lib/orders";
@@ -133,6 +135,8 @@ export default function OrderTracking() {
         </View>
       ) : null}
 
+      {o.seller_review?.can || o.seller_review?.stars ? <RateSeller order={o} onDone={load} /> : null}
+
       {d?.status === "disputed" ? <Note tone="warn">You reported a problem. Frontier is looking into it and will contact you.</Note> : null}
 
       <View style={{ marginTop: S.xl }}>
@@ -144,6 +148,53 @@ export default function OrderTracking() {
         {d?.destination?.address ? <Line label="Deliver to" value={d.destination.address} /> : null}
       </View>
     </Screen>
+  );
+}
+
+// Stars and a comment for the seller, once the buyer has the order.
+function RateSeller({ order, onDone }: { order: Order; onDone: () => void }) {
+  const given = order.seller_review?.stars || 0;
+  const [stars, setStars] = useState(given);
+  const [comment, setComment] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [thanks, setThanks] = useState(false);
+  const locked = Boolean(given) || thanks;
+
+  async function send() {
+    if (!stars) return setError("Tap the stars to rate the seller.");
+    setBusy(true);
+    setError("");
+    try {
+      await api("buyer", `/api/buyer/orders/${order.id}/review`, { body: { stars, comment: comment.trim() } });
+      setThanks(true);
+      onDone();
+    } catch (e) {
+      setError((e as ApiError).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <View style={st.rate}>
+      <Text style={st.rateTitle}>{locked ? "Your review of the seller" : "Rate the seller"}</Text>
+      <Small style={{ marginTop: 2 }}>{locked ? "Thank you. Other buyers see it on the seller's listings." : "How were the animals and the seller? Other buyers will see your review."}</Small>
+      <View style={st.stars} accessibilityLabel={`${stars} of 5 stars`}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <Pressable key={n} disabled={locked} onPress={() => { setStars(n); setError(""); }} accessibilityRole="button" accessibilityLabel={`${n} star${n === 1 ? "" : "s"}`} hitSlop={6}>
+            <Star size={34} color={n <= stars ? C.star : "#C9D1C5"} fill={n <= stars ? C.star : "transparent"} strokeWidth={1.6} />
+          </Pressable>
+        ))}
+      </View>
+      {!locked ? (
+        <>
+          <Field placeholder="Tell other buyers about it (optional)" value={comment} onChangeText={setComment} multiline maxLength={600} />
+          {error ? <Small style={{ color: C.redText, marginBottom: 6 }}>{error}</Small> : null}
+          <Button title="Send review" onPress={send} loading={busy} small />
+        </>
+      ) : null}
+    </View>
   );
 }
 
@@ -162,5 +213,8 @@ const st = StyleSheet.create({
   segLabel: { fontFamily: F.medium, fontSize: 11.5, color: C.muted, marginTop: 6 },
   code: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: S.xl, backgroundColor: "#fff", borderWidth: 1, borderColor: C.border, borderRadius: R.lg, paddingHorizontal: 18, paddingVertical: 16 },
   codeText: { fontFamily: F.heavy, fontSize: 30, letterSpacing: 6, color: C.ink },
+  rate: { marginTop: S.xl, backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, borderRadius: R.lg, padding: S.lg },
+  rateTitle: { fontFamily: F.heavy, fontSize: 18, color: C.ink },
+  stars: { flexDirection: "row", gap: 12, marginVertical: S.md },
   line: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.line },
 });

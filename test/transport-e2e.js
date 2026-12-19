@@ -103,6 +103,8 @@ function client(base, header) {
   const q = (sql, p) => pool.query(sql, p).then(([rows]) => rows);
   const stamp = Date.now();
   const tag = String(stamp % 100000);
+  // Phone numbers sign people in, so each run uses its own (n: 0-9).
+  const uphone = (n) => `096${n}${String(stamp).slice(-6)}`;
   try {
     const pw = await bcrypt.hash("Admin#Pass123", 10);
     await q("INSERT INTO admins (name, email, password_hash) VALUES ('Test Admin', ?, ?)", [`admin${stamp}@test.zm`, pw]);
@@ -114,7 +116,7 @@ function client(base, header) {
     const seller = client(base, "X-Frontier-Seller");
     const reg = (email, extra) =>
       seller("POST", "/api/seller/auth/register", {
-        name: "Grace Banda", business_name: "Banda Farm", phone: "0971000001", email, province: "Lusaka", address: "Chongwe", password: "Green#Pasture7", ...extra,
+        name: "Grace Banda", business_name: "Banda Farm", phone: uphone(1), email, province: "Lusaka", address: "Chongwe", password: "Green#Pasture7", ...extra,
       });
     const bad = await reg(`bad${stamp}@test.zm`, { pickup_district: "Chongwe", pickup_address: "Farm 9" });
     ok(bad.status === 422 && bad.body.errors && bad.body.errors.pickup_point, "registration refuses a pickup point without a map pin", bad.body);
@@ -253,7 +255,7 @@ function client(base, header) {
     // A company registers: each driver with their own vehicle and papers.
     const driverDocs = (i) => [["documents", pdf, `nrc${i}.pdf`, "application/pdf", "nrc", i], ["documents", pdf, `lic${i}.pdf`, "application/pdf", "drivers_licence", i]];
     const coReg = (extra, files = [...driverDocs(0), ...driverDocs(1)]) => client(base, "X-Frontier-Transport")("POST", "/api/transport/auth/register", pf({
-      kind: "company", name: "Kafue Haulage", contact_person: "Ben Tembo", phone: "0977222333", email: `kafue${stamp}@test.zm`, province: "Lusaka", district: "Kafue", address: "Plot 1, Kafue Rd", base_lat: -15.77, base_lng: 28.18, preferred_coverage_km: 200, password: "Truck#Pass123", confirm_password: "Truck#Pass123", accept_terms: "1", ...extra,
+      kind: "company", name: "Kafue Haulage", contact_person: "Ben Tembo", phone: uphone(3), email: `kafue${stamp}@test.zm`, province: "Lusaka", district: "Kafue", address: "Plot 1, Kafue Rd", base_lat: -15.77, base_lng: 28.18, preferred_coverage_km: 200, password: "Truck#Pass123", confirm_password: "Truck#Pass123", accept_terms: "1", ...extra,
     }, files), { form: true });
     const noFleet = await coReg({});
     ok(noFleet.status === 422 && /at least one driver/.test(noFleet.body.errors.drivers) && !noFleet.body.errors.documents, "a company must add drivers (no company documents step)", noFleet.body.errors);
@@ -273,7 +275,7 @@ function client(base, header) {
     const coDrivers = await q("SELECT d.name, d.password_hash, v.registration, v.size_class, (SELECT COUNT(*) FROM transport_provider_documents x WHERE x.driver_id = d.id) AS docs FROM transport_drivers d JOIN transport_vehicles v ON v.id = d.vehicle_id WHERE d.provider_id = ? ORDER BY d.id", [coRow.id]);
     ok(coDrivers.length === 2 && coDrivers[0].registration === `KFH ${tag}` && coDrivers[1].size_class === "small" && coDrivers.every((d) => Number(d.docs) === 2 && d.password_hash === null), "each driver is saved with their vehicle and their 2 documents", coDrivers);
     const soloReg = (extra, c = client(base, "X-Frontier-Transport")) => c("POST", "/api/transport/auth/register", pf({
-      kind: "individual", name: "Solo Driver", phone: "0977222444", email: `solo${stamp}@test.zm`, province: "Lusaka", district: "Lusaka", address: "Plot 2", base_lat: -15.41, base_lng: 28.28, preferred_coverage_km: 50, password: "Truck#Pass123", confirm_password: "Truck#Pass123", accept_terms: "1", ...extra,
+      kind: "individual", name: "Solo Driver", phone: uphone(4), email: `solo${stamp}@test.zm`, province: "Lusaka", district: "Lusaka", address: "Plot 2", base_lat: -15.41, base_lng: 28.28, preferred_coverage_km: 50, password: "Truck#Pass123", confirm_password: "Truck#Pass123", accept_terms: "1", ...extra,
     }, [["documents", pdf, "nrc.pdf", "application/pdf", "nrc"], ["documents", pdf, "lic.pdf", "application/pdf", "drivers_licence"]]), { form: true });
     const soloNoVeh = await soloReg({});
     ok(soloNoVeh.status === 422 && soloNoVeh.body.errors.vehicles && !soloNoVeh.body.errors.drivers, "an owner-driver must add their vehicle (no drivers asked)", soloNoVeh.body.errors);
@@ -320,7 +322,7 @@ function client(base, header) {
       [cat.id, g.id],
     );
     const buyer = client(base, "X-Frontier-Buyer");
-    const br = await buyer("POST", "/api/buyer/auth/register", { full_name: "Mary Mwale", email: `mary${stamp}@test.zm`, phone: "0961000001", password: "Blue#River42", accept_terms: true });
+    const br = await buyer("POST", "/api/buyer/auth/register", { full_name: "Mary Mwale", email: `mary${stamp}@test.zm`, phone: uphone(5), password: "Blue#River42", accept_terms: true });
     ok(br.status === 201, "buyer registers", br.body);
     const dest = { dest_province: "Lusaka", dest_district: "Lusaka", dest_address: "12 Kabulonga Rd", contact_name: "Mary Mwale", contact_phone: "0961000001", dest_lat: -15.42, dest_lng: 28.32 };
     const items = [{ id: lv.insertId, qty: 2 }];

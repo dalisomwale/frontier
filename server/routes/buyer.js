@@ -8,11 +8,12 @@
 const crypto = require("crypto");
 const express = require("express");
 const bcrypt = require("bcrypt");
+const phoneLogin = require("../lib/phone-login");
 const pool = require("../db");
 const { uploadImages } = require("../middleware/upload");
 const { sendEmail, appUrl, resetEmailUnavailable, resetEmailFailed } = require("../services/mailer");
 const { text, isEmail, isPhone, positiveInt, badRequest, notFound, HttpError } = require("../lib/validate");
-const { subscribeBuyer, buyerUnreadCount, broadcastAdmin } = require("../services/notifications");
+const { subscribeBuyer, buyerUnreadCount, broadcastAdmin, notifySeller } = require("../services/notifications");
 const { orderRef, headCount } = require("../lib/orders");
 const handover = require("../lib/handover");
 const checkout = require("../lib/checkout");
@@ -29,7 +30,7 @@ const REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
 // Reset links last a day, so an email opened later still works.
 const RESET_HOURS = 24;
 const VERIFY_DAYS = 7;
-const BUYER_FIELDS = "id, full_name, email, phone, status, email_verified_at, created_at";
+const BUYER_FIELDS = "id, full_name, email, phone, location, status, email_verified_at, created_at";
 
 // A custom header a cross-site form cannot send.
 router.use((req, res, next) => {
@@ -87,11 +88,13 @@ function profilePayload(body) {
   const fullName = text(body.full_name, 120);
   const email = text(body.email, 255);
   const phone = text(body.phone, 30);
+  // Town or area (optional; the app's profile shows it).
+  const location = body.location === undefined ? undefined : text(body.location, 120) || null;
   const errors = {};
   if (!fullName || fullName.length < 2) errors.full_name = "Please enter your full name.";
   if (!email || !isEmail(email)) errors.email = "Please enter a valid email address.";
   if (!phone || !isPhone(phone)) errors.phone = "Please enter a valid phone number, e.g. 0977 123 456.";
-  return { errors, data: { full_name: fullName, email: email && email.toLowerCase(), phone } };
+  return { errors, data: { full_name: fullName, email: email && email.toLowerCase(), phone, location } };
 }
 
 async function emailTaken(email, exceptId = 0) {
@@ -165,6 +168,7 @@ router.post("/auth/register", async (req, res, next) => {
     if (!errors.email && (await emailTaken(data.email))) {
       errors.email = "An account with this email already exists. Log in, or reset your password.";
     }
+    if (!errors.phone && data.phone && (await phoneLogin.byPhone(pool, "buyers", data.phone, "id")).length) errors.phone = "This phone number already has an account. Sign in instead.";
     if (Object.keys(errors).length) throw validationError(errors);
     const [result] = await pool.query(
       "INSERT INTO buyers (full_name, email, phone, password_hash) VALUES (?, ?, ?, ?)",
@@ -182,12 +186,20 @@ router.post("/auth/register", async (req, res, next) => {
 
 router.post("/auth/login", async (req, res, next) => {
   try {
+    // The app signs in with a phone number; the website with an email.
     const email = text(req.body.email, 255);
+    const phone = text(req.body.phone, 30);
     const password = typeof req.body.password === "string" ? req.body.password : "";
-    if (!email || !password) throw badRequest("Email and password are required.");
-    const [[row]] = await pool.query("SELECT id, status, password_hash FROM buyers WHERE email = ?", [email.toLowerCase()]);
-    const valid = await bcrypt.compare(password, row ? row.password_hash : DUMMY_HASH);
-    if (!row || !valid) return res.status(401).json({ success: false, message: "Incorrect email or password." });
+    if ((!email && !phone) || !password) throw badRequest(phone ? "Phone number and password are required." : "Email and password are required.");
+    let row = null;
+    if (phone) {
+      row = await phoneLogin.firstMatch(await phoneLogin.byPhone(pool, "buyers", phone), password);
+    } else {
+      const [[found]] = await pool.query("SELECT id, status, password_hash FROM buyers WHERE email = ?", [email.toLowerCase()]);
+      const valid = await bcrypt.compare(password, found ? found.password_hash : DUMMY_HASH);
+      row = found && valid ? found : null;
+    }
+    if (!row) return res.status(401).json({ success: false, message: phone ? "Incorrect phone number or password." : "Incorrect email or password." });
     if (row.status !== "active") return res.status(403).json({ success: false, message: "This account has been suspended. Please contact Frontier." });
     await startSession(req, row.id, { remember: req.body.remember !== false && req.body.remember !== "false" });
     await pool.query("UPDATE buyers SET last_login_at = NOW() WHERE id = ?", [row.id]);
@@ -290,11 +302,13 @@ router.put("/me", requireBuyer, async (req, res, next) => {
   try {
     const { errors, data } = profilePayload(req.body);
     if (!errors.email && (await emailTaken(data.email, req.buyer.id))) errors.email = "Another account already uses this email.";
+    if (!errors.phone && phoneLogin.phoneKey(data.phone) !== phoneLogin.phoneKey(req.buyer.phone) && (await phoneLogin.taken(pool, "buyers", data.phone, req.buyer.id))) errors.phone = "Another account already uses this phone number.";
     if (Object.keys(errors).length) throw validationError(errors);
     const emailChanged = data.email !== req.buyer.email;
+    const location = data.location === undefined ? req.buyer.location : data.location;
     await pool.query(
-      `UPDATE buyers SET full_name = ?, email = ?, phone = ?${emailChanged ? ", email_verified_at = NULL" : ""} WHERE id = ?`,
-      [data.full_name, data.email, data.phone, req.buyer.id],
+      `UPDATE buyers SET full_name = ?, email = ?, phone = ?, location = ?${emailChanged ? ", email_verified_at = NULL" : ""} WHERE id = ?`,
+      [data.full_name, data.email, data.phone, location, req.buyer.id],
     );
     if (emailChanged) sendVerifyEmail(data, await newToken(req.buyer.id, "verify", VERIFY_DAYS * 24));
     res.json({ success: true, data: await loadBuyer(req.buyer.id), message: emailChanged ? `Saved. Please confirm ${data.email} using the link we've sent.` : "Saved." });
@@ -340,6 +354,7 @@ const ORDER_SQL = `
          c.mobile_operator AS checkout_operator, c.delivery_option AS checkout_delivery,
          tb.status AS transport_status, tb.fee AS transport_fee,
          (SELECT pr.stars FROM platform_ratings pr WHERE pr.checkout_id = o.checkout_id) AS platform_stars,
+         (SELECT sr.stars FROM seller_reviews sr WHERE sr.order_id = o.id) AS review_stars,
          (SELECT li.thumb_path FROM livestock_images li WHERE li.livestock_id = o.livestock_id ORDER BY li.sort_order, li.id LIMIT 1) AS thumb_path
   FROM orders o
   LEFT JOIN checkouts c ON c.id = o.checkout_id
@@ -391,6 +406,11 @@ function orderView(o, photos = []) {
       fee: Number(o.transport_fee),
     } : null,
     // Rating Frontier: once per purchase, after delivery or confirmed collection.
+    // Reviewing the seller: once per order, after the buyer has the animals.
+    seller_review: {
+      can: Boolean(o.seller_id) && ["received", "completed"].includes(stage) && (o.review_stars === null || o.review_stars === undefined),
+      stars: o.review_stars === null || o.review_stars === undefined ? null : Number(o.review_stars),
+    },
     platform_rating: o.checkout_id ? { rated: o.platform_stars !== null && o.platform_stars !== undefined, stars: o.platform_stars === null ? null : Number(o.platform_stars) } : null,
   };
 }
@@ -441,6 +461,40 @@ async function buyerBooking(req) {
   if (!b || Number(b.buyer_id) !== Number(req.buyer.id)) throw notFound("Delivery not found.");
   return b;
 }
+
+// A review of the seller, shown on their listings: 1-5 stars and a comment.
+router.post("/orders/:id/review", requireBuyer, async (req, res, next) => {
+  try {
+    const id = positiveInt(req.params.id);
+    const [[o]] = await pool.query(`${ORDER_SQL} WHERE o.id = ? AND o.buyer_id = ?`, [id || 0, req.buyer.id]);
+    if (!o) throw notFound("Order not found.");
+    if (!o.seller_id || !["received", "completed"].includes(stageOf(o))) {
+      throw badRequest("You can review the seller once you have received this order.");
+    }
+    if (o.review_stars !== null && o.review_stars !== undefined) throw badRequest("You have already reviewed this order.");
+    const stars = positiveInt(req.body && req.body.stars);
+    if (!stars || stars > 5) throw badRequest("Choose from 1 to 5 stars.");
+    const comment = text(req.body && req.body.comment, 600) || null;
+    try {
+      await pool.query(
+        "INSERT INTO seller_reviews (order_id, livestock_id, seller_id, buyer_id, stars, comment) VALUES (?, ?, ?, ?, ?, ?)",
+        [o.id, o.livestock_id, o.seller_id, req.buyer.id, stars, comment],
+      );
+    } catch (error) {
+      if (error.code === "ER_DUP_ENTRY") throw badRequest("You have already reviewed this order.");
+      throw error;
+    }
+    notifySeller(o.seller_id, {
+      type: "review",
+      title: `New ${stars}-star review`,
+      body: comment ? `${o.livestock_title}: "${comment.slice(0, 120)}"` : o.livestock_title,
+      link: "/seller/",
+    });
+    res.json({ success: true, message: "Thank you for your review." });
+  } catch (error) {
+    next(error);
+  }
+});
 
 router.get("/deliveries/:id", requireBuyer, async (req, res, next) => {
   try {
@@ -533,6 +587,9 @@ router.post("/checkouts/:id/rating", requireBuyer, async (req, res, next) => {
 // ---------------------------------------------------------------------------
 // Notifications and live updates
 // ---------------------------------------------------------------------------
+
+// The app's phones, for push notifications.
+router.use(require("../services/push").routes("buyer", requireBuyer, (req) => ({ id: req.buyer.id })));
 
 router.get("/notifications", requireBuyer, async (req, res, next) => {
   try {

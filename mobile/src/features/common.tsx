@@ -1,22 +1,23 @@
 // Screens every account type has: notifications, change password, help and
 // policies, and switching between the person's accounts.
 import { useCallback, useState } from "react";
-import { View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
-import { Bell, Check, FileText, Inbox, LayoutDashboard, MessageSquare, Package, ShoppingBag, Star, Store, Truck, Wallet } from "lucide-react-native";
+import { Bell, Check, FileText, LogOut, Mail, MapPin, Pencil, Phone, Inbox, LayoutDashboard, MessageSquare, Package, ShoppingBag, Star, Store, Truck, Wallet } from "lucide-react-native";
 import { api, ApiError, Role } from "@/lib/api";
-import { timeAgo } from "@/lib/format";
+import { initials, timeAgo } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { markSeen } from "@/lib/unread";
 import { passwordRules } from "@/shared";
-import { Button, Empty, ErrorNote, Field, Label, Loading, Note, Row, Screen } from "@/ui/kit";
-import { C, S } from "@/ui/theme";
+import { Button, Confirm, Empty, ErrorNote, Label, Loading, Note, PasswordField, Row, Screen } from "@/ui/kit";
+import { Grad } from "@/ui/Gradient";
+import { C, F, R, S } from "@/ui/theme";
 
 const BASE: Record<Role, string> = { buyer: "/api/buyer", seller: "/api/seller", transport: "/api/transport", admin: "/api/admin" };
 export const HOME: Record<Role, string> = { buyer: "/shop", seller: "/seller", transport: "/transport", admin: "/admin" };
 
 // A website link in a notification, as a screen in the app.
-function appLink(role: Role, link?: string | null): string | null {
+export function appLink(role: Role, link?: string | null): string | null {
   if (!link) return null;
   const url = new URL(link, "https://x");
   const q = url.searchParams;
@@ -125,9 +126,9 @@ export function PasswordScreen({ role }: { role: Role }) {
     <Screen back="back" title="Change password" footer={<Button title="Update password" onPress={save} loading={busy} />}>
       {message ? <ErrorNote message={message} /> : null}
       {done ? <Note tone="good">{done}</Note> : null}
-      <Field placeholder={driver ? "Current code or password" : "Current password"} value={current} onChangeText={setCurrent} secureTextEntry autoComplete="current-password" error={errors.current_password} />
-      <Field placeholder="New password" value={fresh} onChangeText={setFresh} secureTextEntry autoComplete="new-password" error={errors.new_password} />
-      <Field placeholder="Confirm new password" value={again} onChangeText={setAgain} secureTextEntry autoComplete="new-password" error={errors.confirm_password} />
+      <PasswordField placeholder={driver ? "Current code or password" : "Current password"} value={current} onChangeText={setCurrent} autoComplete="current-password" error={errors.current_password} />
+      <PasswordField placeholder="New password" value={fresh} onChangeText={setFresh} autoComplete="new-password" error={errors.new_password} />
+      <PasswordField placeholder="Confirm new password" value={again} onChangeText={setAgain} autoComplete="new-password" error={errors.confirm_password} />
     </Screen>
   );
 }
@@ -171,3 +172,84 @@ export function SwitchAccounts({ current }: { current: Role }) {
     </View>
   );
 }
+
+// The top of every Profile tab: avatar, name, phone, email and where they
+// are, centred, with a pencil to edit them.
+export function ProfileCard({ name, phone, email, location, caption, onEdit }: {
+  name: string; phone?: string | null; email?: string | null; location?: string | null; caption?: string | null; onEdit?: () => void;
+}) {
+  const lines = [
+    phone ? { icon: Phone, text: phone } : null,
+    email ? { icon: Mail, text: email } : null,
+    location ? { icon: MapPin, text: location } : null,
+  ].filter(Boolean) as { icon: typeof Phone; text: string }[];
+  return (
+    <View style={pc.card}>
+      {onEdit ? (
+        <Pressable onPress={onEdit} style={pc.edit} accessibilityRole="button" accessibilityLabel="Edit your details" hitSlop={6}>
+          <Pencil size={17} color={C.green} />
+        </Pressable>
+      ) : null}
+      <Grad name="button" diagonal style={pc.avatar}>
+        <Text style={pc.initials}>{initials(name) || "?"}</Text>
+      </Grad>
+      <Text style={pc.name} accessibilityRole="header" numberOfLines={2}>{name}</Text>
+      {caption ? <Text style={pc.caption}>{caption}</Text> : null}
+      {lines.length ? (
+        <View style={pc.lines}>
+          {lines.map(({ icon: Icon, text }) => (
+            <View key={text} style={pc.line}>
+              <Icon size={14} color={C.green} />
+              <Text style={pc.lineText} numberOfLines={1}>{text}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+// Sign out, after a "Are you sure?".
+export function SignOutButton({ role, then }: { role: Role; then: string }) {
+  const { signOut } = useSession();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  return (
+    <>
+      <Pressable onPress={() => setOpen(true)} style={pc.signOut} accessibilityRole="button">
+        <LogOut size={18} color={C.orange} />
+        <Text style={pc.signOutText}>Sign out</Text>
+      </Pressable>
+      <Confirm
+        open={open}
+        title="Sign out?"
+        text="You'll need your phone number and password to sign back in."
+        yes="Sign out"
+        danger
+        busy={busy}
+        onNo={() => setOpen(false)}
+        onYes={async () => {
+          setBusy(true);
+          await signOut(role);
+          setBusy(false);
+          setOpen(false);
+          router.replace(then as any);
+        }}
+      />
+    </>
+  );
+}
+
+const pc = StyleSheet.create({
+  card: { alignItems: "center", backgroundColor: "#fff", borderRadius: 26, borderWidth: 1, borderColor: C.line, paddingHorizontal: S.xl, paddingTop: S.xxl, paddingBottom: S.xl, marginTop: S.xl, marginBottom: S.lg },
+  edit: { position: "absolute", top: 14, right: 14, width: 40, height: 40, borderRadius: 20, backgroundColor: C.fill, alignItems: "center", justifyContent: "center" },
+  avatar: { width: 84, height: 84, borderRadius: 42, alignItems: "center", justifyContent: "center" },
+  initials: { fontFamily: F.heavy, fontSize: 30, color: "#fff" },
+  name: { fontFamily: F.heavy, fontSize: 22, color: C.ink, marginTop: S.md, textAlign: "center" },
+  caption: { fontFamily: F.medium, fontSize: 13, color: C.muted, marginTop: 2, textAlign: "center" },
+  lines: { marginTop: S.md, gap: 6, alignItems: "center", alignSelf: "stretch" },
+  line: { flexDirection: "row", alignItems: "center", gap: 7, maxWidth: "100%" },
+  lineText: { fontFamily: F.regular, fontSize: 13.5, color: C.text, flexShrink: 1 },
+  signOut: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: S.xl, height: 52, borderRadius: R.pill, borderWidth: 1, borderColor: "#F5D0C5", backgroundColor: "#FFF7F4" },
+  signOutText: { fontFamily: F.semibold, fontSize: 15, color: C.orange },
+});

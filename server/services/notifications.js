@@ -2,6 +2,8 @@
 // to any dashboard the seller has open (Server-Sent Events), so it appears
 // without a refresh. Emails are sent separately by the routes.
 const pool = require("../db");
+// Phones signed in to the account also get it (lazy: push loads express).
+const push = () => require("./push");
 
 const streams = new Map(); // sellerId -> Set of open responses
 
@@ -28,6 +30,7 @@ async function notifySeller(sellerId, { type, title, body = null, link = null })
       [sellerId, type, String(title).slice(0, 200), body ? String(body).slice(0, 1000) : null, link],
     );
     const [[row]] = await pool.query("SELECT * FROM seller_notifications WHERE id = ?", [result.insertId]);
+    push().send("seller", sellerId, row);
     const open = streams.get(Number(sellerId));
     if (open && open.size) {
       const unread = await unreadCount(sellerId);
@@ -96,6 +99,7 @@ async function notifyBuyer(buyerId, { type, title, body = null, link = null }) {
       [buyerId, type, String(title).slice(0, 200), body ? String(body).slice(0, 1000) : null, link],
     );
     const [[row]] = await pool.query("SELECT * FROM buyer_notifications WHERE id = ?", [result.insertId]);
+    push().send("buyer", buyerId, row);
     const open = buyerStreams.get(Number(buyerId));
     if (open && open.size) {
       const unread = await buyerUnreadCount(buyerId);
@@ -198,6 +202,7 @@ async function notifyProvider(providerId, { type, title, body = null, link = nul
       [providerId, type, String(title).slice(0, 200), body ? String(body).slice(0, 1000) : null, link],
     );
     const [[row]] = await pool.query("SELECT * FROM transport_provider_notifications WHERE id = ?", [result.insertId]);
+    push().send("transport", providerId, row);
     const open = providerStreams.get(Number(providerId));
     if (open && open.size) {
       const unread = await providerUnreadCount(providerId);

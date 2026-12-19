@@ -7,7 +7,7 @@ import { api, ApiError } from "@/lib/api";
 import { timeAgo } from "@/lib/format";
 import Shell from "@/features/admin/Shell";
 import Table, { RowButton } from "@/features/admin/Table";
-import { Button, Card, ErrorNote, Field, H2, Note } from "@/ui/kit";
+import { Button, Card, ErrorNote, Field, PasswordField, H2, Note } from "@/ui/kit";
 import { S } from "@/ui/theme";
 
 type Form = { id?: number; name: string; email: string; password: string; is_me?: boolean };
@@ -62,7 +62,7 @@ export default function AdminUsers() {
           <Field placeholder="Name" value={form.name} onChangeText={set("name")} error={errors.name} />
           <Field placeholder="Email" value={form.email} onChangeText={set("email")} autoCapitalize="none" keyboardType="email-address" error={errors.email} />
           {!form.is_me ? (
-            <Field placeholder={form.id ? "New password (leave empty to keep)" : "Password"} value={form.password} onChangeText={set("password")} secureTextEntry error={errors.password} />
+            <PasswordField placeholder={form.id ? "New password (leave empty to keep)" : "Password"} value={form.password} onChangeText={set("password")} error={errors.password} />
           ) : null}
           <View style={{ flexDirection: "row", gap: 10 }}>
             <Button title="Save" small loading={busy} onPress={save} />

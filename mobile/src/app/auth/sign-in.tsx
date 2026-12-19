@@ -1,12 +1,14 @@
-// 01 Sign in: one screen for buyers, sellers and transporters (drivers sign
-// in with their phone number and code).
+// 01 Sign in: one screen for buyers, sellers, transporters and drivers, with
+// a phone number and password (a driver's password can be their code). The
+// Frontier team signs in with email on its own screen.
 import { useRef, useState } from "react";
 import { TextInputInstance, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Image } from "expo-image";
 import { ApiError } from "@/lib/api";
 import { useSession } from "@/lib/session";
-import { Button, ErrorNote, Field, H1, LinkText, Screen } from "@/ui/kit";
+import { Button, ErrorNote, H1, LinkText, normalPhone, PasswordField, PhoneField, Screen, Small } from "@/ui/kit";
+import { Spot } from "@/ui/Illustrations";
 import { S } from "@/ui/theme";
 
 const HOME = { buyer: "/shop", seller: "/seller", transport: "/transport", admin: "/admin" } as const;
@@ -26,7 +28,7 @@ export default function SignIn() {
     setErrors({});
     setMessage("");
     try {
-      const roles = await signIn(login, password);
+      const roles = await signIn(login.trim() ? normalPhone(login) : "", password);
       // Back to what they were doing (checkout, an order), or their home.
       if (next && roles.includes("buyer")) router.replace(next as any);
       else router.replace(HOME[(["transport", "seller", "buyer"] as const).find((r) => roles.includes(r)) || "buyer"]);
@@ -45,34 +47,32 @@ export default function SignIn() {
       footer={
         <>
           <Button title="Sign in" onPress={submit} loading={busy} />
-          <View style={{ alignItems: "center", paddingVertical: 6 }}>
-            <LinkText title="Create account" onPress={() => router.push({ pathname: "/auth/create-account", params: next ? { next } : {} })} />
+          <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6, paddingVertical: 8 }}>
+            <Small>New to Frontier?</Small>
+            <LinkText title="Create an account" onPress={() => router.push({ pathname: "/auth/create-account", params: next ? { next } : {} })} />
           </View>
         </>
       }
     >
-      <Image source={require("../../../assets/logo-mark.png")} style={{ width: 56, height: 56, borderRadius: 28, marginTop: S.xxl + S.xl }} accessibilityLabel="Frontier" />
-      <H1 style={{ marginTop: S.xl, marginBottom: S.lg }}>Welcome back</H1>
+      <View style={{ alignItems: "center", marginTop: S.md }}>
+        <Spot size={132} icon={<Image source={require("../../../assets/logo-mark.png")} style={{ width: 46, height: 46 }} accessibilityLabel="Frontier" />} />
+      </View>
+      <H1 style={{ marginTop: S.lg }}>Welcome back</H1>
+      <Small style={{ marginTop: 4, marginBottom: S.xl }}>Sign in with your phone number and password.</Small>
       {message ? <ErrorNote message={message} /> : null}
-      <Field
-        placeholder="Email or phone"
+      <PhoneField
+        placeholder="977 123 456"
         value={login}
         onChangeText={setLogin}
-        autoCapitalize="none"
-        autoCorrect={false}
-        keyboardType="email-address"
-        textContentType="username"
-        autoComplete="username"
         returnKeyType="next"
         onSubmitEditing={() => pw.current?.focus()}
-        error={errors.login || errors.email || errors.phone}
+        error={errors.login || errors.phone}
       />
-      <Field
+      <PasswordField
         ref={pw}
         placeholder="Password"
         value={password}
         onChangeText={setPassword}
-        secureTextEntry
         textContentType="password"
         autoComplete="password"
         returnKeyType="go"
@@ -80,9 +80,9 @@ export default function SignIn() {
         error={errors.password}
       />
       <View style={{ alignItems: "flex-end", marginTop: 4 }}>
-        <LinkText title="Forgot password?" onPress={() => router.push({ pathname: "/auth/reset", params: login.includes("@") ? { email: login.trim() } : {} })} />
+        <LinkText title="Forgot password?" onPress={() => router.push("/auth/reset")} />
       </View>
-      <View style={{ alignItems: "center", marginTop: 48 }}>
+      <View style={{ alignItems: "center", marginTop: 40 }}>
         <LinkText title="Frontier team sign in" tone="muted" onPress={() => router.push("/auth/team")} />
       </View>
     </Screen>

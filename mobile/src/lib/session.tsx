@@ -1,8 +1,8 @@
 // Who is signed in, as what. One sign-in screen serves buyers, sellers and
-// transporters (as the design asks): the email and password are tried
-// against each account type, and every one that matches is signed in.
-// A phone number signs in a company's driver. The Frontier team signs in on
-// its own screen.
+// transporters (as the design asks): the phone number and password are
+// tried against each account type, and every one that matches is signed in;
+// then a company's driver (phone and code). The Frontier team signs in with
+// email on its own screen.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { api, ApiError, Role } from "./api";
 import { load, save } from "./storage";
@@ -86,47 +86,49 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signIn = useCallback(async (login: string, password: string) => {
-    const who = login.trim();
-    if (!who || !password) throw new ApiError("Enter your email or phone and your password.", 422, {
-      ...(who ? {} : { login: "Enter your email or phone number." }),
+    const phone = login.trim();
+    if (!phone || !password) throw new ApiError("Enter your phone number and your password.", 422, {
+      ...(phone ? {} : { login: "Enter your phone number." }),
       ...(password ? {} : { password: "Enter your password." }),
     });
+    if (!looksLikePhone(phone)) throw new ApiError("Enter your phone number, e.g. 0977 123 456.", 422, { login: "Enter your phone number, e.g. 0977 123 456." });
     const signedIn: Role[] = [];
     let blocked: ApiError | null = null;
-    if (looksLikePhone(who)) {
-      // A company's driver: phone number and the code (or password) they were given.
+    // The phone number and password are tried against each account type;
+    // every one that matches is signed in.
+    const tries: [Role, string][] = [
+      ["buyer", "/api/buyer/auth/login"],
+      ["seller", "/api/seller/auth/login"],
+      ["transport", "/api/transport/auth/login"],
+    ];
+    for (const [role, path] of tries) {
       try {
-        const { data } = await api("transport", "/api/transport/auth/driver-login", { body: { phone: who, password, remember: true } });
+        const { data } = await api(role, path, { body: { phone, password, remember: true } });
+        signedIn.push(role);
+        // Some logins answer with the account; others need a second look.
+        if (data && data.id) setAccounts((a) => ({ ...a, [role]: data }));
+        else await refresh(role);
+      } catch (e) {
+        if (!(e instanceof ApiError)) throw e;
+        if (e.status === 0 || e.status === 429) throw e;
+        if (e.status === 403) blocked = e; // suspended, or waiting for approval
+      }
+    }
+    // A company's driver: phone number and the code (or password) they were given.
+    if (!signedIn.length && !blocked) {
+      try {
+        const { data } = await api("transport", "/api/transport/auth/driver-login", { body: { phone, password, remember: true } });
         setAccounts((a) => ({ ...a, transport: data }));
         signedIn.push("transport");
       } catch (e) {
-        // The server's message says what's wrong (no code yet, switched off).
-        if (e instanceof ApiError && e.status !== 0 && e.status !== 429) e.errors = { password: e.message, ...e.errors };
-        throw e;
-      }
-    } else {
-      const tries: [Role, string][] = [
-        ["buyer", "/api/buyer/auth/login"],
-        ["seller", "/api/seller/auth/login"],
-        ["transport", "/api/transport/auth/login"],
-      ];
-      for (const [role, path] of tries) {
-        try {
-          const { data } = await api(role, path, { body: { email: who, password, remember: true } });
-          signedIn.push(role);
-          // Some logins answer with the account; others need a second look.
-          if (data && data.id) setAccounts((a) => ({ ...a, [role]: data }));
-          else await refresh(role);
-        } catch (e) {
-          if (!(e instanceof ApiError)) throw e;
-          if (e.status === 0 || e.status === 429) throw e;
-          if (e.status === 403) blocked = e; // suspended, or waiting for approval
-        }
+        if (!(e instanceof ApiError)) throw e;
+        if (e.status === 0 || e.status === 429) throw e;
+        if (e.status === 403 || /sign-in code yet/.test(e.message)) blocked = e;
       }
     }
     if (!signedIn.length) {
       if (blocked) throw blocked;
-      throw new ApiError("Incorrect email, phone or password.", 401, { password: "Incorrect email, phone or password." });
+      throw new ApiError("Incorrect phone number or password.", 401, { password: "Incorrect phone number or password." });
     }
     // Open the account they most likely came for: selling or transport
     // before buying (a seller is often also a buyer).

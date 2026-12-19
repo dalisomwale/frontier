@@ -9,7 +9,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { ChevronLeft } from "lucide-react-native";
 import { ApiError } from "@/lib/api";
 import { useSession } from "@/lib/session";
-import { Button, ErrorNote, Field, H1, Wash } from "@/ui/kit";
+import { Button, ErrorNote, Field, PasswordField, H1, Wash } from "@/ui/kit";
 import { C, F, S } from "@/ui/theme";
 
 export default function TeamSignIn() {
@@ -40,7 +40,7 @@ export default function TeamSignIn() {
       <H1 style={{ marginTop: S.xl, marginBottom: S.lg }}>Admin sign in</H1>
       {message ? <ErrorNote message={message} /> : null}
       <Field placeholder="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
-      <Field placeholder="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" onSubmitEditing={submit} />
+      <PasswordField placeholder="Password" value={password} onChangeText={setPassword} autoComplete="password" onSubmitEditing={submit} />
       <Button title="Sign in" onPress={submit} loading={busy} style={{ marginTop: S.md }} />
     </View>
   );

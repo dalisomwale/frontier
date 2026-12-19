@@ -15,7 +15,7 @@ export default function TransportTabs() {
       <Tabs.Screen name="deliveries" options={{ title: "Deliveries", tabBarIcon: ({ color, size }) => <Truck color={color} size={size} /> }} />
       <Tabs.Screen name="earnings" options={{ title: "Earnings", href: driver ? null : undefined, tabBarIcon: ({ color, size }) => <Wallet color={color} size={size} /> }} />
       <Tabs.Screen name="notifications" options={{ title: "Alerts", tabBarBadge: unread || undefined, tabBarIcon: ({ color, size }) => <Bell color={color} size={size} /> }} />
-      <Tabs.Screen name="account" options={{ title: "Account", tabBarIcon: ({ color, size }) => <User color={color} size={size} /> }} />
+      <Tabs.Screen name="account" options={{ title: "Profile", tabBarIcon: ({ color, size }) => <User color={color} size={size} /> }} />
     </Tabs>
   );
 }

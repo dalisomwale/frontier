@@ -1,6 +1,8 @@
-// The app's first page. Signed in: straight to that account's part of the
-// app. Not signed in: the launcher (the herd photo, what Frontier is, and
-// the ways in: browse, sign in, sell, drive).
+// The app's first page. It opens with the animated logo (5 seconds the
+// first time, shorter after). Signed in: then straight to that account's
+// part of the app. Not signed in: Get Started the first time, then the
+// welcome page (the herd photo and the ways in: create an account, sign in,
+// or just browse).
 import { useEffect, useState } from "react";
 import { Animated, Easing, Image as RNImage, Pressable, StyleSheet, Text, View } from "react-native";
 import { Redirect, router } from "expo-router";
@@ -9,17 +11,41 @@ import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowRight } from "lucide-react-native";
+import { openNotice } from "@/features/AlertToast";
+import GetStarted from "@/features/GetStarted";
+import { takePendingOpen } from "@/lib/alerts";
 import { useSession } from "@/lib/session";
+import { load, save } from "@/lib/storage";
+import Intro from "@/ui/Intro";
 import { Button } from "@/ui/kit";
 import { C, F, S } from "@/ui/theme";
 
 const HOME = { buyer: "/shop", seller: "/seller", transport: "/transport", admin: "/admin" } as const;
 
+// The intro plays once each time the app starts (not on coming back here).
+let introPlayed = false;
+
 export default function Start() {
   const { accounts, active } = useSession();
+  const [intro, setIntro] = useState(!introPlayed);
+  const [seen, setSeen] = useState<boolean | null>(null); // Get Started seen before
+  useEffect(() => { load<boolean>("onboarded", false).then(setSeen); }, []);
+
+  if (seen === null) return <View style={{ flex: 1, backgroundColor: "#07170C" }} />;
+  if (intro) return <Intro duration={seen ? 2600 : 5000} onDone={() => { introPlayed = true; setIntro(false); }} />;
   const signedIn = (Object.keys(HOME) as (keyof typeof HOME)[]).filter((r) => accounts[r]);
-  if (signedIn.length) return <Redirect href={HOME[accounts[active] ? active : signedIn[0]]} />;
+  if (signedIn.length) return <Home to={HOME[accounts[active] ? active : signedIn[0]]} />;
+  if (!seen) return <GetStarted onDone={() => { save("onboarded", true); setSeen(true); }} />;
   return <Launcher />;
+}
+
+// Their home, then the notification they tapped to open the app (if any).
+function Home({ to }: { to: string }) {
+  useEffect(() => {
+    const p = takePendingOpen();
+    if (p) setTimeout(() => openNotice(p.role, p.link), 300);
+  }, []);
+  return <Redirect href={to as any} />;
 }
 
 function Launcher() {
@@ -48,17 +74,15 @@ function Launcher() {
 
       <Animated.View style={[st.bottom, { paddingBottom: insets.bottom + S.lg }, up]}>
         <Text style={st.title} accessibilityRole="header">Livestock and farm supplies, delivered.</Text>
-        <Text style={st.sub}>Buy from farmers across Zambia, with transport to your door.</Text>
+        <Text style={st.sub}>Buy, sell or deliver with farmers across Zambia.</Text>
 
-        <Button title="Browse the marketplace" onPress={() => router.replace("/shop")} />
+        <Button title="Create an account" onPress={() => router.push("/auth/create-account")} />
         <Pressable onPress={() => router.push({ pathname: "/auth/sign-in", params: { next: "/" } })} accessibilityRole="button" style={st.signIn}>
           <Text style={st.signInText}>Sign in</Text>
         </Pressable>
 
         <View style={st.ways}>
-          <Way title="Sell on Frontier" onPress={() => router.push({ pathname: "/auth/create-account", params: { as: "seller" } })} />
-          <View style={st.divider} />
-          <Way title="Drive with Frontier" onPress={() => router.push({ pathname: "/auth/create-account", params: { as: "transport" } })} />
+          <Way title="Just browsing" onPress={() => router.replace("/shop")} />
         </View>
       </Animated.View>
     </View>
@@ -87,5 +111,4 @@ const st = StyleSheet.create({
   ways: { flexDirection: "row", alignItems: "center", justifyContent: "center", marginTop: S.xl, gap: S.lg },
   way: { flexDirection: "row", alignItems: "center", gap: 6 },
   wayText: { fontFamily: F.semibold, fontSize: 14, color: "#fff" },
-  divider: { width: 1, height: 16, backgroundColor: "rgba(255,255,255,0.35)" },
 });

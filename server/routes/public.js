@@ -341,6 +341,42 @@ router.get("/livestock/:id", async (req, res, next) => {
   }
 });
 
+// Reviews of the listing's seller (listings sell once, so reviews belong to
+// the seller): average, count and the latest ones, with first names only.
+router.get("/livestock/:id/reviews", async (req, res, next) => {
+  try {
+    const id = positiveInt(req.params.id);
+    const [[listing]] = await pool.query(`SELECT l.seller_id ${FROM} WHERE l.id = ? AND ${VISIBLE}`, [id || 0]);
+    if (!listing) throw notFound("This listing is not available.");
+    const [[summary]] = await pool.query(
+      "SELECT COUNT(*) AS count, AVG(stars) AS average FROM seller_reviews WHERE seller_id = ? AND hidden = 0",
+      [listing.seller_id],
+    );
+    const [rows] = await pool.query(
+      `SELECT sr.id, sr.stars, sr.comment, sr.created_at, b.full_name AS buyer_name
+       FROM seller_reviews sr LEFT JOIN buyers b ON b.id = sr.buyer_id
+       WHERE sr.seller_id = ? AND sr.hidden = 0 ORDER BY sr.created_at DESC, sr.id DESC LIMIT 10`,
+      [listing.seller_id],
+    );
+    res.json({
+      success: true,
+      data: {
+        count: Number(summary.count),
+        average: summary.count ? Math.round(Number(summary.average) * 10) / 10 : null,
+        reviews: rows.map((r) => ({
+          id: r.id,
+          stars: r.stars,
+          comment: r.comment,
+          created_at: r.created_at,
+          name: String(r.buyer_name || "Buyer").trim().split(/\s+/)[0],
+        })),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 // The storefront tells us when a listing goes into a cart (for Admin >
 // Business Analytics). Published listings only; nothing personal is kept.
 router.post("/track/cart", async (req, res, next) => {

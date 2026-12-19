@@ -11,6 +11,7 @@ const crypto = require("crypto");
 const fs = require("fs");
 const express = require("express");
 const bcrypt = require("bcrypt");
+const phoneLogin = require("../lib/phone-login");
 const pool = require("../db");
 const { sendEmail, appUrl, recipients, resetEmailUnavailable, resetEmailFailed } = require("../services/mailer");
 const notifications = require("../services/notifications");
@@ -286,6 +287,7 @@ router.post("/auth/register", uploadRegistration, async (req, res, next) => {
     if (req.body.confirm_password !== undefined && req.body.confirm_password !== password) errors.confirm_password = "The passwords don't match.";
     if (!["1", "true", "on"].includes(String(req.body.accept_terms))) errors.accept_terms = "Please tick the box to accept the terms.";
     if (!errors.email && (await emailTaken(data.email))) errors.email = "A transport account with this email already exists. Sign in instead.";
+    if (!errors.phone && data.phone && (await phoneLogin.byPhone(pool, "transport_providers", data.phone, "id")).length) errors.phone = "This phone number already has a transport account. Sign in instead.";
     const fleet = await fleetPayload(req.body, req.files || [], { company: data.kind === "company" });
     Object.assign(errors, fleet.errors);
     if (Object.keys(errors).length) throw validationError(errors);
@@ -350,12 +352,20 @@ router.post("/auth/register", uploadRegistration, async (req, res, next) => {
 
 router.post("/auth/login", async (req, res, next) => {
   try {
+    // The app signs in with a phone number; the website with an email.
     const email = text(req.body.email, 255);
+    const phone = text(req.body.phone, 30);
     const password = typeof req.body.password === "string" ? req.body.password : "";
-    if (!email || !password) throw badRequest("Email and password are required.");
-    const [[row]] = await pool.query("SELECT id, status, is_active, password_hash FROM transport_providers WHERE email = ?", [email.toLowerCase()]);
-    const valid = await bcrypt.compare(password, row ? row.password_hash : DUMMY_HASH);
-    if (!row || !valid) return res.status(401).json({ success: false, message: "Incorrect email or password." });
+    if ((!email && !phone) || !password) throw badRequest(phone ? "Phone number and password are required." : "Email and password are required.");
+    let row = null;
+    if (phone) {
+      row = await phoneLogin.firstMatch(await phoneLogin.byPhone(pool, "transport_providers", phone, "id, status, is_active, password_hash"), password);
+    } else {
+      const [[found]] = await pool.query("SELECT id, status, is_active, password_hash FROM transport_providers WHERE email = ?", [email.toLowerCase()]);
+      const valid = await bcrypt.compare(password, found ? found.password_hash : DUMMY_HASH);
+      row = found && valid ? found : null;
+    }
+    if (!row) return res.status(401).json({ success: false, message: phone ? "Incorrect phone number or password." : "Incorrect email or password." });
     await startSession(req, row.id, { remember: req.body.remember !== false && req.body.remember !== "false" });
     await pool.query("UPDATE transport_providers SET last_login_at = NOW() WHERE id = ?", [row.id]);
     res.json({ success: true, data: await loadProvider(row.id) });
@@ -467,6 +477,7 @@ router.put("/me", requireProvider, ownerOnly, async (req, res, next) => {
     if (!phone || !isPhone(phone)) errors.phone = "Please enter a valid phone number.";
     if (!email || !isEmail(email)) errors.email = "Please enter a valid email address.";
     else if (await emailTaken(email, req.provider.id)) errors.email = "Another transport account uses this email.";
+    if (!errors.phone && phoneLogin.phoneKey(phone) !== phoneLogin.phoneKey(req.provider.phone) && (await phoneLogin.taken(pool, "transport_providers", phone, req.provider.id))) errors.phone = "Another transport account uses this phone number.";
     if (Object.keys(errors).length) throw validationError(errors);
     await pool.query("UPDATE transport_providers SET contact_person = ?, phone = ?, email = ? WHERE id = ?", [contactPerson || null, phone, email.toLowerCase(), req.provider.id]);
     res.json({ success: true, message: "Saved.", data: await loadProvider(req.provider.id) });
@@ -1270,6 +1281,9 @@ router.get("/meta", requireProvider, async (req, res, next) => {
 });
 
 // ---------------------------------------------------------- notifications
+// The app's phones, for push notifications (drivers' phones too).
+router.use(require("../services/push").routes("transport", requireProvider, (req) => ({ id: req.provider.id, driverId: req.driver ? req.driver.id : null })));
+
 router.get("/notifications", requireProvider, async (req, res, next) => {
   try {
     const [rows] = await pool.query("SELECT id, type, title, body, link, read_at, created_at FROM transport_provider_notifications WHERE provider_id = ? ORDER BY id DESC LIMIT 50", [req.provider.id]);

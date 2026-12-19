@@ -1,21 +1,24 @@
 // Book Delivery (Buyer 08 + 09): a full-page map to find the delivery point
-// (search on top, drag the pin), the delivery details in a card at the
-// bottom, Confirm delivery, and Self collection on the side to go back to the
-// checkout without delivery. The web build has no map: a plain form.
+// (search on top with your live location beside it, satellite view and
+// zoom on the side, drag the pin), then who receives it and Confirm
+// delivery. The province, district and address come from the pin; only if
+// the map can't tell the district is the buyer asked to choose it. The web
+// build has no map: a plain form.
 import { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
-import { Store } from "lucide-react-native";
 import { api } from "@/lib/api";
-import { confirmBooking, setMode, useBooking } from "@/lib/booking";
+import { confirmBooking, useBooking } from "@/lib/booking";
 import { useSession } from "@/lib/session";
 import { PROVINCES, zambia } from "@/shared";
 import { Button, Field, Screen, Small } from "@/ui/kit";
 import MapSheet, { HAS_MAP } from "@/ui/MapSheet";
 import PointPicker from "@/ui/PointPicker";
-import { MyLocationButton, Point } from "@/ui/place";
+import { Point } from "@/ui/place";
 import Select from "@/ui/Select";
 import { C, F, S } from "@/ui/theme";
+
+type Look = "idle" | "busy" | "done";
 
 export default function BookDelivery() {
   const { accounts } = useSession();
@@ -23,45 +26,34 @@ export default function BookDelivery() {
   const { booking } = useBooking();
   const [point, setPoint] = useState<Point | null>(booking?.point || null);
   const [place, setPlace] = useState(booking?.place || "");
-  const [f, setF] = useState({
-    province: booking?.province || "",
-    district: booking?.district || "",
-    address: booking?.address || "",
-    contact_name: booking?.contact_name || me.full_name || "",
-    contact_phone: booking?.contact_phone || me.phone || "",
-    notes: booking?.notes || "",
-  });
+  const [area, setArea] = useState({ province: booking?.province || "", district: booking?.district || "" });
+  const [look, setLook] = useState<Look>(booking ? "done" : "idle");
+  const [who, setWho] = useState({ name: booking?.contact_name || me.full_name || "", phone: booking?.contact_phone || me.phone || "" });
   // After a Confirm with something missing, what is still missing shows (and
   // clears as it is filled in).
   const [checked, setChecked] = useState(false);
   const [note, setNote] = useState("");
-  // The province / district / address the person chose themselves are kept;
-  // the ones filled from the map follow the pin.
-  const typed = useRef({ area: Boolean(booking), address: Boolean(booking) });
+  const [chosen, setChosen] = useState(false); // the buyer picked the area themselves
   const seq = useRef(0);
-  const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
 
-  // What is under the pin: the name on the card, and the area for the form.
+  // What is under the pin: its name, province and district.
   useEffect(() => {
     if (!point) return;
     const mine = ++seq.current;
     const t = setTimeout(async () => {
+      setLook("busy");
       try {
         const { data } = await api(null, `/api/geocode/reverse?${new URLSearchParams({ lat: String(point.lat), lng: String(point.lng) })}`);
-        if (mine !== seq.current || !data) return;
-        setPlace((p) => p || data.label || "");
-        setF((x) => {
-          const next = { ...x };
-          if (!typed.current.area && data.province) {
-            next.province = data.province;
-            next.district = data.district && zambia.match(data.province, data.district) ? data.district : "";
-          }
-          if (!typed.current.address && !x.address && data.label) next.address = data.label;
-          return next;
-        });
+        if (mine !== seq.current) return;
+        if (data) {
+          setPlace((p) => p || data.label || "");
+          const province = PROVINCES.includes(data.province) ? data.province : "";
+          setArea({ province, district: province && data.district && zambia.match(province, data.district) ? data.district : "" });
+        }
       } catch {
-        // No name for this spot: the pin is still used.
+        // No name for this spot: the pin is still used, the area is asked for.
       }
+      if (mine === seq.current) setLook("done");
     }, 350);
     return () => clearTimeout(t);
   }, [point]);
@@ -69,91 +61,88 @@ export default function BookDelivery() {
   const moveTo = (p: Point, label = "") => {
     setNote("");
     setPlace(label);
-    if (label && !typed.current.address) set("address", label);
+    setChosen(false);
     setPoint(p);
   };
 
+  const areaKnown = Boolean(area.province && area.district);
+  const askArea = Boolean(point) && look === "done" && (!areaKnown || chosen);
   const errors = checked ? problems() : {};
   function problems() {
     const e: Record<string, string> = {};
     if (!point) e.point = "Search for the place or tap the map where it should be delivered.";
-    if (!f.province) e.province = "Choose the province.";
-    if (!f.district) e.district = "Choose the district.";
-    if (f.address.trim().length < 3) e.address = "Add the address or directions for the driver.";
-    if (!f.contact_name.trim()) e.contact_name = "Who receives the delivery?";
-    if (f.contact_phone.replace(/\D/g, "").length < 9) e.contact_phone = "Add a phone number the driver can call.";
+    else if (look === "done" && !area.province) e.province = "Choose the province.";
+    else if (look === "done" && !area.district) e.district = "Choose the district.";
+    if (!who.name.trim()) e.name = "Who receives the delivery?";
+    if (who.phone.replace(/\D/g, "").length < 9) e.phone = "Add a phone number the driver can call.";
     return e;
   }
   function confirm() {
     setChecked(true);
-    if (Object.keys(problems()).length || !point) return;
-    confirmBooking({ point, place: place || f.address.trim(), ...f, address: f.address.trim(), contact_name: f.contact_name.trim(), contact_phone: f.contact_phone.trim(), notes: f.notes.trim() });
+    if (Object.keys(problems()).length || !point || look !== "done") return;
+    const address = place.trim().length >= 3 ? place.trim() : `Map pin ${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`;
+    confirmBooking({
+      point, place: address, province: area.province, district: area.district, address,
+      contact_name: who.name.trim(), contact_phone: who.phone.trim(), notes: "",
+    });
     router.back();
   }
 
-  function selfCollect() {
-    setMode("collect");
-    router.back();
-  }
-
-  const near = [f.district, f.province].filter(Boolean).join(", ");
-  const details = (
-    <>
+  const areaFields = askArea ? (
+    <View>
+      <Small style={{ marginBottom: 6 }}>{areaKnown ? "Area" : "We couldn't tell the district from the map. Please choose it."}</Small>
       <View style={st.pair}>
         <View style={{ flex: 1 }}>
-          <Select placeholder="Province" title="Province" value={f.province} error={errors.province}
+          <Select placeholder="Province" title="Province" value={area.province} error={errors.province}
             options={PROVINCES.map((p) => ({ value: p, label: p }))}
-            onChange={(v) => { typed.current.area = true; setF((x) => ({ ...x, province: v, district: zambia.match(v, x.district) ? x.district : "" })); }} />
+            onChange={(v) => { setChosen(true); setArea((x) => ({ province: v, district: zambia.match(v, x.district) ? x.district : "" })); }} />
         </View>
         <View style={{ flex: 1 }}>
-          <Select placeholder="District" title="District" value={f.district} disabled={!f.province} error={errors.district}
-            options={(f.province ? zambia.list(f.province) : []).map((d) => ({ value: d, label: d }))}
-            onChange={(v) => { typed.current.area = true; set("district", v); }} />
+          <Select placeholder="District" title="District" value={area.district} disabled={!area.province} error={errors.district}
+            options={(area.province ? zambia.list(area.province) : []).map((d) => ({ value: d, label: d }))}
+            onChange={(v) => { setChosen(true); setArea((x) => ({ ...x, district: v })); }} />
         </View>
       </View>
-      <Field placeholder="Address or directions" value={f.address} onChangeText={(v) => { typed.current.address = true; set("address", v); }} error={errors.address} />
+    </View>
+  ) : null;
+  const recipient = (
+    <>
+      <Text style={st.label}>Recipient</Text>
       <View style={st.pair}>
-        <Field placeholder="Who receives it" value={f.contact_name} onChangeText={(v) => set("contact_name", v)} error={errors.contact_name} box={{ flex: 1 }} />
-        <Field placeholder="Their phone" value={f.contact_phone} onChangeText={(v) => set("contact_phone", v)} keyboardType="phone-pad" error={errors.contact_phone} box={{ flex: 1 }} />
+        <Field placeholder="Full name" accessibilityLabel="Who receives it" value={who.name} onChangeText={(v) => setWho((x) => ({ ...x, name: v }))} error={errors.name} box={{ flex: 1 }} autoComplete="name" />
+        <Field placeholder="Phone" accessibilityLabel="Their phone number" value={who.phone} onChangeText={(v) => setWho((x) => ({ ...x, phone: v }))} keyboardType="phone-pad" error={errors.phone} box={{ flex: 1 }} autoComplete="tel" />
       </View>
-      <Field placeholder="Notes for the driver (optional)" value={f.notes} onChangeText={(v) => set("notes", v)} />
     </>
   );
-  const selfButton = (
-    <Pressable onPress={selfCollect} accessibilityRole="button" accessibilityLabel="Self collection: go back to checkout without delivery" style={[st.side, st.shadow]}>
-      <Store size={16} color={C.green} />
-      <Text style={st.sideText}>Self collection</Text>
-    </Pressable>
-  );
+  const near = [area.district, area.province].filter(Boolean).join(", ");
 
   if (!HAS_MAP) {
     return (
-      <Screen back="back" title="Book delivery" right={selfButton} footer={<Button title="Confirm delivery" onPress={confirm} />}>
+      <Screen back="back" title="Book delivery" footer={<Button title="Confirm delivery" onPress={confirm} disabled={look === "busy"} />}>
         <PointPicker value={point} onChange={(p, label) => moveTo(p, label)} near={near} error={errors.point} />
         <View style={{ height: S.md }} />
-        {details}
+        {areaFields}
+        {recipient}
       </Screen>
     );
   }
 
-  const hint = errors.point || note || (point ? "Drag the pin to the exact spot" : "Search for a place or tap the map");
+  const hint = errors.point || note || (look === "busy" ? "Finding the area…" : point ? `${near ? `${near} · ` : ""}Drag the pin to the exact spot` : "Search for a place or tap the map");
   return (
-    <MapSheet point={point} onPoint={(p) => moveTo(p)} onPlace={(p, label) => moveTo(p, label)} near={near} side={selfButton} sheetHeight={420}>
+    <MapSheet point={point} onPoint={(p) => moveTo(p)} onPlace={(p, label) => moveTo(p, label)} onNote={setNote} near={near} sheetHeight={askArea ? 330 : 270}>
       <Text style={st.kicker}>Delivery point</Text>
       <Text style={st.place} numberOfLines={1}>{place || near || "Where should it go?"}</Text>
-      <Small style={[{ marginBottom: S.md }, errors.point || note ? { color: C.redText } : null]}>{hint}</Small>
-      <View style={{ marginBottom: S.md }}><MyLocationButton onPoint={(p) => moveTo(p)} onError={setNote} /></View>
-      {details}
-      <Button title="Confirm delivery" onPress={confirm} />
+      <Small style={[{ marginBottom: S.md }, errors.point || note ? { color: C.redText } : null]} numberOfLines={2}>{hint}</Small>
+      {areaFields}
+      {recipient}
+      <Button title="Confirm delivery" onPress={confirm} disabled={look === "busy"} />
     </MapSheet>
   );
 }
 
 const st = StyleSheet.create({
-  kicker: { fontFamily: F.semibold, fontSize: 12.5, color: C.muted },
-  place: { fontFamily: F.bold, fontSize: 20, color: C.ink, marginTop: 2, marginBottom: 2 },
+  kicker: { fontFamily: F.semibold, fontSize: 12, color: C.muted, letterSpacing: 0.3 },
+  place: { fontFamily: F.bold, fontSize: 19, color: C.ink, marginTop: 2, marginBottom: 2 },
+  label: { fontFamily: F.semibold, fontSize: 13, color: C.ink, marginBottom: 6, marginTop: 2 },
   pair: { flexDirection: "row", gap: S.sm },
-  side: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#fff", borderRadius: 999, paddingHorizontal: 14, height: 40, borderWidth: 1, borderColor: C.line },
-  sideText: { fontFamily: F.semibold, fontSize: 13.5, color: C.green },
-  shadow: { shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
 });

@@ -444,7 +444,7 @@ const LATE_TABLES = ["seller_password_resets", "seller_sessions", "seller_notifi
   "transport_vehicles", "transport_vehicle_types", "transport_vehicle_cargo", "transport_vehicle_files", "transport_drivers", "transport_price_bands", "transport_settings", "transport_bookings",
   "transport_booking_orders", "transport_offers", "transport_quantities", "transport_submissions", "transport_photos", "transport_disputes",
   "transport_events", "transport_locations", "transport_ratings", "platform_ratings",
-  "newsletter_subscribers", "newsletter_campaigns", "newsletter_sends"];
+  "newsletter_subscribers", "newsletter_campaigns", "newsletter_sends", "seller_reviews", "push_devices"];
 // Columns added by later updates, added at startup when missing.
 const LATE_COLUMNS = [
   ["livestock", "price", "DECIMAL(12,2) NULL AFTER quantity"],
@@ -515,6 +515,7 @@ const LATE_COLUMNS = [
   ["transport_bookings", "driver_id", "INT UNSIGNED NULL AFTER vehicle_id, ADD INDEX idx_tb_driver (driver_id, status)"],
   ["transport_drivers", "vehicle_id", "INT UNSIGNED NULL AFTER licence_number, ADD UNIQUE KEY uq_td_vehicle (vehicle_id)"],
   ["transport_provider_documents", "driver_id", "INT UNSIGNED NULL AFTER provider_id, ADD INDEX idx_tp_documents_driver (driver_id)"],
+  ["buyers", "location", "VARCHAR(120) NULL AFTER phone"],
 ];
 async function ensureLateTables() {
   const schema = require("fs").readFileSync(path.join(__dirname, "..", "database", "schema.sql"), "utf8");

@@ -8,6 +8,12 @@
 // maps library brings in and Android starts at launch, so the app crashes
 // before it opens. Test on a real phone before turning it on.
 //
+// Push notifications on Android need Firebase: upload google-services.json
+// on expo.dev as a "file" environment variable named GOOGLE_SERVICES_JSON
+// (Project > Environment variables), and the Firebase service account key
+// under Credentials > Android > FCM V1. Without them the app still works and
+// checks for new notifications itself while it is open.
+//
 // EXPO_GO_LINK is set only by "npm run publish:iphone", which puts the app on
 // Expo's servers for testers to open in Expo Go on an iPhone. It leaves the
 // maps key out, because anyone with the link can read what is published.
@@ -24,5 +30,7 @@ module.exports = ({ config }) => {
   const mapsKey = process.env.GOOGLE_MAPS_ANDROID_KEY;
   const plugins = [...(config.plugins || [])];
   if (mapsKey) plugins.push(["react-native-maps", { androidGoogleMapsApiKey: mapsKey }]);
-  return { ...config, plugins };
+  const firebase = process.env.GOOGLE_SERVICES_JSON;
+  const android = firebase ? { ...config.android, googleServicesFile: firebase } : config.android;
+  return { ...config, android, plugins };
 };

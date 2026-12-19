@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, Text, TextInput, TextInputInstance, View } from 
 import { router, useLocalSearchParams } from "expo-router";
 import { api, ApiError, Role } from "@/lib/api";
 import { passwordRules } from "@/shared";
-import { Button, ErrorNote, Field, LinkText, Note, Screen } from "@/ui/kit";
+import { Button, ErrorNote, Field, PasswordField, LinkText, Note, Screen } from "@/ui/kit";
 import { C, F, R, S } from "@/ui/theme";
 
 const ROLES: Role[] = ["buyer", "seller", "transport"];
@@ -104,8 +104,8 @@ export default function Reset() {
         />
       </Pressable>
       {errors.code ? <Text style={st.err}>{errors.code}</Text> : null}
-      <Field placeholder="New password" value={pw} onChangeText={setPw} secureTextEntry autoComplete="new-password" error={errors.password} box={{ marginTop: S.lg }} />
-      <Field placeholder="Confirm password" value={pw2} onChangeText={setPw2} secureTextEntry autoComplete="new-password" error={errors.confirm} />
+      <PasswordField placeholder="New password" value={pw} onChangeText={setPw} autoComplete="new-password" error={errors.password} box={{ marginTop: S.lg }} />
+      <PasswordField placeholder="Confirm password" value={pw2} onChangeText={setPw2} autoComplete="new-password" error={errors.confirm} />
     </Screen>
   );
 }

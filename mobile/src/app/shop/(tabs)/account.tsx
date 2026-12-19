@@ -1,25 +1,24 @@
-// 11 Account: name and email, Your details, Change password,
-// Help and policies, Sign out. Not signed in: sign in or create an account.
+// 11 Profile: who they are (with a pencil to edit), Change password, Help
+// and policies, Sign out (after a check). Not signed in: sign in or join.
 import { router } from "expo-router";
 import { View } from "react-native";
-import { FileText, Heart, Lock, Mail, User } from "lucide-react-native";
+import { FileText, Lock, Mail, Store } from "lucide-react-native";
 import { useSession } from "@/lib/session";
-import { SwitchAccounts } from "@/features/common";
-import { Button, H1, LinkText, Row, Screen, Small } from "@/ui/kit";
+import { ProfileCard, SignOutButton, SwitchAccounts } from "@/features/common";
+import { Button, Row, Screen } from "@/ui/kit";
 import { C, S } from "@/ui/theme";
 
 export default function Account() {
-  const { accounts, signOut } = useSession();
+  const { accounts } = useSession();
   const me = accounts.buyer;
 
   if (!me) return (
-    <Screen tabs title="Account" subtitle="Sign in to buy, follow your orders and confirm deliveries.">
+    <Screen tabs title="Profile" subtitle="Sign in to buy, follow your orders and get alerts about them.">
       <View style={{ gap: S.sm, marginTop: S.lg }}>
         <Button title="Sign in" onPress={() => router.push("/auth/sign-in")} />
         <Button title="Create account" variant="outline" onPress={() => router.push("/auth/create-account")} />
       </View>
       <View style={{ marginTop: S.xl }}>
-        <Row icon={<Heart size={18} color={C.green} />} title="Saved" chevron onPress={() => router.push("/shop/saved")} />
         <Row icon={<FileText size={18} color={C.green} />} title="Help and policies" chevron last onPress={() => router.push("/shop/help")} />
       </View>
       <SwitchAccounts current="buyer" />
@@ -28,17 +27,15 @@ export default function Account() {
 
   return (
     <Screen tabs>
-      <H1 style={{ marginTop: S.xxl + S.xl }}>{me.full_name}</H1>
-      <Small style={{ marginTop: 2, marginBottom: S.lg }}>{me.email}</Small>
+      <ProfileCard name={me.full_name} phone={me.phone} email={me.email} location={me.location} onEdit={() => router.push("/shop/details")} />
       {me.verified === false ? <Row icon={<Mail size={18} color={C.orange} />} title="Confirm your email" subtitle="Tap to send the link again" chevron onPress={() => router.push("/shop/confirm-email")} /> : null}
-      <Row icon={<User size={18} color={C.green} />} title="Your details" chevron onPress={() => router.push("/shop/details")} />
       <Row icon={<Lock size={18} color={C.green} />} title="Change password" chevron onPress={() => router.push("/shop/password")} />
-      <Row icon={<Heart size={18} color={C.green} />} title="Saved" chevron onPress={() => router.push("/shop/saved")} />
+      {!accounts.seller || !accounts.transport ? (
+        <Row icon={<Store size={18} color={C.green} />} title="Sell or deliver with Frontier" subtitle="Open a seller or transport account" chevron onPress={() => router.push("/shop/sell")} />
+      ) : null}
       <Row icon={<FileText size={18} color={C.green} />} title="Help and policies" chevron last onPress={() => router.push("/shop/help")} />
       <SwitchAccounts current="buyer" />
-      <View style={{ marginTop: S.xl, alignItems: "flex-start" }}>
-        <LinkText title="Sign out" tone="orange" onPress={async () => { await signOut("buyer"); router.replace("/shop"); }} />
-      </View>
+      <SignOutButton role="buyer" then="/" />
     </Screen>
   );
 }

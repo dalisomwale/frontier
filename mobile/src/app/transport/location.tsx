@@ -9,7 +9,7 @@ import { PROVINCES, zambia } from "@/shared";
 import { Button, ErrorNote, Field, Note, Screen, Small } from "@/ui/kit";
 import MapSheet, { HAS_MAP } from "@/ui/MapSheet";
 import PointPicker from "@/ui/PointPicker";
-import { MyLocationButton, Point } from "@/ui/place";
+import { Point } from "@/ui/place";
 import Select from "@/ui/Select";
 import { C, F, S } from "@/ui/theme";
 
@@ -68,7 +68,7 @@ export default function OperatingLocation() {
   const km = Number(me.coverage_km) || 0;
   const problem = errors.base_point || note;
   return (
-    <MapSheet point={point} onPoint={(p) => { setNote(""); setPoint(p); }} near={near} radiusKm={km || undefined} sheetHeight={360}>
+    <MapSheet point={point} onPoint={(p) => { setNote(""); setPoint(p); }} onNote={setNote} near={near} radiusKm={km || undefined} sheetHeight={360}>
       <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
         <View style={{ flex: 1 }}>
           <Text style={st.kicker}>Base</Text>
@@ -81,7 +81,6 @@ export default function OperatingLocation() {
       <Small style={[{ marginBottom: S.md }, problem ? { color: C.redText } : null]}>{problem || "Drag the pin to where you work from"}</Small>
       {message ? <ErrorNote message={message} /> : null}
       {fields}
-      <View style={{ marginBottom: S.md }}><MyLocationButton onPoint={(p) => { setNote(""); setPoint(p); }} onError={setNote} /></View>
       <Button title="Save" onPress={save} loading={busy} />
     </MapSheet>
   );

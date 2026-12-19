@@ -1,35 +1,39 @@
-// 03 Listing: photos (with Verified and Save on top), the title, price and
-// key facts, how many, the details, the description, then related listings;
-// ask about it, add to cart, or buy now (straight to checkout with just this
-// listing).
+// 03 Listing: photos (Verified on top), the name, the price, how many, all
+// the details in one card, the seller's ratings and reviews, then related
+// listings; ask about it, add to cart, or buy now (straight to checkout with
+// just this listing).
 import { useEffect, useState } from "react";
 import { Dimensions, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
-import { BadgeCheck, CalendarDays, ChevronLeft, Heart, Layers, MapPin, MessageSquare, Minus, Plus, ShoppingBag } from "lucide-react-native";
+import { BadgeCheck, ChevronLeft, MessageSquare, Minus, Plus, ShoppingCart, Star } from "lucide-react-native";
 import { api, ApiError, fileUrl } from "@/lib/api";
 import { useCart } from "@/lib/cart";
-import { kwacha, unitLabel } from "@/lib/format";
-import { useSaved } from "@/lib/saved";
-import { Button, ErrorNote, H1, H2, IconButton, Loading, Small, Txt } from "@/ui/kit";
+import { kwacha, shortDate, unitLabel } from "@/lib/format";
+import { Button, ErrorNote, IconButton, Loading, Small } from "@/ui/kit";
+import { ListingCard } from "@/ui/ListingCard";
 import { C, F, R, S } from "@/ui/theme";
 
 export default function Listing() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const cart = useCart();
-  const saved = useSaved();
   const [l, setL] = useState<any>(null);
   const [error, setError] = useState("");
   const [qty, setQty] = useState(1);
   const [photo, setPhoto] = useState(0);
   const [added, setAdded] = useState(false);
   const [related, setRelated] = useState<any[]>([]);
+  const [reviews, setReviews] = useState<Reviews | null>(null);
   const width = Dimensions.get("window").width;
 
   useEffect(() => {
     api(null, `/api/livestock/${id}`).then(({ data }) => setL(data)).catch((e: ApiError) => setError(e.status === 404 ? "This listing is no longer available." : e.message));
+  }, [id]);
+
+  useEffect(() => {
+    api<Reviews>(null, `/api/livestock/${id}/reviews`).then(({ data }) => setReviews(data)).catch(() => setReviews({ count: 0, average: null, reviews: [] }));
   }, [id]);
 
   // Related: the same kind and purpose first, topped up with the same animal.
@@ -60,21 +64,20 @@ export default function Listing() {
   const lot = l.price_unit === "lot";
   const max = Math.max(1, Number(l.quantity) || 1);
   const canQty = !lot && max > 1;
-  const facts = [
-    l.location ? { icon: MapPin, text: l.location } : null,
-    l.quantity ? { icon: Layers, text: `${l.quantity} ${l.animal_kind === "livestock" ? "head" : unitLabel(l.price_unit) || "available"}` } : null,
-    l.age_months ? { icon: CalendarDays, text: `${l.age_months} months old` } : null,
-  ].filter(Boolean) as { icon: typeof MapPin; text: string }[];
   const verified = l.verification === "verified";
   const photos: { image_path: string; thumb_path: string }[] = l.images?.length ? l.images : [];
   const line = { id: Number(id), qty: lot ? 1 : qty };
 
+  // Everything about it, in one card.
   const details = [
+    ["Location", l.location],
+    ["Available", l.quantity ? `${l.quantity} ${l.animal_kind === "livestock" ? "head" : unitLabel(l.price_unit) || ""}`.trim() : null],
     ["Animal", l.animal_kind === "livestock" ? l.animal_name : null],
     ["Type", l.animal_kind !== "livestock" ? l.animal_name : null],
     ["Purpose", l.animal_kind === "livestock" ? l.category_name : null],
     ["Breed", l.breed_name],
     ["Weight", l.weight_min ? `${Math.round(l.weight_min)}${l.weight_max ? `–${Math.round(l.weight_max)}` : ""} kg` : null],
+    ["Age", l.age_months ? `${l.age_months} months` : null],
     ["Condition", l.item_condition ? (l.item_condition === "new" ? "New" : "Used") : null],
   ].filter(([, v]) => v) as [string, string][];
 
@@ -106,9 +109,6 @@ export default function Listing() {
                   <Text style={st.verifiedText}>Verified</Text>
                 </View>
               ) : null}
-              <Pressable onPress={() => saved.toggle(Number(id))} style={st.round} accessibilityRole="button" accessibilityLabel={saved.has(Number(id)) ? "Remove from saved" : "Save"}>
-                <Heart size={19} color={saved.has(Number(id)) ? C.orange : C.ink} fill={saved.has(Number(id)) ? C.orange : "transparent"} />
-              </Pressable>
             </View>
           </View>
           {photos.length > 1 ? (
@@ -116,72 +116,55 @@ export default function Listing() {
           ) : null}
         </View>
 
-        <View style={{ paddingHorizontal: S.gutter, paddingTop: S.xl }}>
-          <H1 style={{ fontSize: 30, lineHeight: 36 }}>{l.title}</H1>
+        <View style={{ paddingHorizontal: S.gutter, paddingTop: S.lg }}>
+          <Text style={st.title} accessibilityRole="header">{l.title}</Text>
           <View style={st.priceRow}>
             <Text style={st.price}>{l.price ? kwacha(l.price) : "Price on request"}</Text>
             {l.price ? <Small>/ {lot ? "the whole lot" : unitLabel(l.price_unit)}</Small> : null}
             {l.price_negotiable ? <View style={st.tag}><Text style={st.tagText}>Negotiable</Text></View> : null}
           </View>
-          {facts.length ? (
-            <View style={st.facts}>
-              {facts.map(({ icon: Icon, text }) => (
-                <View key={text} style={st.fact}><Icon size={14} color={C.green} /><Text style={st.factText} numberOfLines={1}>{text}</Text></View>
-              ))}
-            </View>
-          ) : null}
 
           {canQty ? (
             <View style={st.qtyRow}>
               <View>
-                <Txt style={{ fontFamily: F.semibold }}>How many</Txt>
-                <Small>{max} available</Small>
+                <Text style={st.label}>Quantity</Text>
+                <Small style={{ fontSize: 12 }}>{max} available</Small>
               </View>
               <View style={st.stepper}>
-                <Pressable onPress={() => setQty((q) => Math.max(1, q - 1))} accessibilityLabel="Fewer" style={st.stepBtn}><Minus size={16} color={C.ink} /></Pressable>
+                <Pressable onPress={() => setQty((q) => Math.max(1, q - 1))} accessibilityLabel="Fewer" style={st.stepBtn}><Minus size={15} color={C.ink} /></Pressable>
                 <Text style={st.qty} accessibilityLabel={`${qty}`}>{qty}</Text>
-                <Pressable onPress={() => setQty((q) => Math.min(max, q + 1))} accessibilityLabel="More" style={st.stepBtn}><Plus size={16} color={C.ink} /></Pressable>
+                <Pressable onPress={() => setQty((q) => Math.min(max, q + 1))} accessibilityLabel="More" style={st.stepBtn}><Plus size={15} color={C.ink} /></Pressable>
               </View>
             </View>
           ) : null}
-          {added ? <Small style={{ marginTop: S.md, color: C.green }}>Added to your cart.</Small> : null}
+          {added ? <Small style={{ marginTop: S.sm, color: C.green, fontSize: 12.5 }}>Added to your cart.</Small> : null}
 
-          {details.length ? (
+          {details.length || l.description ? (
             <View style={st.section}>
-              <H2>Details</H2>
+              <Text style={st.h}>Details</Text>
               <View style={st.card}>
                 {details.map(([k, v], i) => (
-                  <View key={k} style={[st.detail, i === details.length - 1 && { borderBottomWidth: 0 }]}><Small>{k}</Small><Txt style={{ fontFamily: F.semibold }}>{v}</Txt></View>
+                  <View key={k} style={[st.detail, i === details.length - 1 && !l.description && { borderBottomWidth: 0 }]}>
+                    <Text style={st.dk}>{k}</Text>
+                    <Text style={st.dv} numberOfLines={2}>{v}</Text>
+                  </View>
                 ))}
+                {l.description ? <Text style={st.about}>{l.description}</Text> : null}
               </View>
             </View>
           ) : null}
 
-          {l.description ? (
-            <View style={st.section}>
-              <H2>About this listing</H2>
-              <Txt style={{ marginTop: S.sm, lineHeight: 22 }}>{l.description}</Txt>
-            </View>
-          ) : null}
+          <View style={st.section}>
+            <Text style={st.h}>Ratings & reviews</Text>
+            <ReviewsBlock data={reviews} />
+          </View>
         </View>
 
         {related.length ? (
           <View style={st.section}>
-            <H2 style={{ paddingHorizontal: S.gutter }}>Related listings</H2>
+            <Text style={[st.h, { paddingHorizontal: S.gutter }]}>Related listings</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: S.gutter, gap: S.md, paddingTop: S.sm }}>
-              {related.map((r) => (
-                <Pressable key={r.id} style={{ width: 150 }} onPress={() => router.push(`/shop/listing/${r.id}`)} accessibilityRole="button"
-                  accessibilityLabel={`${r.title}, ${r.price ? kwacha(r.price) : "price on request"}`}>
-                  <View style={st.relImg}>
-                    {r.thumb_path || r.image_path ? (
-                      <Image source={{ uri: fileUrl(r.image_path || r.thumb_path) }} placeholder={{ uri: fileUrl(r.thumb_path) }} style={{ flex: 1 }} contentFit="cover" transition={150} />
-                    ) : null}
-                  </View>
-                  <Text style={st.relTitle} numberOfLines={1}>{r.title}</Text>
-                  <Text style={st.relPrice} numberOfLines={1}>{r.price ? kwacha(r.price) : "Price on request"}</Text>
-                  {r.location ? <Small numberOfLines={1}>{r.location}</Small> : null}
-                </Pressable>
-              ))}
+              {related.map((r) => <ListingCard key={r.id} item={r} width={148} compact />)}
             </ScrollView>
           </View>
         ) : null}
@@ -192,7 +175,7 @@ export default function Listing() {
           <MessageSquare size={19} color={C.ink} />
         </IconButton>
         <IconButton label="Add to cart" onPress={() => { cart.add(line.id, line.qty); setAdded(true); }}>
-          <ShoppingBag size={19} color={C.ink} />
+          <ShoppingCart size={19} color={C.ink} />
         </IconButton>
         <Button title="Buy now" style={{ flex: 1 }} onPress={() => router.push({ pathname: "/shop/checkout", params: { only: JSON.stringify([line]) } })} />
       </View>
@@ -200,30 +183,80 @@ export default function Listing() {
   );
 }
 
+type Reviews = { count: number; average: number | null; reviews: { id: number; stars: number; comment: string | null; created_at: string; name: string }[] };
+
+function Stars({ value, size = 13 }: { value: number; size?: number }) {
+  return (
+    <View style={{ flexDirection: "row", gap: 2 }} accessibilityLabel={`${value} out of 5 stars`}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <Star key={n} size={size} color={C.star} fill={n <= Math.round(value) ? C.star : "transparent"} />
+      ))}
+    </View>
+  );
+}
+
+// The seller's reviews from buyers (listings sell once, so reviews follow
+// the seller from listing to listing).
+function ReviewsBlock({ data }: { data: Reviews | null }) {
+  if (!data) return <View style={[st.card, { paddingVertical: S.lg }]}><Small>Loading reviews…</Small></View>;
+  if (!data.count) return (
+    <View style={[st.card, { paddingVertical: S.lg }]}>
+      <Text style={[st.dv, { textAlign: "left" }]}>No reviews yet</Text>
+      <Small style={{ fontSize: 12.5, marginTop: 2 }}>Buyers review the seller after they receive their order.</Small>
+    </View>
+  );
+  return (
+    <View style={st.card}>
+      <View style={st.revHead}>
+        <Text style={st.avg}>{data.average?.toFixed(1)}</Text>
+        <View style={{ gap: 3 }}>
+          <Stars value={data.average || 0} size={15} />
+          <Small style={{ fontSize: 12 }}>{data.count} review{data.count === 1 ? "" : "s"} of this seller</Small>
+        </View>
+      </View>
+      {data.reviews.map((r, i) => (
+        <View key={r.id} style={[st.rev, i === data.reviews.length - 1 && { borderBottomWidth: 0 }]}>
+          <View style={st.revTop}>
+            <Text style={st.dv}>{r.name}</Text>
+            <Small style={{ fontSize: 11.5 }}>{shortDate(r.created_at)}</Small>
+          </View>
+          <Stars value={r.stars} size={12} />
+          {r.comment ? <Text style={st.revText}>{r.comment}</Text> : null}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 const st = StyleSheet.create({
   overlay: { position: "absolute", left: S.gutter, right: S.gutter, flexDirection: "row", justifyContent: "space-between" },
-  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: "#fff", alignItems: "center", justifyContent: "center" },
+  round: { width: 42, height: 42, borderRadius: 21, backgroundColor: "#fff", alignItems: "center", justifyContent: "center" },
   dots: { position: "absolute", bottom: 12, alignSelf: "center", flexDirection: "row", gap: 5 },
   pdot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.55)" },
   topRight: { flexDirection: "row", alignItems: "center", gap: S.sm },
-  verified: { flexDirection: "row", gap: 5, alignItems: "center", backgroundColor: "#fff", borderRadius: R.pill, paddingHorizontal: 12, height: 36 },
-  verifiedText: { fontFamily: F.bold, fontSize: 13, color: C.green },
-  priceRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6, marginTop: S.sm },
-  price: { fontFamily: F.heavy, fontSize: 26, color: C.green },
-  tag: { backgroundColor: C.greenSoft, borderRadius: R.pill, paddingHorizontal: 10, paddingVertical: 3, marginLeft: 4 },
-  tagText: { fontFamily: F.semibold, fontSize: 12, color: C.green },
-  facts: { flexDirection: "row", flexWrap: "wrap", gap: S.sm, marginTop: S.md },
-  fact: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: C.fill, borderRadius: R.pill, paddingHorizontal: 12, height: 32, maxWidth: "100%" },
-  factText: { fontFamily: F.medium, fontSize: 13, color: C.text },
-  qtyRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: S.lg, backgroundColor: "#fff", borderRadius: R.lg, borderWidth: 1, borderColor: C.line, padding: S.md },
-  section: { marginTop: S.xxl },
+  verified: { flexDirection: "row", gap: 5, alignItems: "center", backgroundColor: "#fff", borderRadius: R.pill, paddingHorizontal: 12, height: 34 },
+  verifiedText: { fontFamily: F.bold, fontSize: 12.5, color: C.green },
+  title: { fontFamily: F.heavy, fontSize: 22, lineHeight: 27, color: C.ink },
+  priceRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6, marginTop: 6 },
+  price: { fontFamily: F.heavy, fontSize: 20, color: C.green },
+  tag: { backgroundColor: C.greenSoft, borderRadius: R.pill, paddingHorizontal: 9, paddingVertical: 2, marginLeft: 4 },
+  tagText: { fontFamily: F.semibold, fontSize: 11.5, color: C.green },
+  label: { fontFamily: F.semibold, fontSize: 14, color: C.ink },
+  qtyRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: S.lg, backgroundColor: "#fff", borderRadius: R.lg, borderWidth: 1, borderColor: C.line, paddingVertical: 10, paddingHorizontal: S.md },
+  section: { marginTop: S.xl },
+  h: { fontFamily: F.bold, fontSize: 16, color: C.ink },
   card: { backgroundColor: "#fff", borderRadius: R.lg, borderWidth: 1, borderColor: C.line, paddingHorizontal: S.lg, marginTop: S.sm },
-  relImg: { width: 150, height: 160, borderRadius: 18, overflow: "hidden", backgroundColor: C.fill },
-  relTitle: { fontFamily: F.medium, fontSize: 14, color: C.ink, marginTop: 8 },
-  relPrice: { fontFamily: F.bold, fontSize: 13.5, color: C.green, marginTop: 1 },
+  detail: { flexDirection: "row", justifyContent: "space-between", gap: S.lg, paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border },
+  dk: { fontFamily: F.regular, fontSize: 13, color: C.muted },
+  dv: { fontFamily: F.semibold, fontSize: 13.5, color: C.ink, flexShrink: 1, textAlign: "right" },
+  about: { fontFamily: F.regular, fontSize: 13.5, lineHeight: 20, color: C.text, paddingVertical: S.md },
+  revHead: { flexDirection: "row", alignItems: "center", gap: S.md, paddingVertical: S.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border },
+  avg: { fontFamily: F.heavy, fontSize: 30, color: C.ink },
+  rev: { paddingVertical: S.md, gap: 4, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border },
+  revTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  revText: { fontFamily: F.regular, fontSize: 13, lineHeight: 19, color: C.text, marginTop: 2 },
   stepper: { flexDirection: "row", alignItems: "center", backgroundColor: C.fill, borderRadius: R.pill },
-  stepBtn: { width: 42, height: 42, alignItems: "center", justifyContent: "center" },
-  qty: { minWidth: 32, textAlign: "center", fontFamily: F.bold, fontSize: 16, color: C.ink },
-  detail: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: C.border },
-  bar: { position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", gap: 10, alignItems: "center", paddingHorizontal: S.gutter, paddingTop: 12, backgroundColor: C.page },
+  stepBtn: { width: 38, height: 38, alignItems: "center", justifyContent: "center" },
+  qty: { minWidth: 30, textAlign: "center", fontFamily: F.bold, fontSize: 15, color: C.ink },
+  bar: { position: "absolute", left: 0, right: 0, bottom: 0, flexDirection: "row", gap: 10, alignItems: "center", paddingHorizontal: S.gutter, paddingTop: 12, backgroundColor: C.page, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },
 });

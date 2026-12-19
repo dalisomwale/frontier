@@ -401,6 +401,7 @@ CREATE TABLE IF NOT EXISTS buyers (
   full_name          VARCHAR(120) NOT NULL,
   email              VARCHAR(255) NOT NULL,
   phone              VARCHAR(30) NOT NULL,
+  location           VARCHAR(120) NULL,
   password_hash      VARCHAR(255) NOT NULL,
   status             ENUM('active', 'inactive') NOT NULL DEFAULT 'active',
   email_verified_at  DATETIME NULL,
@@ -1011,4 +1012,35 @@ CREATE TABLE IF NOT EXISTS listing_stats_daily (
   INDEX idx_lsd_day (day),
   CONSTRAINT fk_lsd_livestock FOREIGN KEY (livestock_id)
     REFERENCES livestock(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- A buyer's review of a completed order: stars and an optional comment,
+-- shown on the seller's listings (Ratings and reviews). One per order.
+CREATE TABLE IF NOT EXISTS seller_reviews (
+  id               INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  order_id         INT UNSIGNED NOT NULL,
+  livestock_id     INT UNSIGNED NULL,
+  seller_id        INT UNSIGNED NOT NULL,
+  buyer_id         INT UNSIGNED NOT NULL,
+  stars            TINYINT UNSIGNED NOT NULL,
+  comment          VARCHAR(600) NULL,
+  hidden           TINYINT(1) NOT NULL DEFAULT 0,
+  created_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_sr_order (order_id),
+  INDEX idx_sr_seller (seller_id, hidden, created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Phones that get push notifications (the app): one row per device and
+-- account, with Expo's push token for it.
+CREATE TABLE IF NOT EXISTS push_devices (
+  id               INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  role             ENUM('buyer', 'seller', 'transport') NOT NULL,
+  account_id       INT UNSIGNED NOT NULL,
+  driver_id        INT UNSIGNED NULL,
+  token            VARCHAR(255) NOT NULL,
+  platform         VARCHAR(20) NULL,
+  created_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  last_seen_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_pd_token_role (token, role),
+  INDEX idx_pd_account (role, account_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

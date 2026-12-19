@@ -2,7 +2,7 @@
 // On phones the map fills the screen and the details sit in a sheet at the
 // bottom (Seller 17); the web build keeps a plain form.
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text } from "react-native";
 import { router } from "expo-router";
 import { api, ApiError } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -10,7 +10,7 @@ import { zambia } from "@/shared";
 import { Button, ErrorNote, Field, Screen, Small } from "@/ui/kit";
 import MapSheet, { HAS_MAP } from "@/ui/MapSheet";
 import PointPicker from "@/ui/PointPicker";
-import { MyLocationButton, Point } from "@/ui/place";
+import { Point } from "@/ui/place";
 import Select from "@/ui/Select";
 import { C, F, S } from "@/ui/theme";
 
@@ -61,14 +61,13 @@ export default function Pickup() {
 
   const hint = errors.pickup_point || note || (point ? "Drag the pin to your farm gate" : "Tap the map at your farm gate");
   return (
-    <MapSheet point={point} onPoint={(p) => { setNote(""); setPoint(p); }} near={near} sheetHeight={320}>
+    <MapSheet point={point} onPoint={(p) => { setNote(""); setPoint(p); }} onNote={setNote} near={near} sheetHeight={320}>
       <Text style={st.kicker}>Pickup point for transport</Text>
       <Text style={st.place} numberOfLines={1}>{[district || "Choose a district", me.province].filter(Boolean).join(", ")}</Text>
       <Small style={[{ marginBottom: S.md }, (errors.pickup_point || note) ? { color: C.redText } : null]}>{hint}</Small>
       {message ? <ErrorNote message={message} /> : null}
       {districtSelect}
       <Field placeholder="Address or directions" value={address} onChangeText={setAddress} error={errors.pickup_address} />
-      <View style={{ marginBottom: S.md }}><MyLocationButton onPoint={(p) => { setNote(""); setPoint(p); }} onError={setNote} /></View>
       <Button title="Save pickup point" onPress={save} loading={busy} />
     </MapSheet>
   );

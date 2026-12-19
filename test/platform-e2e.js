@@ -141,6 +141,8 @@ function mailCatcher() {
   const base = `http://127.0.0.1:${server.address().port}`;
   const q = (sql, p) => pool.query(sql, p).then(([rows]) => rows);
   const stamp = Date.now();
+  // Phone numbers sign people in, so each run uses its own (n: 0-9).
+  const uphone = (n) => `096${n}${String(stamp).slice(-6)}`;
   const photo = await sharp({ create: { width: 60, height: 40, channels: 3, background: "#6b8e23" } }).png().toBuffer();
   const pic = (name = "p.png") => ["images", photo, name, "image/png"];
   try {
@@ -153,7 +155,7 @@ function mailCatcher() {
     console.log("A seller's listing: review and the public site");
     const seller = client(base, "X-Frontier-Seller");
     const sreg = await seller("POST", "/api/seller/auth/register", {
-      name: "Grace Banda", business_name: "Banda Farm", phone: "0971000101", email: `pgrace${stamp}@test.zm`, province: "Lusaka", address: "Chongwe",
+      name: "Grace Banda", business_name: "Banda Farm", phone: uphone(1), email: `pgrace${stamp}@test.zm`, province: "Lusaka", address: "Chongwe",
       password: "Green#Pasture7", pickup_district: "Chongwe", pickup_address: "Farm 9", pickup_lat: -15.33, pickup_lng: 28.68,
     });
     ok(sreg.status === 201, "seller registers", sreg.body);
@@ -216,8 +218,13 @@ function mailCatcher() {
     // -------------------------------------------- a self-collection order, paid
     console.log("A self-collection order: payment, handover, receipt and payout");
     const buyer = client(base, "X-Frontier-Buyer");
-    const breg = await buyer("POST", "/api/buyer/auth/register", { full_name: "Mary Mwale", email: `pmary${stamp}@test.zm`, phone: "0961000101", password: "Blue#River42", accept_terms: true });
+    const breg = await buyer("POST", "/api/buyer/auth/register", { full_name: "Mary Mwale", email: `pmary${stamp}@test.zm`, phone: uphone(2), password: "Blue#River42", accept_terms: true });
     ok(breg.status === 201, "buyer registers", breg.body);
+    const phoneIn = await client(base, "X-Frontier-Buyer")("POST", "/api/buyer/auth/login", { phone: `+260 ${uphone(2).slice(1)}`, password: "Blue#River42" });
+    ok(phoneIn.status === 200, "the buyer signs in with their phone number (any format)", phoneIn.body);
+    ok((await client(base, "X-Frontier-Buyer")("POST", "/api/buyer/auth/login", { phone: uphone(2), password: "Wrong#Pass1" })).status === 401, "a wrong password with the phone number is refused");
+    const twicePhone = await client(base, "X-Frontier-Buyer")("POST", "/api/buyer/auth/register", { full_name: "Copy", email: `pcopy${stamp}@test.zm`, phone: uphone(2), password: "Blue#River42", accept_terms: true });
+    ok(twicePhone.status === 422 && twicePhone.body.errors.phone, "one buyer account per phone number", twicePhone.body);
     const items = [{ id: lid, qty: 3 }];
     const quote = await buyer("POST", "/api/checkout/quote", { items });
     ok(quote.status === 200 && Number(quote.body.data.total) === 15000, "the cart is priced from the server (3 × K 5,000)", quote.body);
@@ -245,6 +252,7 @@ function mailCatcher() {
     ok(JSON.stringify((await seller("GET", "/api/seller/orders")).body).includes(String(ord.id)), "the seller sees it in Orders");
     const earlyConfirm = await buyer("POST", `/api/buyer/orders/${ord.id}/confirm`, form({ method: "collected", agree: "1" }, [pic()]), { form: true });
     ok(earlyConfirm.status === 409, "the buyer can't confirm before the seller hands it over", earlyConfirm.body);
+    ok((await buyer("POST", `/api/buyer/orders/${ord.id}/review`, { stars: 5 })).status === 400, "the seller can't be reviewed before the buyer has the order");
     const sentNoPhoto = await seller("POST", `/api/seller/orders/${ord.id}/sent`, form({ method: "collected" }), { form: true });
     ok(sentNoPhoto.status === 422, "the seller's handover needs a photo", sentNoPhoto.body);
     const sent = await seller("POST", `/api/seller/orders/${ord.id}/sent`, form({ method: "collected", note: "Collected at the farm" }, [pic()]), { form: true });
@@ -253,6 +261,14 @@ function mailCatcher() {
     ok(earlyHand.status === 409, "the seller can't close it before the buyer confirms", earlyHand.body);
     const got = await buyer("POST", `/api/buyer/orders/${ord.id}/confirm`, form({ method: "collected", agree: "1", note: "All 3 in good health" }, [pic()]), { form: true });
     ok(got.status === 200, "the buyer confirms they received it", got.body);
+    const canReview = (await buyer("GET", `/api/buyer/orders/${ord.id}`)).body.data.seller_review;
+    ok(canReview && canReview.can === true, "then they can review the seller", canReview);
+    ok((await buyer("POST", `/api/buyer/orders/${ord.id}/review`, { stars: 9 })).status === 400, "stars are 1 to 5");
+    const rev = await buyer("POST", `/api/buyer/orders/${ord.id}/review`, { stars: 4, comment: "Healthy animals, easy collection" });
+    ok(rev.status === 200, "the buyer reviews the seller", rev.body);
+    ok((await buyer("POST", `/api/buyer/orders/${ord.id}/review`, { stars: 5 })).status === 400, "once per order");
+    const pubRev = await guest("GET", `/api/livestock/${lid}/reviews`);
+    ok(pubRev.status === 200 && pubRev.body.data.count >= 1 && pubRev.body.data.reviews[0].name === "Mary" && pubRev.body.data.reviews[0].stars === 4, "the review shows on the seller's listings, first name only", pubRev.body);
     const hand = await seller("POST", `/api/seller/orders/${ord.id}/handover`, {});
     ok(hand.status === 200, "the seller marks it handed over", hand.body);
     const owed = await admin("GET", "/api/admin/payouts");
@@ -322,7 +338,7 @@ function mailCatcher() {
     console.log("Profiles");
     const b2 = client(base, "X-Frontier-Buyer");
     await b2("POST", "/api/buyer/auth/login", { email: `pmary${stamp}@test.zm`, password: "New#Password55" });
-    const prof = await b2("PUT", "/api/buyer/me", { full_name: "Mary M. Mwale", email: `pmary${stamp}@test.zm`, phone: "0961000101" });
+    const prof = await b2("PUT", "/api/buyer/me", { full_name: "Mary M. Mwale", email: `pmary${stamp}@test.zm`, phone: uphone(2) });
     ok(prof.status === 200 && prof.body.data.full_name === "Mary M. Mwale", "the buyer updates their details", prof.body);
     const wrongOld = await b2("PATCH", "/api/buyer/me/password", { current_password: "nope", new_password: "Fresh#Pass77" });
     ok(wrongOld.status === 422 || wrongOld.status === 400 || wrongOld.status === 401, "changing the password needs the current one", wrongOld.body);

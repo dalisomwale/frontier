@@ -6,6 +6,7 @@
 const crypto = require("crypto");
 const express = require("express");
 const bcrypt = require("bcrypt");
+const phoneLogin = require("../lib/phone-login");
 const pool = require("../db");
 const { uploadImages, deleteImageFiles } = require("../middleware/upload");
 const { sendEmail, appUrl, recipients, resetEmailUnavailable, resetEmailFailed } = require("../services/mailer");
@@ -164,6 +165,7 @@ router.post("/auth/register", async (req, res, next) => {
     if (!errors.email && (await emailTaken(data.email))) {
       errors.email = "An account with this email already exists. Sign in instead.";
     }
+    if (!errors.phone && data.phone && (await phoneLogin.byPhone(pool, "sellers", data.phone, "id", "AND password_hash IS NOT NULL")).length) errors.phone = "This phone number already has a seller account. Sign in instead.";
     if (Object.keys(errors).length) throw validationError(errors);
 
     const hash = await bcrypt.hash(password, 12);
@@ -192,17 +194,24 @@ router.post("/auth/register", async (req, res, next) => {
 
 router.post("/auth/login", async (req, res, next) => {
   try {
+    // The app signs in with a phone number; the website with an email.
     const email = text(req.body.email, 255);
+    const phone = text(req.body.phone, 30);
     const password = typeof req.body.password === "string" ? req.body.password : "";
-    if (!email || !password) throw badRequest("Email and password are required.");
-    const [rows] = await pool.query(
-      "SELECT id, status, password_hash FROM sellers WHERE LOWER(email) = ? AND password_hash IS NOT NULL ORDER BY id LIMIT 1",
-      [email.toLowerCase()],
-    );
-    const seller = rows[0];
-    const valid = await bcrypt.compare(password, seller ? seller.password_hash : DUMMY_HASH);
-    if (!seller || !valid) {
-      return res.status(401).json({ success: false, message: "Incorrect email or password." });
+    if ((!email && !phone) || !password) throw badRequest(phone ? "Phone number and password are required." : "Email and password are required.");
+    let seller = null;
+    if (phone) {
+      seller = await phoneLogin.firstMatch(await phoneLogin.byPhone(pool, "sellers", phone, "id, status, password_hash", "AND password_hash IS NOT NULL"), password);
+    } else {
+      const [rows] = await pool.query(
+        "SELECT id, status, password_hash FROM sellers WHERE LOWER(email) = ? AND password_hash IS NOT NULL ORDER BY id LIMIT 1",
+        [email.toLowerCase()],
+      );
+      const valid = await bcrypt.compare(password, rows[0] ? rows[0].password_hash : DUMMY_HASH);
+      seller = rows[0] && valid ? rows[0] : null;
+    }
+    if (!seller) {
+      return res.status(401).json({ success: false, message: phone ? "Incorrect phone number or password." : "Incorrect email or password." });
     }
     if (seller.status === "inactive") {
       return res.status(403).json({ success: false, message: "This account has been suspended. Please contact Frontier." });
@@ -310,6 +319,9 @@ router.put("/me", requireSeller, async (req, res, next) => {
     const { errors, data } = profilePayload(req.body);
     if (!errors.email && (await emailTaken(data.email, req.seller.id))) {
       errors.email = "Another account already uses this email.";
+    }
+    if (!errors.phone && phoneLogin.phoneKey(data.phone) !== phoneLogin.phoneKey(req.seller.phone) && (await phoneLogin.taken(pool, "sellers", data.phone, req.seller.id, "AND password_hash IS NOT NULL"))) {
+      errors.phone = "Another seller account already uses this phone number.";
     }
     if (Object.keys(errors).length) throw validationError(errors);
     await pool.query(
@@ -1001,6 +1013,9 @@ router.post("/transport/:id/confirm", requireSeller, async (req, res, next) => {
     next(error);
   }
 });
+
+// The app's phones, for push notifications.
+router.use(require("../services/push").routes("seller", requireSeller, (req) => ({ id: req.seller.id })));
 
 router.get("/notifications", requireSeller, async (req, res, next) => {
   try {

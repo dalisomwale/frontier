@@ -16,7 +16,8 @@ export default function TabBar({ state, descriptors, emitter, navigateToTab, ins
     <View style={[st.bar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
       {state.routes.map((route: any, i: number) => {
         const { options } = descriptors[route.key];
-        if ((options as any).href === null) return null;
+        // Hidden tabs: Expo Router turns href: null into display "none".
+        if ((options as any).href === null || (options as any).tabBarItemStyle?.display === "none") return null;
         const focused = state.index === i;
         const color = focused ? C.ink : C.faint;
         const dot = (options as any).tabBarBadge;

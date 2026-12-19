@@ -6,6 +6,7 @@ export type Order = {
   received_at: string | null; pay_url: string | null; photos: any[]; delivery_option: "transport" | "collect" | null;
   transport: { id: number; reference: string; status: string; status_label: string; group: string; fee: number } | null;
   platform_rating: { rated: boolean; stars: number | null };
+  seller_review?: { can: boolean; stars: number | null };
 };
 
 export function statusText(o: Order) {
