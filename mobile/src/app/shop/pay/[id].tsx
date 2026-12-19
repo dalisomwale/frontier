@@ -28,14 +28,17 @@ export default function Pay() {
   const [dot, setDot] = useState(0);
   const opened = useRef(false);
 
+  const loaded = useRef(false);
   const load = useCallback(async () => {
     try {
       const { data } = await api("buyer", `/api/checkout/${p.id}?token=${encodeURIComponent(p.token)}`);
       setV(data);
+      loaded.current = true;
       if (!operator && data.operator_key) setOperator(data.operator_key);
       return data;
     } catch (e: any) {
-      setError(e.message);
+    // A refresh that fails keeps what's shown; only a first load shows the error.
+      if (!loaded.current) setError(e.message);
       return null;
     }
   }, [p.id, p.token]); // eslint-disable-line react-hooks/exhaustive-deps

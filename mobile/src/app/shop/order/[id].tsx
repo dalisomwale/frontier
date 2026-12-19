@@ -4,7 +4,7 @@
 // (shown on their listings). With delivery: the driver, vehicle type and
 // delivery amount appear as soon as a driver accepts (the page checks again
 // every few seconds while the delivery is under way).
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { Star } from "lucide-react-native";
@@ -30,15 +30,18 @@ export default function OrderTracking() {
   const [done, setDone] = useState("");
   const [rating, setRating] = useState<any>(null); // can the buyer rate this purchase?
 
+  const loaded = useRef(false);
   const load = useCallback(async () => {
-    setError("");
     try {
       const { data } = await api<Order>("buyer", `/api/buyer/orders/${id}`);
       setO(data);
+      if (!loaded.current) setError("");
+      loaded.current = true;
       if (data.transport) setD((await api("buyer", `/api/buyer/deliveries/${data.transport.id}`)).data);
       if (data.checkout_id) api("buyer", `/api/buyer/checkouts/${data.checkout_id}/rating`).then((r) => setRating(r.data)).catch(() => null);
     } catch (e: any) {
-      setError(e.message);
+    // A refresh that fails keeps what's shown; only a first load shows the error.
+      if (!loaded.current) setError(e.message);
     }
   }, [id]);
 

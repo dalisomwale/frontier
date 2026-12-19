@@ -37,6 +37,42 @@ type Options = {
   signal?: AbortSignal;
 };
 
+// Phone networks drop a connection now and then (a reused connection the
+// network has closed, a switch between Wi-Fi and data, the server
+// restarting): one failure is not "no internet". Reading (GET) is tried up
+// to three times before giving up. A send (POST...) is not repeated, so an
+// order or payment can't go through twice. A request that hangs is given up
+// after a while instead of spinning forever.
+const WAIT_MS = 20_000;
+const UPLOAD_WAIT_MS = 120_000;
+const RETRY_AFTER_MS = [700, 2000];
+// The server restarting (an update): the web server answers for it.
+const RESTARTING = [502, 503, 504];
+const OFFLINE = "Couldn't connect to Frontier. Please try again.";
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+async function send(url: string, init: RequestInit, signal: AbortSignal | undefined, upload: boolean): Promise<Response> {
+  const reading = !init.method || init.method === "GET";
+  for (let attempt = 0; ; attempt++) {
+    const more = reading && attempt < RETRY_AFTER_MS.length;
+    const timer = new AbortController();
+    const stop = () => timer.abort();
+    signal?.addEventListener("abort", stop);
+    const t = setTimeout(stop, upload ? UPLOAD_WAIT_MS : WAIT_MS);
+    try {
+      const res = await fetch(url, { ...init, signal: timer.signal });
+      if (!more || !RESTARTING.includes(res.status)) return res;
+    } catch (e) {
+      if (signal?.aborted) throw e;
+      if (!more) throw new ApiError(OFFLINE, 0);
+    } finally {
+      clearTimeout(t);
+      signal?.removeEventListener("abort", stop);
+    }
+    await sleep(RETRY_AFTER_MS[attempt]);
+  }
+}
+
 export async function api<T = any>(role: Role | null, path: string, opts: Options = {}): Promise<{ data: T; message?: string; [k: string]: any }> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (role) headers[HEADER[role]] = "1";
@@ -48,18 +84,8 @@ export async function api<T = any>(role: Role | null, path: string, opts: Option
       body = JSON.stringify(opts.body);
     }
   }
-  let res: Response;
-  try {
-    res = await fetch(`${API_URL}${path}`, {
-      method: opts.method || (body ? "POST" : "GET"),
-      headers,
-      body,
-      credentials: "include",
-      signal: opts.signal,
-    });
-  } catch {
-    throw new ApiError("Can't reach Frontier. Check your internet connection and try again.", 0);
-  }
+  const method = opts.method || (body ? "POST" : "GET");
+  const res = await send(`${API_URL}${path}`, { method, headers, body, credentials: "include" }, opts.signal, Boolean(opts.form));
   let json: any = null;
   try {
     json = await res.json();

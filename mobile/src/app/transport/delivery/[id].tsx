@@ -36,8 +36,15 @@ export default function Delivery() {
   const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
   const lastSent = useRef(0);
 
+  const loaded = useRef(false);
   const load = useCallback(async () => {
-    try { setD((await api("transport", `/api/transport/bookings/${id}`)).data); } catch (e: any) { setError(e.message); }
+    try {
+      setD((await api("transport", `/api/transport/bookings/${id}`)).data);
+      loaded.current = true;
+    } catch (e: any) {
+      // A refresh that fails keeps what's shown; only a first load shows the error.
+      if (!loaded.current) setError(e.message);
+    }
   }, [id]);
   useFocusEffect(useCallback(() => {
     load();
@@ -170,7 +177,6 @@ export default function Delivery() {
 
           {error ? <ErrorNote message={error} /> : null}
           {d.on_hold ? <Note tone="warn">Frontier has put this delivery on hold. Wait for their call.</Note> : null}
-          {sharing === "on" ? <Note tone="good">Sharing your location with Frontier and the buyer while this screen is open.</Note> : null}
           {sharing === "denied" ? <Note tone="warn">Allow location access so Frontier and the buyer can follow the delivery.</Note> : null}
 
           {/* The next step */}

@@ -1,5 +1,5 @@
-// Transport 03 Collection record: photos of the goods, how many of each
-// order were handed over (with ear tags or other IDs), how they looked.
+// Transport 03 Collection record: photos of the goods and how they looked.
+// Each order counts as handed over in full ("Fewer handed over" says if not).
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import * as Location from "expo-location";
@@ -15,8 +15,6 @@ export default function Collection() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [d, setD] = useState<any>(null);
   const [photos, setPhotos] = useState<Photo[]>([]);
-  const [qty, setQty] = useState<Record<number, string>>({});
-  const [ids, setIds] = useState<Record<number, string>>({});
   const [comment, setComment] = useState("ok");
   const [details, setDetails] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -34,8 +32,7 @@ export default function Collection() {
     try {
       const form = new FormData();
       for (const o of (d.orders || []).filter((x: any) => !x.cancelled)) {
-        form.append(`qty_${o.id}`, qty[o.id] ?? String(o.quantity));
-        if (ids[o.id]) form.append(`id_${o.id}`, ids[o.id].trim());
+        form.append(`qty_${o.id}`, String(o.quantity));
       }
       form.append("comment", comment);
       if (comment !== "ok") form.append("details", details.trim());
@@ -62,19 +59,7 @@ export default function Collection() {
     <Screen back="back" title="Collection record" subtitle={`${d.pickup?.district || ""} · ${d.cargo_summary || ""}`} footer={<Button title="Collected" onPress={submit} loading={busy} />}>
       {message ? <ErrorNote message={message} /> : null}
       <PhotoSlots photos={photos} onChange={setPhotos} error={errors.images} />
-      <View style={{ marginTop: S.lg }}>
-        {(d.orders || []).filter((o: any) => !o.cancelled).map((o: any) => (
-          <View key={o.id} style={{ marginBottom: S.sm }}>
-            <Label style={{ marginBottom: 6 }}>{o.title}: ordered {o.units}</Label>
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              <Field placeholder="How many" value={qty[o.id] ?? String(o.quantity)} onChangeText={(v) => setQty((q) => ({ ...q, [o.id]: v.replace(/\D/g, "") }))}
-                keyboardType="number-pad" error={errors[`qty_${o.id}`]} box={{ width: 110 }} />
-              <Field placeholder="Ear tags / IDs (optional)" value={ids[o.id] || ""} onChangeText={(v) => setIds((x) => ({ ...x, [o.id]: v }))} box={{ flex: 1 }} />
-            </View>
-          </View>
-        ))}
-      </View>
-      <Label style={{ marginTop: S.sm, marginBottom: 8 }}>How were the goods?</Label>
+      <Label style={{ marginTop: S.lg, marginBottom: 8 }}>How were the goods?</Label>
       <Options options={COMMENTS.slice(0, 2)} value={comment} onChange={setComment} />
       <View style={{ height: 8 }} />
       <Options options={COMMENTS.slice(2)} value={comment} onChange={setComment} />

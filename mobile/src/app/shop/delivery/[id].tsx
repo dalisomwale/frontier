@@ -1,6 +1,6 @@
 // 16 Follow your delivery: the route on a map, when it arrives, who is
 // bringing it (call them), and the delivery code to give the driver.
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -18,12 +18,15 @@ export default function FollowDelivery() {
   const [d, setD] = useState<any>(null);
   const [error, setError] = useState("");
 
+  const loaded = useRef(false);
   const load = useCallback(async () => {
     try {
       setD((await api("buyer", `/api/buyer/deliveries/${id}`)).data);
+      loaded.current = true;
       setError("");
     } catch (e: any) {
-      setError(e.message);
+    // A refresh that fails keeps what's shown; only a first load shows the error.
+      if (!loaded.current) setError(e.message);
     }
   }, [id]);
 
