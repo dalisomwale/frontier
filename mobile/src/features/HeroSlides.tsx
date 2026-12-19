@@ -26,15 +26,15 @@ const PHOTOS = {
 
 const BASE: Record<Kind, Flyer[]> = {
   livestock: [
-    { key: "l1", image: PHOTOS.herd, kicker: "LIVESTOCK", title: "Healthy livestock, straight from the farm", text: "Cattle, goats, pigs and poultry from farmers across Zambia." },
+    { key: "l1", image: PHOTOS.herd, kicker: "LIVESTOCK", title: "Healthy livestock, straight from the farm", text: "From farmers across Zambia." },
     { key: "l2", image: PHOTOS.heifer, kicker: "LIVESTOCK", title: "Build your herd with confidence", text: "Browse by animal, purpose, breed and province." },
-    { key: "l3", image: PHOTOS.poultry, kicker: "LIVESTOCK", title: "Pigs and poultry, ready to go", text: "Book delivery to your door at checkout." },
+    { key: "l3", image: PHOTOS.herd, kicker: "DELIVERY", title: "Delivered to your door", text: "Book a vehicle at checkout and follow it on the way." },
   ],
   feed: [
-    { key: "f1", image: PHOTOS.feed, kicker: "FEED", title: "Feed that keeps your animals thriving", text: "Dairy, beef, pig, poultry and fish feed." },
+    { key: "f1", image: PHOTOS.feed, kicker: "FEED", title: "Feed that keeps your animals thriving", text: "For cattle, pigs, poultry, fish and more." },
   ],
   supplies: [
-    { key: "s1", image: PHOTOS.feed, kicker: "FARM SUPPLIES", title: "Everything your farm needs", text: "Feed, manure, compost and equipment in one place." },
+    { key: "s1", image: PHOTOS.feed, kicker: "FARM SUPPLIES", title: "Everything your farm needs", text: "Feed, compost and farm supplies in one place." },
   ],
   pets: [
     { key: "p1", image: PHOTOS.pets, kicker: "PETS", title: "Find a new friend for the family", text: "Pets from sellers across Zambia." },
