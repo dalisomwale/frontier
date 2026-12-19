@@ -8,7 +8,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { MapPin } from "lucide-react-native";
 import { api, ApiError, fileUrl } from "@/lib/api";
-import { setMode, useBooking } from "@/lib/booking";
+import { setBookingItems, setMode, useBooking } from "@/lib/booking";
 import { Line, Quote, useCart } from "@/lib/cart";
 import { kwacha } from "@/lib/format";
 import { useSession } from "@/lib/session";
@@ -88,7 +88,12 @@ export default function Checkout() {
   const chooseDelivery = (v: "transport" | "collect") => {
     if (v === "collect") return setMode("collect");
     if (booking) setMode("transport");
-    else router.push("/shop/book-delivery");
+    else openBooking();
+  };
+  // The delivery page prices the delivery for these items as soon as a point is chosen.
+  const openBooking = () => {
+    setBookingItems(lines);
+    router.push("/shop/book-delivery");
   };
   const destError = ["dest_province", "dest_district", "dest_address", "dest_point", "dest_notes", "contact_name", "contact_phone"].map((k) => errors[k]).find(Boolean);
 
@@ -155,16 +160,23 @@ export default function Checkout() {
             <Text style={st.itemPrice}>{kwacha(it.line_total)}</Text>
           </View>
         ))}
+        <View style={st.summary}>
+          <View style={st.sumRow}><Text style={st.sumKey}>Items</Text><Text style={st.sumVal}>{kwacha(q.total)}</Text></View>
+          {delivery === "transport" ? (
+            <View style={st.sumRow}><Text style={st.sumKey}>Delivery</Text><Text style={st.sumVal}>{transportFee ? kwacha(transportFee) : "—"}</Text></View>
+          ) : null}
+          <View style={[st.sumRow, st.sumTotal]}><Text style={st.totalKey}>Total</Text><Text style={st.totalBig}>{kwacha(total)}</Text></View>
+        </View>
       </Step>
 
-      <Step n={2} title="Delivery" hint="Have it delivered, or collect it yourself">
+      <Step n={2} title="Delivery and/or collection" hint="Have it delivered, or collect it yourself">
         <Options<"transport" | "collect"> options={q.transport.offered ? [["transport", "Book Delivery"], ["collect", "Self collection"]] : [["collect", "Self collection"]]} value={delivery} onChange={chooseDelivery} />
         {!q.transport.offered ? <Small style={{ marginTop: 6 }}>{q.transport.reason || "Delivery isn't available right now."}</Small> : null}
         {errors.delivery_option ? <Small style={st.err}>{errors.delivery_option}</Small> : null}
 
         {delivery === "transport" && booking ? (
           <View style={{ marginTop: S.md }}>
-            <Pressable onPress={() => router.push("/shop/book-delivery")} accessibilityRole="button" accessibilityLabel="Change the delivery" style={[st.dest, destError ? { borderColor: C.redText } : null]}>
+            <Pressable onPress={openBooking} accessibilityRole="button" accessibilityLabel="Change the delivery" style={[st.dest, destError ? { borderColor: C.redText } : null]}>
               <View style={st.destIcon}><MapPin size={18} color={C.green} /></View>
               <View style={{ flex: 1 }}>
                 <Text style={st.itemTitle} numberOfLines={1}>{booking.address}</Text>
@@ -215,13 +227,6 @@ export default function Checkout() {
         {errors.phone ? <Small style={st.err}>{errors.phone}</Small> : null}
       </Step>
 
-      <View style={st.summary}>
-        <View style={st.sumRow}><Text style={st.sumKey}>Items</Text><Text style={st.sumVal}>{kwacha(q.total)}</Text></View>
-        {delivery === "transport" ? (
-          <View style={st.sumRow}><Text style={st.sumKey}>Delivery</Text><Text style={st.sumVal}>{transportFee ? kwacha(transportFee) : "—"}</Text></View>
-        ) : null}
-        <View style={[st.sumRow, st.sumTotal]}><Text style={st.totalKey}>Total</Text><Text style={st.totalBig}>{kwacha(total)}</Text></View>
-      </View>
     </Screen>
   );
 }
@@ -256,13 +261,13 @@ const st = StyleSheet.create({
   itemPrice: { fontFamily: F.bold, fontSize: 14, color: C.ink },
   sub: { fontFamily: F.semibold, fontSize: 13, color: C.muted, marginBottom: 8 },
   err: { color: C.redText, marginTop: 4 },
-  summary: { marginTop: S.xl, backgroundColor: C.fill, borderRadius: 20, padding: S.lg, gap: 8 },
+  summary: { marginTop: S.md, backgroundColor: C.fill, borderRadius: 14, padding: S.md, gap: 6 },
   sumRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
   sumKey: { fontFamily: F.regular, fontSize: 14, color: C.muted },
   sumVal: { fontFamily: F.semibold, fontSize: 14, color: C.ink },
   sumTotal: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border, paddingTop: 10, marginTop: 2 },
   totalKey: { fontFamily: F.bold, fontSize: 16, color: C.ink },
-  totalBig: { fontFamily: F.heavy, fontSize: 24, color: C.green },
+  totalBig: { fontFamily: F.heavy, fontSize: 21, color: C.green },
   size: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderColor: C.border, backgroundColor: "#fff", borderRadius: 16, paddingHorizontal: 12, height: 74, marginBottom: 8, overflow: "hidden" },
   sizeOn: { borderWidth: 0 },
   dest: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderColor: C.border, backgroundColor: C.page, borderRadius: 16, padding: 12, marginBottom: S.sm },

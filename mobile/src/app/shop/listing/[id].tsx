@@ -7,7 +7,7 @@ import { Dimensions, FlatList, Pressable, ScrollView, StyleSheet, Text, View } f
 import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
-import { BadgeCheck, ChevronLeft, MessageSquare, Minus, Plus, ShoppingCart, Star } from "lucide-react-native";
+import { Check, ChevronLeft, MessageSquare, Minus, Plus, ShoppingCart, Star } from "lucide-react-native";
 import { api, ApiError, fileUrl } from "@/lib/api";
 import { useCart } from "@/lib/cart";
 import { kwacha, shortDate, unitLabel } from "@/lib/format";
@@ -105,7 +105,7 @@ export default function Listing() {
             <View style={st.topRight}>
               {verified ? (
                 <View style={st.verified} accessibilityLabel="Verified by Frontier">
-                  <BadgeCheck size={16} color={C.green} />
+                  <View style={st.vtick}><Check size={11} color="#fff" strokeWidth={3.4} /></View>
                   <Text style={st.verifiedText}>Verified</Text>
                 </View>
               ) : null}
@@ -235,6 +235,7 @@ const st = StyleSheet.create({
   pdot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.55)" },
   topRight: { flexDirection: "row", alignItems: "center", gap: S.sm },
   verified: { flexDirection: "row", gap: 5, alignItems: "center", backgroundColor: "#fff", borderRadius: R.pill, paddingHorizontal: 12, height: 34 },
+  vtick: { width: 18, height: 18, borderRadius: 9, backgroundColor: C.green, alignItems: "center", justifyContent: "center" },
   verifiedText: { fontFamily: F.bold, fontSize: 12.5, color: C.green },
   title: { fontFamily: F.heavy, fontSize: 22, lineHeight: 27, color: C.ink },
   priceRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6, marginTop: 6 },

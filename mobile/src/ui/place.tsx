@@ -1,9 +1,9 @@
 // Shared by the map pickers: search a place by name, and use the phone's
 // own position. Both give a point in Zambia.
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, View } from "react-native";
+import { ActivityIndicator, Keyboard, Pressable, TextInput, View } from "react-native";
 import * as Location from "expo-location";
-import { LocateFixed, MapPin } from "lucide-react-native";
+import { MapPin, Search, X } from "lucide-react-native";
 import { api } from "@/lib/api";
 import { Field, Small, Txt } from "./kit";
 import { C, F } from "./theme";
@@ -26,7 +26,11 @@ const newSession = () => `s${Date.now().toString(36)}${Math.random().toString(36
 // Suggestions while typing, near the map's pin (focus). When the quick
 // suggestions find nothing, a deeper search runs once the typing pauses,
 // in the district and province of the form (near).
-export function PlaceSearch({ near, focus, onPick }: { near?: string; focus?: Point | null; onPick: (p: Point, label: string) => void }) {
+// compact: the slim bar over a full-screen map; onFocusChange tells it when
+// the person is typing (the map's sheet steps aside for the results).
+export function PlaceSearch({ near, focus, onPick, compact, onFocusChange }: {
+  near?: string; focus?: Point | null; onPick: (p: Point, label: string) => void; compact?: boolean; onFocusChange?: (typing: boolean) => void;
+}) {
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const [found, setFound] = useState<Found[]>([]);
@@ -68,6 +72,9 @@ export function PlaceSearch({ near, focus, onPick }: { near?: string; focus?: Po
 
   const pick = async (r: Found) => {
     const label = r.name || r.label;
+    // Chosen: the keyboard goes, so the map shows.
+    Keyboard.dismiss();
+    onFocusChange?.(false);
     seq.current++;
     setQ("");
     setFound([]);
@@ -90,11 +97,31 @@ export function PlaceSearch({ near, focus, onPick }: { near?: string; focus?: Po
   const done = q.trim().length >= 3 && !busy;
   return (
     <View>
-      <Field placeholder="Search a place, e.g. Kabulonga" value={q} onChangeText={type} autoCorrect={false} accessibilityLabel="Search a place" />
+      {compact ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, height: 44, paddingHorizontal: 12 }}>
+          <Search size={17} color={C.muted} />
+          <TextInput
+            placeholder="Search a place, e.g. Kabulonga"
+            placeholderTextColor={C.faint}
+            value={q}
+            onChangeText={type}
+            autoCorrect={false}
+            accessibilityLabel="Search a place"
+            returnKeyType="search"
+            onFocus={() => onFocusChange?.(true)}
+            onBlur={() => onFocusChange?.(false)}
+            onSubmitEditing={() => { if (found[0]) pick(found[0]); }}
+            style={{ flex: 1, height: "100%", fontFamily: F.regular, fontSize: 14.5, color: C.ink }}
+          />
+          {q ? <Pressable onPress={() => type("")} hitSlop={8} accessibilityLabel="Clear search"><X size={15} color={C.muted} /></Pressable> : null}
+        </View>
+      ) : (
+        <Field placeholder="Search a place, e.g. Kabulonga" value={q} onChangeText={type} autoCorrect={false} accessibilityLabel="Search a place" />
+      )}
       {busy ? <ActivityIndicator color={C.green} style={{ marginVertical: 6 }} /> : null}
       {found.map((r, i) => (
         <Pressable key={`${r.place_id || `${r.lat},${r.lng}`},${i}`} onPress={() => pick(r)}
-          accessibilityRole="button" style={{ flexDirection: "row", gap: 10, alignItems: "center", paddingVertical: 9 }}>
+          accessibilityRole="button" style={{ flexDirection: "row", gap: 10, alignItems: "center", paddingVertical: 9, paddingHorizontal: compact ? 12 : 0 }}>
           <MapPin size={16} color={C.green} />
           <View style={{ flex: 1 }}>
             <Txt style={{ fontSize: 14, fontFamily: F.semibold }} numberOfLines={1}>{r.name || r.label}</Txt>
@@ -102,7 +129,7 @@ export function PlaceSearch({ near, focus, onPick }: { near?: string; focus?: Po
           </View>
         </Pressable>
       ))}
-      {done && !found.length ? <Small style={{ marginBottom: 6 }}>No places found. Use your position or place the pin by hand.</Small> : null}
+      {done && !found.length ? <Small style={{ marginBottom: 6, paddingHorizontal: compact ? 12 : 0, paddingBottom: compact ? 6 : 0 }}>No places found. Use your position or place the pin by hand.</Small> : null}
     </View>
   );
 }
@@ -126,7 +153,7 @@ export function MyLocationButton({ onPoint, onError }: { onPoint: (p: Point) => 
       }}
       style={{ flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start", backgroundColor: "#fff", borderRadius: 999, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, height: 38 }}
     >
-      {busy ? <ActivityIndicator size="small" color={C.green} /> : <LocateFixed size={16} color={C.green} />}
+      {busy ? <ActivityIndicator size="small" color={C.green} /> : <MapPin size={16} color={C.green} />}
       <Txt style={{ fontFamily: F.bold, fontSize: 13.5, color: C.green }}>My location</Txt>
     </Pressable>
   );

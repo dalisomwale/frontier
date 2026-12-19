@@ -7,9 +7,9 @@ import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { LayoutGrid, PawPrint, Search, SlidersHorizontal, Sprout, Wrench, X } from "lucide-react-native";
+import { LayoutGrid, Search, SlidersHorizontal, X } from "lucide-react-native";
 import { api, fileUrl } from "@/lib/api";
-import { CowIcon } from "@/ui/Illustrations";
+import { KindArt } from "@/ui/Illustrations";
 import { CartButton, ListingCard, ListingItem } from "@/ui/ListingCard";
 import { Empty, ErrorNote, Loading, Wash } from "@/ui/kit";
 import { C, F, R, S } from "@/ui/theme";
@@ -22,7 +22,12 @@ const HERO: Record<Kind, string> = {
   supplies: "Everything your farm needs",
   pets: "Find a new friend for the family",
 };
-const KIND_ICON = { livestock: CowIcon, feed: Sprout, supplies: Wrench, pets: PawPrint } as const;
+const KIND_TINT: Record<Kind, { bg: string; on: string }> = {
+  livestock: { bg: "#EEF6E6", on: "#CFE8B4" },
+  feed: { bg: "#FDF6E3", on: "#F8E3A8" },
+  supplies: { bg: "#EAF4F0", on: "#C4E3D6" },
+  pets: { bg: "#FBEFF3", on: "#F5CFDB" },
+};
 
 type Item = ListingItem & { quantity: number };
 type Animal = { id: number; name: string; kind: string | null; image_path: string | null; cover_image: string | null };
@@ -104,33 +109,36 @@ export default function Home() {
         <CartButton />
       </View>
 
-      {/* Hero: what Frontier is, the search, and the four kinds of goods. */}
+      <View style={st.search}>
+        <Search size={18} color={C.greyText} />
+        <TextInput value={q} onChangeText={setQ} placeholder={`Search ${KINDS.find(([k]) => k === kind)?.[1].toLowerCase()}`} placeholderTextColor={C.faint} style={st.searchInput} returnKeyType="search" accessibilityLabel="Search listings" autoCorrect={false} />
+        {q ? <Pressable onPress={() => setQ("")} accessibilityLabel="Clear search" hitSlop={8}><X size={16} color={C.muted} /></Pressable> : null}
+        <Pressable onPress={openFilters} accessibilityRole="button" accessibilityLabel={filtered ? "Filters (on)" : "Filters"} hitSlop={6} style={st.filterBtn}>
+          <SlidersHorizontal size={16} color="#fff" />
+          {filtered ? <View style={st.filterDot} /> : null}
+        </Pressable>
+      </View>
+
+      {/* Hero: what Frontier is. */}
       <View style={st.hero}>
         <Image source={require("../../../../assets/herd.webp")} style={StyleSheet.absoluteFill} contentFit="cover" accessibilityIgnoresInvertColors />
-        <LinearGradient colors={["rgba(10,40,20,0.92)", "rgba(20,83,45,0.72)", "rgba(77,124,15,0.55)"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={["rgba(10,40,20,0.9)", "rgba(20,83,45,0.6)", "rgba(20,83,45,0.05)"]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={StyleSheet.absoluteFill} />
         <Text style={st.heroKicker}>{"ZAMBIA'S FARM MARKET"}</Text>
         <Text style={st.heroTitle}>{HERO[kind]}</Text>
-        <View style={st.search}>
-          <Search size={19} color={C.greyText} />
-          <TextInput value={q} onChangeText={setQ} placeholder={`Search ${KINDS.find(([k]) => k === kind)?.[1].toLowerCase()}`} placeholderTextColor={C.faint} style={st.searchInput} returnKeyType="search" accessibilityLabel="Search listings" autoCorrect={false} />
-          {q ? <Pressable onPress={() => setQ("")} accessibilityLabel="Clear search" hitSlop={8}><X size={16} color={C.muted} /></Pressable> : null}
-          <Pressable onPress={openFilters} accessibilityRole="button" accessibilityLabel={filtered ? "Filters (on)" : "Filters"} hitSlop={6} style={st.filterBtn}>
-            <SlidersHorizontal size={17} color="#fff" />
-            {filtered ? <View style={st.filterDot} /> : null}
-          </Pressable>
-        </View>
-        <View style={st.kinds}>
-          {KINDS.map(([k, label]) => {
-            const Icon = KIND_ICON[k];
-            const on = k === kind;
-            return (
-              <Pressable key={k} onPress={() => setKind(k)} style={st.kind} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label}>
-                <View style={[st.kindIcon, on && st.kindIconOn]}><Icon size={20} color={on ? C.green : "#fff"} /></View>
-                <Text style={[st.kindText, on && { color: "#fff", fontFamily: F.bold }]}>{label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+      </View>
+
+      {/* The four kinds of goods, as picture cards. */}
+      <View style={st.kinds}>
+        {KINDS.map(([k, label]) => {
+          const on = k === kind;
+          return (
+            <Pressable key={k} onPress={() => setKind(k)} style={({ pressed }) => [st.kind, { backgroundColor: on ? KIND_TINT[k].on : KIND_TINT[k].bg }, pressed && { opacity: 0.85 }]}
+              accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label}>
+              <KindArt kind={k} size={46} />
+              <Text style={[st.kindText, on && { color: C.ink, fontFamily: F.bold }]}>{label}</Text>
+            </Pressable>
+          );
+        })}
       </View>
 
       {cats.length ? (
@@ -197,22 +205,20 @@ const st = StyleSheet.create({
   logo: { width: 42, height: 42, borderRadius: 21, backgroundColor: "#fff" },
   word: { fontFamily: F.heavy, fontSize: 21, lineHeight: 23, color: C.greenDark, letterSpacing: -0.3 },
   wordSub: { fontFamily: F.bold, fontSize: 9.5, letterSpacing: 2.6, color: C.lime, marginTop: 1 },
-  hero: { marginTop: S.lg, borderRadius: 26, overflow: "hidden", padding: S.xl, paddingBottom: S.lg, backgroundColor: C.greenDark },
-  heroKicker: { fontFamily: F.bold, fontSize: 10.5, letterSpacing: 1.8, color: "#D9F99D" },
-  heroTitle: { fontFamily: F.heavy, fontSize: 25, lineHeight: 29, color: "#fff", marginTop: 6, maxWidth: 290 },
-  search: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#fff", borderRadius: R.pill, paddingLeft: 16, paddingRight: 5, height: 50, marginTop: S.lg },
-  searchInput: { flex: 1, fontFamily: F.regular, fontSize: 15, color: C.ink, height: "100%" },
-  filterBtn: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: C.green },
+  search: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: C.fill, borderRadius: R.pill, paddingLeft: 16, paddingRight: 4, height: 46, marginTop: S.lg },
+  searchInput: { flex: 1, fontFamily: F.regular, fontSize: 14.5, color: C.ink, height: "100%" },
+  filterBtn: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: C.green },
   filterDot: { position: "absolute", top: 6, right: 7, width: 8, height: 8, borderRadius: 4, backgroundColor: "#FDE047" },
-  kinds: { flexDirection: "row", justifyContent: "space-between", marginTop: S.lg },
-  kind: { alignItems: "center", gap: 6, flex: 1 },
-  kindIcon: { width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.16)", borderWidth: 1, borderColor: "rgba(255,255,255,0.22)" },
-  kindIconOn: { backgroundColor: "#FDE047", borderColor: "#FDE047" },
-  kindText: { fontFamily: F.medium, fontSize: 12, color: "rgba(255,255,255,0.85)" },
+  hero: { marginTop: S.md, borderRadius: 22, overflow: "hidden", paddingHorizontal: S.xl, paddingVertical: S.lg, backgroundColor: C.greenDark, minHeight: 118, justifyContent: "center" },
+  heroKicker: { fontFamily: F.bold, fontSize: 10, letterSpacing: 1.8, color: "#D9F99D" },
+  heroTitle: { fontFamily: F.heavy, fontSize: 21, lineHeight: 25, color: "#fff", marginTop: 6, maxWidth: 230 },
+  kinds: { flexDirection: "row", gap: 10, marginTop: S.lg },
+  kind: { flex: 1, alignItems: "center", borderRadius: 20, paddingTop: 10, paddingBottom: 10, gap: 4 },
+  kindText: { fontFamily: F.semibold, fontSize: 12, color: C.text },
   section: { fontFamily: F.heavy, fontSize: 19, color: C.ink },
   cat: { alignItems: "center", width: 70, gap: 6 },
-  catImg: { width: 62, height: 62, borderRadius: 31, backgroundColor: C.fill, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "transparent", overflow: "hidden" },
-  catImgOn: { borderColor: C.green },
+  catImg: { width: 62, height: 62, borderRadius: 31, backgroundColor: C.fill, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  catImgOn: { backgroundColor: C.greenSoft, opacity: 1 },
   catPhoto: { width: "100%", height: "100%" },
   catText: { fontFamily: F.medium, fontSize: 12, color: C.text },
   listHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: S.xl, marginBottom: S.md },

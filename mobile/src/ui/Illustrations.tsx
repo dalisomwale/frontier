@@ -201,3 +201,57 @@ export function CowIcon({ size = 24, color = C.green, strokeWidth = 2 }: { size?
     </Svg>
   );
 }
+
+// Small cartoon pictures for the four kinds of goods on Home.
+export function KindArt({ kind, size = 56 }: { kind: "livestock" | "feed" | "supplies" | "pets"; size?: number }) {
+  const s = 2.4;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 64 64">
+      {kind === "livestock" ? (
+        <G>
+          <Path d="M22 17 q-5 -8 1 -11" stroke={INK} strokeWidth={s} fill="none" strokeLinecap="round" />
+          <Path d="M42 17 q5 -8 -1 -11" stroke={INK} strokeWidth={s} fill="none" strokeLinecap="round" />
+          <Path d="M18 22 q-10 -4 -12 3 q6 5 13 3 z" fill="#fff" stroke={INK} strokeWidth={s} strokeLinejoin="round" />
+          <Path d="M46 22 q10 -4 12 3 q-6 5 -13 3 z" fill="#fff" stroke={INK} strokeWidth={s} strokeLinejoin="round" />
+          <Rect x={17} y={14} width={30} height={32} rx={14} fill="#fff" stroke={INK} strokeWidth={s} />
+          <Path d="M32 14 q8 7 0 15 q-8 -7 0 -15 z" fill={INK} />
+          <Circle cx={25} cy={30} r={2.6} fill={INK} />
+          <Circle cx={39} cy={30} r={2.6} fill={INK} />
+          <Rect x={15} y={36} width={34} height={20} rx={10} fill="#F9C6B6" stroke={INK} strokeWidth={s} />
+          <Ellipse cx={25} cy={45} rx={2.3} ry={3} fill={INK} />
+          <Ellipse cx={39} cy={45} rx={2.3} ry={3} fill={INK} />
+        </G>
+      ) : kind === "feed" ? (
+        <G>
+          <Path d="M17 24 q-5 18 -1 32 h32 q4 -14 -1 -32 z" fill="#EBCB8B" stroke={INK} strokeWidth={s} strokeLinejoin="round" />
+          <Path d="M19 24 q13 -9 26 0" fill="#EBCB8B" stroke={INK} strokeWidth={s} />
+          <Rect x={23} y={16} width={18} height={7} rx={3.5} fill="#B7844F" stroke={INK} strokeWidth={s} />
+          <Circle cx={32} cy={41} r={9} fill="#fff" />
+          <Path d="M32 48 V34 M32 38 l-4 -3 M32 38 l4 -3 M32 43 l-4 -3 M32 43 l4 -3" stroke={C.green} strokeWidth={2.2} strokeLinecap="round" />
+          <Circle cx={10} cy={54} r={2} fill="#D4A017" /><Circle cx={54} cy={52} r={2} fill="#D4A017" /><Circle cx={57} cy={46} r={1.6} fill="#D4A017" />
+        </G>
+      ) : kind === "supplies" ? (
+        <G>
+          <Path d="M44 8 L30 40" stroke="#B7844F" strokeWidth={4} strokeLinecap="round" />
+          <Path d="M27 38 l8 4 l-4 12 q-6 3 -10 -2 z" fill="#C9D1CA" stroke={INK} strokeWidth={s} strokeLinejoin="round" />
+          <Path d="M40 6 h8" stroke={INK} strokeWidth={s} strokeLinecap="round" />
+          <Path d="M32 32 h22 l-3 24 h-16 z" fill={C.green} stroke={INK} strokeWidth={s} strokeLinejoin="round" />
+          <Path d="M34 32 q9 -12 18 0" stroke={INK} strokeWidth={s} fill="none" />
+          <Path d="M35 39 h16" stroke="#fff" strokeWidth={2} opacity={0.6} strokeLinecap="round" />
+        </G>
+      ) : (
+        <G>
+          <Path d="M14 18 q-8 4 -4 22 q6 2 10 -6 z" fill="#9A5B2E" stroke={INK} strokeWidth={s} strokeLinejoin="round" />
+          <Path d="M50 18 q8 4 4 22 q-6 2 -10 -6 z" fill="#9A5B2E" stroke={INK} strokeWidth={s} strokeLinejoin="round" />
+          <Rect x={15} y={14} width={34} height={36} rx={16} fill="#E8B27A" stroke={INK} strokeWidth={s} />
+          <Ellipse cx={32} cy={41} rx={11} ry={8} fill="#FFF3E2" />
+          <Circle cx={25} cy={30} r={2.6} fill={INK} />
+          <Circle cx={39} cy={30} r={2.6} fill={INK} />
+          <Ellipse cx={32} cy={37} rx={4} ry={3} fill={INK} />
+          <Path d="M32 40 v3 M28 43 q4 3 8 0" stroke={INK} strokeWidth={2} fill="none" strokeLinecap="round" />
+          <Path d="M30 45 q2 6 4 0 z" fill="#F47A8A" />
+        </G>
+      )}
+    </Svg>
+  );
+}

@@ -2,7 +2,7 @@
 // and policies, Sign out (after a check). Not signed in: sign in or join.
 import { router } from "expo-router";
 import { View } from "react-native";
-import { FileText, Lock, Mail, Store } from "lucide-react-native";
+import { FileText, Lock, Mail } from "lucide-react-native";
 import { useSession } from "@/lib/session";
 import { ProfileCard, SignOutButton, SwitchAccounts } from "@/features/common";
 import { Button, Row, Screen } from "@/ui/kit";
@@ -30,9 +30,6 @@ export default function Account() {
       <ProfileCard name={me.full_name} phone={me.phone} email={me.email} location={me.location} onEdit={() => router.push("/shop/details")} />
       {me.verified === false ? <Row icon={<Mail size={18} color={C.orange} />} title="Confirm your email" subtitle="Tap to send the link again" chevron onPress={() => router.push("/shop/confirm-email")} /> : null}
       <Row icon={<Lock size={18} color={C.green} />} title="Change password" chevron onPress={() => router.push("/shop/password")} />
-      {!accounts.seller || !accounts.transport ? (
-        <Row icon={<Store size={18} color={C.green} />} title="Sell or deliver with Frontier" subtitle="Open a seller or transport account" chevron onPress={() => router.push("/shop/sell")} />
-      ) : null}
       <Row icon={<FileText size={18} color={C.green} />} title="Help and policies" chevron last onPress={() => router.push("/shop/help")} />
       <SwitchAccounts current="buyer" />
       <SignOutButton role="buyer" then="/" />

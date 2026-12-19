@@ -36,6 +36,11 @@ export function setMode(mode: Mode) {
   emit();
 }
 
+// The checkout's items, for pricing the delivery on the Book Delivery page.
+let items: { id: number; qty: number }[] = [];
+export const setBookingItems = (lines: { id: number; qty: number }[]) => { items = lines.map((l) => ({ id: l.id, qty: l.qty })); };
+export const getBookingItems = () => items;
+
 export function useBooking() {
   return useSyncExternalStore(subscribe, () => state);
 }

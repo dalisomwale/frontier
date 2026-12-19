@@ -241,8 +241,8 @@ export function SignOutButton({ role, then }: { role: Role; then: string }) {
 }
 
 const pc = StyleSheet.create({
-  card: { alignItems: "center", backgroundColor: "#fff", borderRadius: 26, borderWidth: 1, borderColor: C.line, paddingHorizontal: S.xl, paddingTop: S.xxl, paddingBottom: S.xl, marginTop: S.xl, marginBottom: S.lg },
-  edit: { position: "absolute", top: 14, right: 14, width: 40, height: 40, borderRadius: 20, backgroundColor: C.fill, alignItems: "center", justifyContent: "center" },
+  card: { alignItems: "center", paddingHorizontal: S.xl, paddingTop: S.xl, paddingBottom: S.lg, marginTop: S.md, marginBottom: S.md },
+  edit: { position: "absolute", top: 8, right: 0, width: 40, height: 40, borderRadius: 20, backgroundColor: C.fill, alignItems: "center", justifyContent: "center" },
   avatar: { width: 84, height: 84, borderRadius: 42, alignItems: "center", justifyContent: "center" },
   initials: { fontFamily: F.heavy, fontSize: 30, color: "#fff" },
   name: { fontFamily: F.heavy, fontSize: 22, color: C.ink, marginTop: S.md, textAlign: "center" },
@@ -250,6 +250,6 @@ const pc = StyleSheet.create({
   lines: { marginTop: S.md, gap: 6, alignItems: "center", alignSelf: "stretch" },
   line: { flexDirection: "row", alignItems: "center", gap: 7, maxWidth: "100%" },
   lineText: { fontFamily: F.regular, fontSize: 13.5, color: C.text, flexShrink: 1 },
-  signOut: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: S.xl, height: 52, borderRadius: R.pill, borderWidth: 1, borderColor: "#F5D0C5", backgroundColor: "#FFF7F4" },
+  signOut: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: S.xl, height: 52, borderRadius: R.pill, backgroundColor: "#FFF1EC" },
   signOutText: { fontFamily: F.semibold, fontSize: 15, color: C.orange },
 });
