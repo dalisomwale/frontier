@@ -1,0 +1,42 @@
+# What EAS (the app builds in mobile/) leaves out of its upload. With this
+# file EAS no longer reads .gitignore, so the git rules are repeated here.
+
+# --- same as .gitignore ---
+node_modules/
+.env
+.env.*
+!.env.example
+storage/
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# --- same as mobile/.gitignore ---
+mobile/.expo/
+mobile/dist/
+mobile/web-build/
+mobile/expo-env.d.ts
+mobile/.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+.metro-health-check*
+
+# --- the website and server: the app doesn't use them (its shared rules
+# are copied into mobile/src/shared), and the hero videos and photos in
+# public/ are most of the upload ---
+/public/
+/server/
+/database/
+/test/
+/scripts/
+/src/
+/app.json
+/eas.json

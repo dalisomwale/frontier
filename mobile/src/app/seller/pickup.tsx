@@ -44,7 +44,7 @@ export default function Pickup() {
   }
 
   const districtSelect = (
-    <Select placeholder="District" title="District" value={district} error={errors.pickup_district}
+    <Select label="District" placeholder="Choose" title="District" value={district} error={errors.pickup_district}
       options={zambia.list(me.province || "").map((d) => ({ value: d, label: d }))} onChange={setDistrict} />
   );
 
@@ -53,7 +53,7 @@ export default function Pickup() {
       <Screen back="back" title="Pickup point" subtitle={`Where transporters collect from you (${me.province} Province)`} footer={<Button title="Save pickup point" onPress={save} loading={busy} />}>
         {message ? <ErrorNote message={message} /> : null}
         {districtSelect}
-        <Field placeholder="Address or directions" value={address} onChangeText={setAddress} error={errors.pickup_address} />
+        <Field label="Address or directions" value={address} onChangeText={setAddress} error={errors.pickup_address} />
         <PointPicker value={point} onChange={(p) => setPoint(p)} near={near} error={errors.pickup_point} />
       </Screen>
     );
@@ -67,7 +67,7 @@ export default function Pickup() {
       <Small style={[{ marginBottom: S.md }, (errors.pickup_point || note) ? { color: C.redText } : null]}>{hint}</Small>
       {message ? <ErrorNote message={message} /> : null}
       {districtSelect}
-      <Field placeholder="Address or directions" value={address} onChangeText={setAddress} error={errors.pickup_address} />
+      <Field label="Address or directions" value={address} onChangeText={setAddress} error={errors.pickup_address} />
       <Button title="Save pickup point" onPress={save} loading={busy} />
     </MapSheet>
   );

@@ -1,24 +1,42 @@
-// Transport 02 Delivery: the route on the map, where to go next, and the
-// next step: record the collection, start, mark arrival, then confirm the
-// delivery with the buyer's code. Shares the phone's position while the
-// delivery is under way and this screen is open.
+// Transport 02 Delivery: the route on the map, a 4-step bar (pickup,
+// collect, drive, hand over) and one big button for the next step: record
+// the collection, start, mark arrival, then confirm the delivery with the
+// customer's code. Shares the phone's position while the delivery is under
+// way and this screen is open.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Location from "expo-location";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
-import { Check, ChevronLeft, MapPin, Navigation, Phone, Store } from "lucide-react-native";
+import { Check, ChevronLeft, Clock, Flag, MapPin, MessageCircle, Navigation, Package, PackageMinus, Phone, Store, TriangleAlert, Truck } from "lucide-react-native";
 import { api, ApiError, appendFile } from "@/lib/api";
 import { kwacha } from "@/lib/format";
 import { duration, headline, useProvider } from "@/lib/transport";
-import { Button, ErrorNote, Field, Grad, H1, H2, HeroIcon, Label, Loading, Note, Options, Small, Stat, Txt, Wash } from "@/ui/kit";
+import { Button, CodeBoxes, ErrorNote, Field, H1, H2, HeroIcon, Label, Loading, Note, Options, Small, Stat, StepBar, Txt, Wash } from "@/ui/kit";
 import PhotoSlots, { Photo } from "@/ui/PhotoSlots";
 import RouteMap from "@/ui/RouteMap";
 import Select from "@/ui/Select";
 import { C, F, R, S } from "@/ui/theme";
 
-const COMMENTS: [string, string][] = [["ok", "All good"], ["unwell", "Unwell or damaged"], ["short", "Not all delivered"], ["other", "Other"]];
+const COMMENTS: [string, string, React.ReactNode][] = [
+  ["ok", "All good", <Check key="ok" size={24} color={C.green} />],
+  ["unwell", "Unwell or damaged", <TriangleAlert key="unwell" size={24} color={C.orange} />],
+  ["short", "Not all delivered", <PackageMinus key="short" size={24} color={C.orange} />],
+  ["other", "Other", <MessageCircle key="other" size={24} color={C.muted} />],
+];
+const STEPS = [
+  { label: "Pickup", icon: (c: string) => <MapPin size={20} color={c} /> },
+  { label: "Collect", icon: (c: string) => <Package size={20} color={c} /> },
+  { label: "Drive", icon: (c: string) => <Truck size={20} color={c} /> },
+  { label: "Hand over", icon: (c: string) => <Flag size={20} color={c} /> },
+];
+// Which of the 4 steps a delivery is on.
+const stepOf = (status: string, canCollect: boolean) =>
+  ["provider_accepted", "vehicle_selected"].includes(status) ? 0
+    : status === "awaiting_collection" ? (canCollect ? 1 : 0)
+      : status === "collection_submitted" ? 1
+        : ["collection_confirmed", "in_transit"].includes(status) ? 2 : 3;
 
 export default function Delivery() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -161,19 +179,15 @@ export default function Delivery() {
         </Pressable>
 
         <View style={{ paddingHorizontal: S.gutter, paddingTop: S.xl }}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-            <View style={{ flex: 1 }}>
-              <H1>{beforeStart ? "To pickup" : headline(d.status)}</H1>
-              <Small style={{ marginTop: 4 }}>
-                {beforeStart ? `Pickup: ${d.pickup?.district || d.pickup?.address || ""}` : `${d.destination?.district || d.destination?.address || ""}${d.duration_min ? ` · ${duration(d.duration_min)}` : ""}`}
-              </Small>
-            </View>
-            {target?.lat ? (
-              <Pressable onPress={navigate} style={st.nav} accessibilityRole="button" accessibilityLabel={beforeStart ? "Directions to the pickup" : "Directions to the destination"}>
-                <Navigation size={20} color={C.green} />
-              </Pressable>
-            ) : null}
-          </View>
+          <H1>{beforeStart ? "To pickup" : headline(d.status)}</H1>
+          <Small style={{ marginTop: 4 }}>
+            {beforeStart ? `Pickup: ${d.pickup?.district || d.pickup?.address || ""}` : `${d.destination?.district || d.destination?.address || ""}${d.duration_min ? ` · ${duration(d.duration_min)}` : ""}`}
+          </Small>
+          <View style={{ marginTop: S.lg, marginBottom: S.sm }}><StepBar steps={STEPS} current={stepOf(d.status, Boolean(d.can?.collect))} /></View>
+          {target?.lat ? (
+            <Button title={beforeStart ? "Directions to pickup" : "Directions to customer"} variant="outline" icon={<Navigation size={18} color={C.green} />}
+              style={{ marginTop: S.md }} onPress={navigate} />
+          ) : null}
 
           {error ? <ErrorNote message={error} /> : null}
           {d.on_hold ? <Note tone="warn">Frontier has put this delivery on hold. Wait for their call.</Note> : null}
@@ -187,22 +201,25 @@ export default function Delivery() {
                 options={[{ value: "", label: "I'll drive it myself / no driver" }, ...(d.drivers || []).map((x: any) => ({ value: String(x.id), label: x.name, hint: x.vehicle ? x.vehicle.registration : undefined }))]} />
             </View>
           ) : null}
-          {d.can?.collect ? <Button title="Record collection" style={{ marginTop: S.lg }} onPress={() => router.push(`/transport/collection/${id}`)} /> : null}
-          {d.status === "collection_submitted" ? <Note>Collection recorded. Waiting for the seller to confirm it; then you can start.</Note> : null}
-          {d.can?.start ? <Button title="Start delivery" loading={busy} style={{ marginTop: S.lg }} onPress={async () => step("start", await here())} /> : null}
-          {d.can?.arrive ? <Button title="I've arrived" variant="outline" loading={busy} style={{ marginTop: S.lg }} onPress={async () => step("arrive", await here())} /> : null}
+          {d.can?.collect ? <Button title="I’ve loaded the goods" icon={<Package size={18} color="#fff" />} style={{ marginTop: S.md }} onPress={() => router.push(`/transport/collection/${id}`)} /> : null}
+          {d.status === "collection_submitted" ? (
+            <View style={st.wait}><Clock size={18} color={C.amberText} /><Txt style={{ flex: 1, color: C.amberText }}>Waiting for the seller to confirm</Txt></View>
+          ) : null}
+          {d.can?.start ? <Button title="Start driving" icon={<Truck size={18} color="#fff" />} loading={busy} style={{ marginTop: S.md }} onPress={async () => step("start", await here())} /> : null}
+          {d.can?.arrive ? <Button title="I’ve arrived" icon={<MapPin size={18} color="#fff" />} loading={busy} style={{ marginTop: S.md }} onPress={async () => step("arrive", await here())} /> : null}
           {d.can?.deliver ? (
-            <View style={{ marginTop: S.lg }}>
-              <Label style={{ marginBottom: 6 }}>Customer’s delivery code</Label>
-              <Field placeholder="4-digit code" value={code} onChangeText={(t) => setCode(t.replace(/\D/g, "").slice(0, 6))} keyboardType="number-pad" error={errors.code} />
-              <Small style={{ marginBottom: S.md }}>The customer gives you the code once they’ve checked the goods.</Small>
+            <View style={{ marginTop: S.xl }}>
+              <Label style={{ marginBottom: 4, textAlign: "center", fontSize: 15 }}>Customer’s code</Label>
+              <Small style={{ marginBottom: S.md, textAlign: "center" }}>Ask the customer after they check the goods</Small>
+              <CodeBoxes value={code} onChange={setCode} error={errors.code} label="Customer’s 4-digit delivery code" />
+              <Label style={{ marginTop: S.xl, marginBottom: 8 }}>How were the goods?</Label>
               <Options options={COMMENTS.slice(0, 2)} value={comment} onChange={setComment} />
               <View style={{ height: 8 }} />
               <Options options={COMMENTS.slice(2)} value={comment} onChange={setComment} />
               {comment !== "ok" ? <Field placeholder="What isn't right?" value={details} onChangeText={setDetails} multiline error={errors.details} box={{ marginTop: S.md }} /> : null}
-              <Label style={{ marginTop: S.lg, marginBottom: 8 }}>Photos of the delivered goods (optional)</Label>
+              <Label style={{ marginTop: S.lg, marginBottom: 8 }}>Photos (optional)</Label>
               <PhotoSlots photos={photos} onChange={setPhotos} error={errors.images} />
-              <Button title="Confirm delivery" loading={busy} style={{ marginTop: S.lg }} onPress={deliver} />
+              <Button title="Delivered" icon={<Check size={18} color="#fff" />} loading={busy} disabled={code.length < 4} style={{ marginTop: S.lg }} onPress={deliver} />
             </View>
           ) : null}
 
@@ -237,8 +254,8 @@ function Person({ icon, name, place, phone, note, onCall }: { icon: React.ReactN
         {note ? <Small>Note: {note}</Small> : null}
       </View>
       {phone ? (
-        <Pressable onPress={() => onCall(phone)} accessibilityRole="button" accessibilityLabel={`Call ${name || phone}`}>
-          <Grad name="button" diagonal style={st.call}><Phone size={18} color="#fff" /></Grad>
+        <Pressable onPress={() => onCall(phone)} accessibilityRole="button" accessibilityLabel={`Call ${name || phone}`} style={({ pressed }) => [st.call, pressed && { opacity: 0.85 }]}>
+          <Phone size={17} color={C.green} /><Text style={st.callText}>Call</Text>
         </Pressable>
       ) : null}
     </View>
@@ -257,7 +274,8 @@ function Fact({ label, value }: { label: string; value: string }) {
 const st = StyleSheet.create({
   round: { position: "absolute", width: 44, height: 44, borderRadius: 22, backgroundColor: "#fff", alignItems: "center", justifyContent: "center", shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
   icon: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.fill, alignItems: "center", justifyContent: "center" },
-  nav: { width: 50, height: 50, borderRadius: 25, backgroundColor: C.tint, alignItems: "center", justifyContent: "center" },
-  call: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center" },
+  call: { flexDirection: "row", alignItems: "center", gap: 6, height: 42, paddingHorizontal: 16, borderRadius: 21, backgroundColor: C.greenSoft },
+  callText: { fontFamily: F.bold, fontSize: 14, color: C.green },
+  wait: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#FEF7E0", borderRadius: R.md, padding: 14, marginTop: S.md },
   facts: { marginTop: S.lg, backgroundColor: "transparent", borderRadius: R.md },
 });

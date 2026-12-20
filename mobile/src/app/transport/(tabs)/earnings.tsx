@@ -1,5 +1,5 @@
-// Transport 05 Earnings: earned so far, still to be paid, the buyers'
-// rating, and recent deliveries with what each earned.
+// Transport 05 Earnings: earned so far, still to be paid, the customers'
+// rating, paid so far and deliveries done, and recent deliveries.
 import { useCallback, useState } from "react";
 import { Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
@@ -43,7 +43,10 @@ export default function Earnings() {
             <Text style={{ fontFamily: F.bold, fontSize: 15, color: C.ink }}>{sum.ratings ? Number(sum.rating).toFixed(1) : "–"}</Text>
             <Small>{sum.ratings ? `from ${sum.ratings} customer${sum.ratings === 1 ? "" : "s"}` : "No ratings yet"}</Small>
           </View>
-          <Small style={{ marginTop: 8 }}>{kwacha(sum.paid)} paid to you so far · {sum.completed} completed deliveries</Small>
+          <View style={{ flexDirection: "row", gap: 12, marginTop: 12 }}>
+            <Stat label="Paid to you" value={compactKwacha(sum.paid)} />
+            <Stat label="Deliveries" value={String(sum.completed)} onPress={() => router.navigate("/transport/deliveries")} />
+          </View>
 
           <H2 style={{ marginTop: S.xl }}>Recent</H2>
           {!recent.length ? <Empty art="truck" small title="No deliveries yet" /> : recent.map((b, i) => (

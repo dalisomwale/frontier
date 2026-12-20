@@ -38,12 +38,12 @@ export default function SellerDetails() {
     <Screen back="back" title="Your details" footer={<Button title="Save details" onPress={save} loading={busy} />}>
       {message ? <ErrorNote message={message} /> : null}
       {done ? <Note tone="good">{done}</Note> : null}
-      <Field placeholder="Your name" value={f.name} onChangeText={set("name")} error={errors.name} />
-      <Field placeholder="Farm or business name" value={f.business_name} onChangeText={set("business_name")} error={errors.business_name} />
-      <Field placeholder="WhatsApp number" value={f.phone} onChangeText={set("phone")} keyboardType="phone-pad" error={errors.phone} />
-      <Field placeholder="Email" value={f.email} onChangeText={set("email")} keyboardType="email-address" autoCapitalize="none" error={errors.email} />
-      <Select placeholder="Province" title="Province" value={f.province} options={PROVINCES.map((p) => ({ value: p, label: p }))} onChange={set("province")} error={errors.province} />
-      <Field placeholder="Town or farm location" value={f.address} onChangeText={set("address")} error={errors.address} />
+      <Field label="Your name" value={f.name} onChangeText={set("name")} error={errors.name} />
+      <Field label="Farm or business name" value={f.business_name} onChangeText={set("business_name")} error={errors.business_name} />
+      <Field label="WhatsApp number" value={f.phone} onChangeText={set("phone")} keyboardType="phone-pad" error={errors.phone} />
+      <Field label="Email" value={f.email} onChangeText={set("email")} keyboardType="email-address" autoCapitalize="none" error={errors.email} />
+      <Select label="Province" placeholder="Choose" title="Province" value={f.province} options={PROVINCES.map((p) => ({ value: p, label: p }))} onChange={set("province")} error={errors.province} />
+      <Field label="Town or farm location" value={f.address} onChangeText={set("address")} error={errors.address} />
     </Screen>
   );
 }

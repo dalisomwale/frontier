@@ -4,7 +4,7 @@ import { useState } from "react";
 import { FlatList, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Check, ChevronDown } from "lucide-react-native";
-import { H2, Small } from "./kit";
+import { H2, Label, Small } from "./kit";
 import { C, F, R, S } from "./theme";
 
 export type Choice = { value: string; label: string; hint?: string };
@@ -15,19 +15,21 @@ type Props = {
   onChange: (v: string) => void;
   placeholder: string;
   title?: string;
+  label?: string;
   error?: string;
   disabled?: boolean;
 };
 
-export default function Select({ value, options, onChange, placeholder, title, error, disabled }: Props) {
+export default function Select({ value, options, onChange, placeholder, title, label, error, disabled }: Props) {
   const [open, setOpen] = useState(false);
   const current = options.find((o) => o.value === value);
   return (
     <View style={{ marginBottom: S.sm }}>
+      {label ? <Label style={{ marginBottom: 6 }}>{label}</Label> : null}
       <Pressable
         onPress={() => !disabled && setOpen(true)}
         accessibilityRole="button"
-        accessibilityLabel={`${title || placeholder}: ${current ? current.label : "not chosen"}`}
+        accessibilityLabel={`${label || title || placeholder}: ${current ? current.label : "not chosen"}`}
         style={[st.field, error ? st.fieldError : null, disabled && { opacity: 0.5 }]}
       >
         <Text style={[st.value, !current && { color: C.faint }]} numberOfLines={1}>{current ? current.label : placeholder}</Text>

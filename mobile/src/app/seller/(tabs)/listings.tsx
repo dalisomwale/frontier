@@ -1,12 +1,12 @@
 // Seller 02 My listings: each with its state (Live, In review, Rejected,
-// Hidden, Sold out); the green (+) adds one.
+// Hidden, Sold out); the green Add button adds one.
 import { useCallback, useState } from "react";
-import { Pressable, View } from "react-native";
+import { View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
-import { CirclePlus } from "lucide-react-native";
+import { Plus } from "lucide-react-native";
 import { api, fileUrl } from "@/lib/api";
 import { kwacha, unitLabel } from "@/lib/format";
-import { Badge, Empty, ErrorNote, Grad, H1, Loading, Row, Screen } from "@/ui/kit";
+import { Badge, Button, Empty, ErrorNote, H1, Loading, Row, Screen } from "@/ui/kit";
 import { S, Tone } from "@/ui/theme";
 
 export function listingState(l: any): [string, Tone] {
@@ -30,14 +30,10 @@ export default function SellerListings() {
     <Screen tabs onRefresh={load}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: S.xl, marginBottom: S.md }}>
         <H1>Listings</H1>
-        <Pressable onPress={() => router.push("/seller/listing/new")} accessibilityRole="button" accessibilityLabel="New listing">
-          <Grad name="button" diagonal style={{ width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center" }}>
-            <CirclePlus size={22} color="#fff" />
-          </Grad>
-        </Pressable>
+        <Button title="Add" small icon={<Plus size={18} color="#fff" />} style={{ minWidth: 100 }} onPress={() => router.push("/seller/listing/new")} />
       </View>
       {error ? <ErrorNote message={error} onRetry={load} /> : null}
-      {!items ? <Loading /> : !items.length ? <Empty art="box" title="No listings yet" text="Add your first animals or supplies with the (+) button." /> : items.map((l, i) => {
+      {!items ? <Loading /> : !items.length ? <Empty art="box" title="No listings yet" action={<Button title="Add a listing" icon={<Plus size={18} color="#fff" />} onPress={() => router.push("/seller/listing/new")} />} /> : items.map((l, i) => {
         const [label, tone] = listingState(l);
         return (
           <Row key={l.id} image={fileUrl(l.thumb_path) || ""} title={l.title}

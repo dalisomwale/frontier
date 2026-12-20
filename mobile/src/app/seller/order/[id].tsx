@@ -8,10 +8,11 @@ import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { api, ApiError, appendFile } from "@/lib/api";
 import { kwacha, stamp } from "@/lib/format";
 import { SellerOrder } from "@/lib/sellerOrders";
-import { Button, ErrorNote, Field, H2, Label, Loading, Note, Options, Screen, Small } from "@/ui/kit";
+import { Check, PackageCheck, Truck, Users } from "lucide-react-native";
+import { Button, ErrorNote, Field, H2, Label, Loading, Note, Options, Screen, Small, Stepper, Txt } from "@/ui/kit";
 import PhotoSlots, { Photo } from "@/ui/PhotoSlots";
 import Timeline, { Step } from "@/ui/Timeline";
-import { C, S } from "@/ui/theme";
+import { C, F, S } from "@/ui/theme";
 
 export default function SellerOrderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -90,18 +91,18 @@ export default function SellerOrderScreen() {
       {!o.transport && o.can_send ? (
         <View style={{ marginTop: S.xl }}>
           <H2 style={{ marginBottom: S.sm }}>Hand it over</H2>
-          <Options options={[["delivered", "I delivered it"], ["collected", "Customer collected"]]} value={method} onChange={setMethod} />
+          <Options options={[["delivered", "I delivered it", <Truck key="d" size={26} color={C.green} />], ["collected", "Customer collected", <Users key="c" size={26} color={C.green} />]]} value={method} onChange={setMethod} />
           {errors.method ? <Small style={{ color: C.redText, marginTop: 4 }}>{errors.method}</Small> : null}
-          <Label style={{ marginTop: S.lg, marginBottom: 8 }}>Photos of what you handed over</Label>
-          <PhotoSlots photos={photos} onChange={setPhotos} error={errors.images} />
-          <Field placeholder="Note (optional)" value={note} onChangeText={setNote} multiline box={{ marginTop: S.md }} />
-          <Button title="Mark as handed over" loading={busy} onPress={() => act(sent, "Saved. The customer is asked to confirm.")} />
+          <Label style={{ marginTop: S.lg, marginBottom: 8 }}>Photos</Label>
+          <PhotoSlots photos={photos} onChange={setPhotos} error={errors.images} size={100} />
+          <Field label="Note (optional)" value={note} onChangeText={setNote} multiline box={{ marginTop: S.md }} />
+          <Button title="Handed over" icon={<Check size={18} color="#fff" />} loading={busy} disabled={!method} onPress={() => act(sent, "Saved. The customer is asked to confirm.")} />
         </View>
       ) : null}
       {!o.transport && o.can_hand_over ? (
         <View style={{ marginTop: S.xl }}>
           <Note tone="good">The customer confirmed they received it.</Note>
-          <Button title="Mark as handed over" loading={busy} onPress={() => act(() => api("seller", `/api/seller/orders/${o.id}/handover`, { body: {} }), "Handed over. Your payout is on its way.")} />
+          <Button title="Handed over" icon={<Check size={18} color="#fff" />} loading={busy} onPress={() => act(() => api("seller", `/api/seller/orders/${o.id}/handover`, { body: {} }), "Handed over. Your payout is on its way.")} />
         </View>
       ) : null}
 
@@ -111,23 +112,33 @@ export default function SellerOrderScreen() {
           <H2 style={{ marginBottom: 4 }}>Frontier transport</H2>
           <Small>{t.status_label}{t.provider?.name ? ` · ${t.provider.name}` : ""}{t.vehicle?.registration ? ` · ${t.vehicle.registration}` : ""}</Small>
           {collecting && !t.times?.seller_ready_at ? (
-            <Button title="Goods are ready" variant="outline" loading={busy} style={{ marginTop: S.md }}
+            <Button title="My goods are ready" icon={<PackageCheck size={18} color="#fff" />} loading={busy} style={{ marginTop: S.md }}
               onPress={() => act(() => api("seller", `/api/seller/transport/${t.id}/ready`, { body: {} }), "The driver has been told.")} />
           ) : null}
           {collecting && !sellerRecorded ? (
             <View style={{ marginTop: S.lg }}>
-              <Label style={{ marginBottom: 8 }}>Record the collection: what you release to the driver</Label>
-              {(t.orders || []).map((ord: any) => (
-                <Field key={ord.id} label={`${ord.title || ord.livestock_title} (ordered ${ord.quantity})`} value={qty[ord.id] ?? String(ord.quantity)}
-                  onChangeText={(v) => setQty((q) => ({ ...q, [ord.id]: v.replace(/\D/g, "") }))} keyboardType="number-pad" error={errors[`qty_${ord.id}`]} />
-              ))}
-              <PhotoSlots photos={photos} onChange={setPhotos} error={errors.images} />
-              <Field placeholder="Notes (say if anything differs from the order)" value={note} onChangeText={setNote} multiline error={errors.note} box={{ marginTop: S.md }} />
-              <Button title="Record collection" loading={busy} onPress={() => act(collection, "Collection recorded.")} />
+              <Label style={{ marginBottom: 10, fontSize: 15 }}>How many did you give the driver?</Label>
+              {(t.orders || []).map((ord: any) => {
+                const n = Number(qty[ord.id] ?? ord.quantity);
+                return (
+                  <View key={ord.id} style={{ flexDirection: "row", alignItems: "center", gap: 12, marginBottom: S.md }}>
+                    <View style={{ flex: 1 }}>
+                      <Txt style={{ fontFamily: F.bold }} numberOfLines={2}>{ord.title || ord.livestock_title}</Txt>
+                      <Small>Ordered {ord.quantity}</Small>
+                      {errors[`qty_${ord.id}`] ? <Small style={{ color: C.redText }}>{errors[`qty_${ord.id}`]}</Small> : null}
+                    </View>
+                    <Stepper value={n} min={0} max={Number(ord.quantity)} label={ord.title || "items"} onChange={(v) => setQty((q) => ({ ...q, [ord.id]: String(v) }))} />
+                  </View>
+                );
+              })}
+              <Label style={{ marginTop: S.sm, marginBottom: 8 }}>Photos</Label>
+              <PhotoSlots photos={photos} onChange={setPhotos} error={errors.images} size={100} />
+              <Field label="Note (optional)" placeholder="Anything different from the order?" value={note} onChangeText={setNote} multiline error={errors.note} box={{ marginTop: S.md }} />
+              <Button title="Given to the driver" icon={<Check size={18} color="#fff" />} loading={busy} onPress={() => act(collection, "Collection recorded.")} />
             </View>
           ) : null}
           {status === "collection_submitted" ? (
-            <Button title="Confirm collection" loading={busy} style={{ marginTop: S.md }}
+            <Button title="Yes, the driver has it" icon={<Check size={18} color="#fff" />} loading={busy} style={{ marginTop: S.md }}
               onPress={() => act(() => api("seller", `/api/seller/transport/${t.id}/confirm`, { body: {} }), "Collection confirmed. The delivery can start.")} />
           ) : null}
         </View>

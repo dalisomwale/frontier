@@ -20,8 +20,7 @@ export default function PointPicker({ value, onChange, near, error }: Props) {
           <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>
             <MapPin size={18} color={C.green} />
             <View style={{ flex: 1 }}>
-              <Txt style={{ fontFamily: F.bold, fontSize: 14 }} numberOfLines={2}>{label || "Point set"}</Txt>
-              <Small>{value.lat.toFixed(5)}, {value.lng.toFixed(5)}</Small>
+              <Txt style={{ fontFamily: F.bold, fontSize: 14 }} numberOfLines={2}>{label || "Location saved"}</Txt>
             </View>
           </View>
         ) : <Small>No point yet. Search the place above, or use your position.</Small>}

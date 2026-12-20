@@ -1,15 +1,16 @@
-// Seller 01 Dashboard: what they've earned, what's owed, live listings, new
-// orders, and the things that need them now.
+// Seller 01 Dashboard: a big Add a listing button, what they've earned and
+// are owed, live listings and new orders (each opens its list), and the
+// things that need them now.
 import { useCallback, useState } from "react";
 import { Pressable, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { Image } from "expo-image";
-import { Bell, ChartColumn, MessageSquare, TriangleAlert } from "lucide-react-native";
+import { Bell, ChartColumn, CircleCheck, MessageSquare, Plus, TriangleAlert } from "lucide-react-native";
 import { api, fileUrl } from "@/lib/api";
 import { compactKwacha, firstName } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { nextStep, SellerOrder, toHandOver } from "@/lib/sellerOrders";
-import { ErrorNote, H1, H2, Note, Row, Screen, Small, Stat } from "@/ui/kit";
+import { Button, ErrorNote, H1, H2, Note, Row, Screen, Stat, Txt } from "@/ui/kit";
 import { C, S } from "@/ui/theme";
 
 export default function SellerHome() {
@@ -67,17 +68,25 @@ export default function SellerHome() {
       {pending ? <Note tone="warn">Frontier is checking your account. You can add listings now; they go live once you’re approved.</Note> : null}
       {me.account_status === "rejected" ? <Note tone="bad">{me.account_note || "Your seller account wasn't approved. Contact Frontier for help."}</Note> : null}
 
+      {me.account_status !== "rejected" ? (
+        <Button title="Add a listing" icon={<Plus size={20} color="#fff" />} style={{ marginBottom: S.lg }} onPress={() => router.push("/seller/listing/new")} />
+      ) : null}
+
       <View style={{ flexDirection: "row", gap: 12 }}>
-        <Stat dark label="You earn" value={money ? compactKwacha(money.earned) : "–"} />
-        <Stat label="To be paid" value={money ? compactKwacha(money.due) : "–"} />
+        <Stat dark label="You earn" value={money ? compactKwacha(money.earned) : "–"} onPress={() => router.push("/seller/insights")} />
+        <Stat label="To be paid" value={money ? compactKwacha(money.due) : "–"} onPress={() => router.push("/seller/insights")} />
       </View>
       <View style={{ flexDirection: "row", gap: 12, marginTop: 12 }}>
-        <Stat label="Live listings" value={summary ? String(summary.listings.live) : "–"} />
-        <Stat label="New orders" value={String(fresh)} />
+        <Stat label="Live listings" value={summary ? String(summary.listings.live) : "–"} onPress={() => router.navigate("/seller/listings")} />
+        <Stat label="New orders" value={String(fresh)} onPress={() => router.navigate("/seller/orders")} />
       </View>
 
       <H2 style={{ marginTop: S.xl, marginBottom: 2 }}>Needs you</H2>
-      {!open.length && !fixes.length && !summary?.messages?.unread ? <Small style={{ marginTop: 6 }}>Nothing right now.</Small> : null}
+      {!open.length && !fixes.length && !summary?.messages?.unread ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 12 }}>
+          <CircleCheck size={22} color={C.green} /><Txt style={{ color: C.muted }}>All done</Txt>
+        </View>
+      ) : null}
       {open.map((o) => (
         <Row key={o.id} image={fileUrl(o.thumb_path) || ""} title={o.can_hand_over ? "Mark as handed over" : o.can_send ? "Hand it over" : nextStep(o)}
           subtitle={`${o.title} × ${o.quantity}`} chevron onPress={() => router.push(`/seller/order/${o.id}`)} />
@@ -86,7 +95,7 @@ export default function SellerHome() {
         <Row key={`l${l.id}`} icon={<TriangleAlert size={18} color={C.orange} />} title="Listing sent back" subtitle={l.review_note || l.title} chevron onPress={() => router.push(`/seller/listing/${l.id}`)} />
       ))}
       {summary?.messages?.unread ? (
-        <Row icon={<MessageSquare size={18} color={C.green} />} title={`${summary.messages.unread} new message${summary.messages.unread === 1 ? "" : "s"}`} subtitle="From buyers, through Frontier" chevron onPress={() => router.navigate("/seller/messages")} />
+        <Row icon={<MessageSquare size={18} color={C.green} />} title={`${summary.messages.unread} new message${summary.messages.unread === 1 ? "" : "s"}`} subtitle="From customers, through Frontier" chevron onPress={() => router.navigate("/seller/messages")} />
       ) : null}
       <Row icon={<ChartColumn size={18} color={C.green} />} title="Your analytics" subtitle="Sales, visitors and what sells" chevron last onPress={() => router.push("/seller/insights")} />
     </Screen>

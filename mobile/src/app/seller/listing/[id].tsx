@@ -1,22 +1,36 @@
-// Seller 03 New listing (and editing one): photos, what it is, where, how
-// many, the price. Submitted listings go to Frontier for review. Once a
-// listing has been live, its price and quantity are fixed.
+// Seller 03 New listing (and editing one), in short labelled sections with
+// an icon each: photos, what it is, how many and the price (with what
+// customers will see), where, and extra details. Submitted listings go to
+// Frontier for review. Once a listing has been live, its price and quantity
+// are fixed.
 import { useEffect, useMemo, useState } from "react";
-import { Alert, View } from "react-native";
+import { Alert, StyleSheet, Text, View } from "react-native";
+import { Camera, Coins, MapPin, NotebookPen, Tag } from "lucide-react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { api, ApiError, appendFile, fileUrl } from "@/lib/api";
-import { timeAgo } from "@/lib/format";
+import { kwacha, timeAgo } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { PROVINCES } from "@/shared";
-import { Badge, Button, ErrorNote, Field, H1, LinkText, Loading, Note, Options, Screen, Small, Thumb, Txt } from "@/ui/kit";
+import { Badge, Button, ErrorNote, Field, H1, Label, LinkText, Loading, Note, Options, Screen, Small, Thumb, Txt } from "@/ui/kit";
 import PhotoSlots, { Photo } from "@/ui/PhotoSlots";
 import Select from "@/ui/Select";
-import { C, S } from "@/ui/theme";
+import { C, F, S } from "@/ui/theme";
 import { listingState } from "../(tabs)/listings";
 
 type Tax = { animals: { id: number; name: string; kind: string }[]; purposes: { id: number; name: string; animal_id: number }[]; breeds: { id: number; name: string; category_id: number }[] };
 const UNITS: [string, string][] = [["head", "Each"], ["lot", "Whole lot"]];
 const SUPPLY_UNITS: [string, string][] = [["item", "Item"], ["bale", "Bale"], ["tonne", "Tonne"], ["load", "Load"]];
+const PER: Record<string, string> = { head: "each", lot: "for the whole lot", item: "per item", bale: "per bale", tonne: "per tonne", load: "per load" };
+
+// A section of the form: a round icon and a short heading.
+function Part({ icon, title, first }: { icon: React.ReactNode; title: string; first?: boolean }) {
+  return (
+    <View style={[st.part, first && { marginTop: S.sm }]}>
+      <View style={st.partIcon}>{icon}</View>
+      <Text style={st.partTitle} accessibilityRole="header">{title}</Text>
+    </View>
+  );
+}
 
 export default function ListingEditor() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -47,7 +61,7 @@ export default function ListingEditor() {
       });
       setPhotos((data.images || []).map((im: any) => ({ uri: fileUrl(im.thumb_path || im.image_path) as string, id: im.id, remote: true })));
     }).catch((e) => setMessage(e.message));
-  }, [id, isNew]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [id, isNew]);
 
   const animal = tax?.animals.find((a) => String(a.id) === f.animal_id);
   const livestock = !animal || animal.kind === "livestock";
@@ -134,42 +148,78 @@ export default function ListingEditor() {
       }
     >
       {message ? <ErrorNote message={message} /> : null}
+      <Part first icon={<Camera size={18} color={C.green} />} title="Photos" />
       <PhotoSlots photos={photos} onChange={changePhotos} max={8} plus error={errors.images} />
-      <View style={{ height: S.lg }} />
-      <Field placeholder="Title, e.g. Large White Weaners" value={f.title} onChangeText={set("title")} error={errors.title} />
-      <Select placeholder="What is it?" title="Category" value={f.animal_id} error={errors.animal_id}
+      <Small style={{ marginTop: 6 }}>The first photo is the cover</Small>
+
+      <Part icon={<Tag size={18} color={C.green} />} title="What are you selling?" />
+      <Label style={st.lbl}>Type</Label>
+      <Select placeholder="Choose" title="Type" value={f.animal_id} error={errors.animal_id}
         options={tax.animals.map((a) => ({ value: String(a.id), label: a.name, hint: a.kind === "livestock" ? undefined : "Farm supplies" }))}
         onChange={(v) => setF((x) => ({ ...x, animal_id: v, category_id: "", breed_id: "", weight_range: "" }))} />
-      <Select placeholder={livestock ? "Production purpose" : "Kind"} title={livestock ? "Production purpose" : "Kind"} value={f.category_id} disabled={!f.animal_id} error={errors.category_id}
+      <Label style={st.lbl}>{livestock ? "Purpose" : "Kind"}</Label>
+      <Select placeholder={f.animal_id ? "Choose" : "Choose the type first"} title={livestock ? "Purpose" : "Kind"} value={f.category_id} disabled={!f.animal_id} error={errors.category_id}
         options={purposes.map((p) => ({ value: String(p.id), label: p.name }))} onChange={(v) => setF((x) => ({ ...x, category_id: v, breed_id: "" }))} />
-      {livestock ? (
-        <Select placeholder="Breed (optional)" title="Breed" value={f.breed_id} disabled={!breeds.length} error={errors.breed_id}
-          options={[{ value: "", label: "Not sure / mixed" }, ...breeds.map((b) => ({ value: String(b.id), label: b.name }))]} onChange={set("breed_id")} />
+      {livestock && breeds.length ? (
+        <>
+          <Label style={st.lbl}>Breed</Label>
+          <Select placeholder="Not sure / mixed" title="Breed" value={f.breed_id} error={errors.breed_id}
+            options={[{ value: "", label: "Not sure / mixed" }, ...breeds.map((b) => ({ value: String(b.id), label: b.name }))]} onChange={set("breed_id")} />
+        </>
       ) : null}
-      <Select placeholder="Province" title="Where it is" value={f.location} error={errors.location} options={PROVINCES.map((p) => ({ value: p, label: p }))} onChange={set("location")} />
+      <Field label="Name customers see" placeholder="e.g. Large White Weaners" value={f.title} onChangeText={set("title")} error={errors.title} />
 
+      <Part icon={<Coins size={18} color={C.green} />} title="How many and price" />
       {locked ? <Note>Price and quantity can’t change once a listing has been live. Make a new listing for new stock or a new price.</Note> : (
         <>
           <View style={{ flexDirection: "row", gap: 10 }}>
-            <Field placeholder="Quantity" value={f.quantity} onChangeText={set("quantity")} keyboardType="number-pad" error={errors.quantity} box={{ flex: 1 }} />
-            <Field placeholder="Price (K)" value={f.price} onChangeText={set("price")} keyboardType="decimal-pad" error={errors.price} box={{ flex: 1 }} />
+            <Field label="How many" placeholder="0" value={f.quantity} onChangeText={set("quantity")} keyboardType="number-pad" error={errors.quantity} box={{ flex: 1 }} />
+            <Field label="Price (K)" placeholder="0" value={f.price} onChangeText={set("price")} keyboardType="decimal-pad" error={errors.price} box={{ flex: 1 }} />
           </View>
+          <Label style={{ marginBottom: 6 }}>Price is for</Label>
           <Options options={livestock ? UNITS : SUPPLY_UNITS} value={f.price_unit} onChange={set("price_unit")} />
           {errors.price_unit ? <Small style={{ color: C.redText }}>{errors.price_unit}</Small> : null}
+          {Number(f.price) > 0 ? (
+            <View style={st.preview}>
+              <Small>Customers will see</Small>
+              <Text style={st.previewPrice}>{kwacha(Number(f.price))} <Text style={st.previewUnit}>{PER[f.price_unit] || ""}</Text></Text>
+              {Number(f.quantity) > 0 ? <Small>{f.quantity} available</Small> : null}
+            </View>
+          ) : null}
         </>
       )}
 
-      <View style={{ height: S.md }} />
+      <Part icon={<MapPin size={18} color={C.green} />} title="Where is it?" />
+      <Select placeholder="Province" title="Province" value={f.location} error={errors.location} options={PROVINCES.map((p) => ({ value: p, label: p }))} onChange={set("location")} />
+
+      <Part icon={<NotebookPen size={18} color={C.green} />} title="More details (optional)" />
       {livestock ? (
-        <Field placeholder="Age in months (optional)" value={f.age_months} onChangeText={set("age_months")} keyboardType="number-pad" error={errors.age_months} />
+        <Field label="Age in months" placeholder="e.g. 6" value={f.age_months} onChangeText={set("age_months")} keyboardType="number-pad" error={errors.age_months} />
       ) : (
-        <Options options={[["new", "New"], ["used", "Used"]]} value={f.item_condition || null} onChange={set("item_condition")} />
+        <>
+          <Label style={{ marginBottom: 6 }}>Condition</Label>
+          <Options options={[["new", "New"], ["used", "Used"]]} value={f.item_condition || null} onChange={set("item_condition")} />
+          <View style={{ height: S.md }} />
+        </>
       )}
       {weightOptions.length ? (
-        <Select placeholder="Weight (for transport)" title="Weight of each" value={f.weight_range} error={errors.weight_range}
-          options={weightOptions.map((w: any) => ({ value: w.value, label: w.label }))} onChange={set("weight_range")} />
+        <>
+          <Label style={st.lbl}>Weight of each</Label>
+          <Select placeholder="Choose (helps transport)" title="Weight of each" value={f.weight_range} error={errors.weight_range}
+            options={weightOptions.map((w: any) => ({ value: w.value, label: w.label }))} onChange={set("weight_range")} />
+        </>
       ) : null}
-      <Field placeholder="Description (optional)" value={f.description} onChangeText={set("description")} multiline error={errors.description} box={{ marginTop: livestock ? 0 : S.md }} />
+      <Field label="Description" placeholder="Health, feeding, anything customers should know" value={f.description} onChangeText={set("description")} multiline error={errors.description} />
     </Screen>
   );
 }
+
+const st = StyleSheet.create({
+  part: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: S.xl, marginBottom: S.md },
+  partIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.greenSoft, alignItems: "center", justifyContent: "center" },
+  partTitle: { fontFamily: F.bold, fontSize: 17, color: C.ink },
+  lbl: { marginBottom: 6 },
+  preview: { backgroundColor: C.greenSoft, borderRadius: 16, padding: 14, marginTop: S.md, gap: 2 },
+  previewPrice: { fontFamily: F.heavy, fontSize: 24, color: C.green },
+  previewUnit: { fontFamily: F.semibold, fontSize: 14, color: C.green },
+});

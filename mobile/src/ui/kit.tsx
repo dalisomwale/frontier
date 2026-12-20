@@ -286,18 +286,96 @@ export function UnderlineTabs<T extends string>({ options, value, onChange, labe
 }
 
 // Bordered boxes in a row (Deliver / Collect, Airtel / MTN / Card, Missing / Injured / Other).
-export function Options<T extends string>({ options, value, onChange }: { options: [T, string][]; value: T | null; onChange: (v: T) => void }) {
+// An option can carry an icon: it shows above the words, in a taller box.
+export function Options<T extends string>({ options, value, onChange }: { options: [T, string, React.ReactNode?][]; value: T | null; onChange: (v: T) => void }) {
   return (
     <View style={{ flexDirection: "row", gap: 8 }}>
-      {options.map(([k, label]) => {
+      {options.map(([k, label, icon]) => {
         const on = k === value;
         return (
-          <Pressable key={k} onPress={() => onChange(k)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={[st.option, on && st.optionOn]}>
+          <Pressable key={k} onPress={() => onChange(k)} accessibilityRole="radio" accessibilityLabel={label} accessibilityState={{ selected: on }}
+            style={[st.option, icon ? st.optionTall : null, on && st.optionOn]}>
             {on ? <Grad name="gold" style={StyleSheet.absoluteFill} /> : null}
-            <RNText style={[st.optionText, on && { color: C.greenDark }]}>{label}</RNText>
+            {icon ? <View style={{ marginBottom: 6 }}>{icon}</View> : null}
+            <RNText style={[st.optionText, on && { color: C.greenDark }]} numberOfLines={2}>{label}</RNText>
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+// − 3 + : a number changed with two big buttons (how many were handed over).
+export function Stepper({ value, onChange, min = 0, max, label }: { value: number; onChange: (v: number) => void; min?: number; max?: number; label: string }) {
+  const down = value > min;
+  const up = max == null || value < max;
+  return (
+    <View style={st.stepper} accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ now: value, min, max }}
+      accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+      onAccessibilityAction={(e) => (e.nativeEvent.actionName === "increment" ? up && onChange(value + 1) : down && onChange(value - 1))}>
+      <Pressable onPress={() => down && onChange(value - 1)} style={[st.stepBtn, !down && { opacity: 0.35 }]} accessibilityRole="button" accessibilityLabel={`One less ${label}`} hitSlop={6}>
+        <RNText style={st.stepSign}>−</RNText>
+      </Pressable>
+      <RNText style={st.stepValue}>{value}</RNText>
+      <Pressable onPress={() => up && onChange(value + 1)} style={[st.stepBtn, !up && { opacity: 0.35 }]} accessibilityRole="button" accessibilityLabel={`One more ${label}`} hitSlop={6}>
+        <RNText style={st.stepSign}>+</RNText>
+      </Pressable>
+    </View>
+  );
+}
+
+// A short code typed into big separate boxes (the customer's delivery code).
+export function CodeBoxes({ value, onChange, length = 4, error, label }: { value: string; onChange: (v: string) => void; length?: number; error?: string; label: string }) {
+  const input = React.useRef<TextInputInstance>(null);
+  return (
+    <View>
+      <Pressable onPress={() => input.current?.focus()} style={{ flexDirection: "row", gap: 10, justifyContent: "center" }} accessible={false}>
+        {Array.from({ length }, (_, i) => (
+          <View key={i} style={[st.codeBox, value.length === i && st.codeBoxOn, error ? st.inputError : null]}>
+            <RNText style={st.codeDigit}>{value[i] || ""}</RNText>
+          </View>
+        ))}
+      </Pressable>
+      <TextInput ref={input} value={value} onChangeText={(t) => onChange(t.replace(/\D/g, "").slice(0, length))} keyboardType="number-pad"
+        maxLength={length} accessibilityLabel={label} style={st.codeHidden} caretHidden autoComplete="one-time-code" textContentType="oneTimeCode" />
+      {error ? <Small style={[st.error, { textAlign: "center" }]}>{error}</Small> : null}
+    </View>
+  );
+}
+
+// Where a job is: a row of round icons with a word under each; done ones
+// green, the current one gold.
+export function StepBar({ steps, current }: { steps: { label: string; icon: (color: string) => React.ReactNode }[]; current: number }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "flex-start" }} accessibilityRole="progressbar"
+      accessibilityLabel={`Step ${Math.min(current + 1, steps.length)} of ${steps.length}: ${steps[Math.min(current, steps.length - 1)].label}`}>
+      {steps.map((s, i) => {
+        const done = i < current;
+        const now = i === current;
+        return (
+          <React.Fragment key={s.label}>
+            {i ? <View style={[st.stepLine, (done || now) && { backgroundColor: C.green }]} /> : null}
+            <View style={{ alignItems: "center", width: 64 }}>
+              {now ? (
+                <Grad name="gold" diagonal style={st.stepDot}>{s.icon(C.greenDark)}</Grad>
+              ) : (
+                <View style={[st.stepDot, { backgroundColor: done ? C.green : C.fill }]}>{s.icon(done ? "#fff" : C.faint)}</View>
+              )}
+              <RNText style={[st.stepLabel, (done || now) && { color: C.ink }]} numberOfLines={1}>{s.label}</RNText>
+            </View>
+          </React.Fragment>
+        );
+      })}
+    </View>
+  );
+}
+
+// A small grey chip with an icon: "2 head of cattle", "45 km", "Medium truck".
+export function Chip({ icon, text }: { icon?: React.ReactNode; text: string }) {
+  return (
+    <View style={st.infoChip}>
+      {icon}
+      <RNText style={st.infoChipText} numberOfLines={1}>{text}</RNText>
     </View>
   );
 }
@@ -350,16 +428,23 @@ export function Badge({ label, tone = "off" }: { label: string; tone?: Tone }) {
 }
 
 // dark: the first, highlighted card ("You earn", "Sales this month").
-export function Stat({ label, value, style, dark }: { label: string; value: string; style?: StyleProp<ViewStyle>; dark?: boolean }) {
+// onPress: the card opens what it counts (a small arrow shows it can).
+export function Stat({ label, value, style, dark, onPress }: { label: string; value: string; style?: StyleProp<ViewStyle>; dark?: boolean; onPress?: () => void }) {
   const body = (
     <>
-      <RNText style={[st.statLabel, dark && { color: "rgba(255,255,255,0.85)" }]} numberOfLines={1}>{label}</RNText>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+        <RNText style={[st.statLabel, { flex: 1 }, dark && { color: "rgba(255,255,255,0.85)" }]} numberOfLines={1}>{label}</RNText>
+        {onPress ? <ChevronRight size={15} color={dark ? "#fff" : C.faint} /> : null}
+      </View>
       <RNText style={[st.statValue, dark && { color: "#fff" }]} numberOfLines={1} adjustsFontSizeToFit>{value}</RNText>
     </>
   );
-  return dark ? (
-    <Grad name="button" diagonal style={[st.stat, { backgroundColor: undefined }, style]}>{body}</Grad>
-  ) : <View style={[st.stat, style]}>{body}</View>;
+  const card = dark ? (
+    <Grad name="button" diagonal style={[st.stat, { backgroundColor: undefined }, !onPress && style]}>{body}</Grad>
+  ) : <View style={[st.stat, !onPress && style]}>{body}</View>;
+  return onPress ? (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} style={({ pressed }) => [{ flex: 1 }, pressed && { opacity: 0.85 }, style]}>{card}</Pressable>
+  ) : card;
 }
 
 // The big round icon on "Check your phone", "Confirm your email",
@@ -487,7 +572,21 @@ const st = StyleSheet.create({
   chipTextOn: { color: C.ink },
   option: { flex: 1, minHeight: 52, borderRadius: 14, backgroundColor: C.fill, alignItems: "center", justifyContent: "center", paddingHorizontal: 8, overflow: "hidden" },
   optionOn: { borderWidth: 0 },
-  optionText: { fontFamily: F.semibold, fontSize: 14.5, color: C.ink },
+  optionText: { fontFamily: F.semibold, fontSize: 14.5, color: C.ink, textAlign: "center" },
+  optionTall: { minHeight: 84, paddingVertical: 12 },
+  stepper: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: C.fill, borderRadius: R.pill, padding: 5 },
+  stepBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: "#fff", alignItems: "center", justifyContent: "center" },
+  stepSign: { fontFamily: F.bold, fontSize: 24, color: C.green, lineHeight: 28 },
+  stepValue: { minWidth: 40, textAlign: "center", fontFamily: F.heavy, fontSize: 22, color: C.ink },
+  codeBox: { width: 60, height: 68, borderRadius: 16, backgroundColor: C.fill, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "transparent" },
+  codeBoxOn: { borderColor: C.green, backgroundColor: "#fff" },
+  codeDigit: { fontFamily: F.heavy, fontSize: 30, color: C.ink },
+  codeHidden: { position: "absolute", width: 1, height: 1, opacity: 0 },
+  stepLine: { flex: 1, height: 3, borderRadius: 2, backgroundColor: C.fill, marginTop: 21 },
+  stepDot: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  stepLabel: { marginTop: 6, fontFamily: F.semibold, fontSize: 12, color: C.faint },
+  infoChip: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: C.fill, borderRadius: R.pill, paddingHorizontal: 11, paddingVertical: 7, maxWidth: "100%" },
+  infoChipText: { fontFamily: F.semibold, fontSize: 13, color: C.text },
   row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 16 },
   rowLine: { borderBottomWidth: 1, borderBottomColor: C.line },
   rowIcon: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.tint, alignItems: "center", justifyContent: "center" },
