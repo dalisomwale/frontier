@@ -4,7 +4,7 @@
 // buyers are done after that. Sellers add their farm and pickup point;
 // drivers continue to their own steps (/auth/transporter). A company goes
 // straight to /auth/transporter (company name, contact, address, password).
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { TextInputInstance, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Building2, LockKeyhole, Mail, MapPin, ShoppingBasket, Smartphone, Store, Tractor, Truck, UserRound } from "lucide-react-native";
@@ -13,12 +13,12 @@ import { setSignupDraft } from "@/lib/draft";
 import { useSession } from "@/lib/session";
 import { PROVINCES, passwordRules, zambia } from "@/shared";
 import Wizard, { ChoiceCard } from "@/features/Wizard";
-import { ErrorNote, Field, LinkText, normalPhone, PasswordField, PhoneField, Small } from "@/ui/kit";
+import { ErrorNote, Field, Label, LinkText, normalPhone, PasswordField, PhoneField, Small, Txt } from "@/ui/kit";
 import { Herd, Spot } from "@/ui/Illustrations";
 import PointPicker from "@/ui/PointPicker";
 import { Point } from "@/ui/place";
 import Select from "@/ui/Select";
-import { C, S } from "@/ui/theme";
+import { C, R, S } from "@/ui/theme";
 
 type Kind = "buyer" | "seller" | "transport";
 type StepKey = "name" | "phone" | "email" | "password" | "farm" | "pickup";
@@ -53,6 +53,29 @@ export default function CreateAccount() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const confirmRef = useRef<TextInputInstance>(null);
+  // The pickup point: the place searched (or pinned) names it; its district
+  // comes from the map. A district list shows only if the map can't tell.
+  const [placeName, setPlaceName] = useState("");
+  const [askDistrict, setAskDistrict] = useState(false);
+  useEffect(() => {
+    if (!point) return;
+    const t = setTimeout(() => {
+      api(null, `/api/geocode/reverse?${new URLSearchParams({ lat: String(point.lat), lng: String(point.lng) })}`)
+        .then(({ data }) => data)
+        .catch(() => null)
+        .then((data) => {
+          const label = placeName || String(data?.label || "") || `Pinned point ${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`;
+          setF((x) => {
+            const inLabel = zambia.list(x.province).find((d) => label.toLowerCase().includes(d.toLowerCase())) || "";
+            const district = zambia.match(x.province, String(data?.district || "")) || inLabel;
+            setAskDistrict(!district);
+            return { ...x, pickup_address: label.slice(0, 255), pickup_district: district };
+          });
+          setErrors((e) => ({ ...e, pickup_address: "", pickup_district: "" }));
+        });
+    }, 300);
+    return () => clearTimeout(t);
+  }, [point, placeName]);
   const set = (k: keyof typeof f) => (v: string) => {
     setF((x) => ({ ...x, [k]: v }));
     const ek = k === "confirm" ? "confirm_password" : k;
@@ -114,9 +137,9 @@ export default function CreateAccount() {
       if (f.address.trim().length < 2) e.address = "Please enter your town or farm location.";
     }
     if (k === "pickup") {
-      if (!f.pickup_district) e.pickup_district = "Please choose the district.";
-      if (f.pickup_address.trim().length < 3) e.pickup_address = "Please add the address or directions.";
-      if (!point) e.pickup_point = "Place the pin where transporters collect from you.";
+      if (!point) e.pickup_point = "Search your farm or tap the map where transporters collect from you.";
+      else if (!f.pickup_address) e.pickup_point = "One moment: finding the place on the map.";
+      else if (!f.pickup_district) e.pickup_district = "Please choose the district.";
     }
     return e;
   }
@@ -210,13 +233,21 @@ export default function CreateAccount() {
     </Wizard>
   );
   return (
-    <Wizard {...common} art={<Spot icon={<MapPin {...icon} />} tone="gold" />} title="Your pickup point" text="Where transporters collect what you sell. Pin your farm gate.">
+    <Wizard {...common} art={<Spot icon={<MapPin {...icon} />} tone="gold" />} title="Your pickup point" text="Where transporters collect what you sell. Search your farm, or tap the map at your farm gate.">
       {note}
-      <Select placeholder="District" title="Pickup district" value={f.pickup_district} error={errors.pickup_district} disabled={!f.province}
-        options={(f.province ? zambia.list(f.province) : []).map((d) => ({ value: d, label: d }))}
-        onChange={(v) => { set("pickup_district")(v); }} />
-      <Field placeholder="Address or directions" value={f.pickup_address} onChangeText={set("pickup_address")} error={errors.pickup_address} />
-      <PointPicker value={point} onChange={(p) => { setPoint(p); setErrors((e) => ({ ...e, pickup_point: "" })); }} near={[f.pickup_district, f.province].filter(Boolean).join(", ")} error={errors.pickup_point} />
+      <Label style={{ marginBottom: 6 }}>Pickup point</Label>
+      <View style={{ minHeight: 54, borderRadius: R.md, backgroundColor: C.fill, paddingHorizontal: 16, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 10, marginBottom: S.sm, borderWidth: errors.pickup_point ? 1 : 0, borderColor: "#F2B8B5" }}
+        accessibilityLabel={f.pickup_address ? `Pickup point: ${f.pickup_address}` : "No pickup point yet"}>
+        <MapPin size={18} color={f.pickup_address ? C.green : C.faint} />
+        <Txt style={{ flex: 1, fontSize: 15, color: f.pickup_address ? C.ink : C.faint }} numberOfLines={2}>{f.pickup_address || "Search below or tap the map"}</Txt>
+      </View>
+      {askDistrict || errors.pickup_district ? (
+        <Select placeholder="District" title="Pickup district" value={f.pickup_district} error={errors.pickup_district} disabled={!f.province}
+          options={(f.province ? zambia.list(f.province) : []).map((d) => ({ value: d, label: d }))}
+          onChange={(v) => { set("pickup_district")(v); }} />
+      ) : null}
+      <PointPicker value={point} near={f.province ? `${f.address}, ${f.province}` : f.address} error={errors.pickup_point || errors.pickup_address}
+        onChange={(p, label) => { setPlaceName(label || ""); setPoint(p); setF((x) => ({ ...x, pickup_address: "" })); setErrors((e) => ({ ...e, pickup_point: "" })); }} />
     </Wizard>
   );
 }
