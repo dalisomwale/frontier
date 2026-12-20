@@ -57,6 +57,7 @@
     "preweb": "node scripts/sync-shared.js",
     "preexport:web": "node scripts/sync-shared.js",
     "publish:iphone": "node scripts/sync-shared.js && EXPO_GO_LINK=1 npx eas-cli@latest update --branch expo-go --environment preview --platform ios",
+    "publish:phones": "node scripts/sync-shared.js && EXPO_GO_LINK=1 npx eas-cli@latest update --branch expo-go --environment preview --platform all",
     "lint": "expo lint"
   },
   "private": true,
