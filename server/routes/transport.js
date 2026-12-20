@@ -24,6 +24,7 @@ const core = require("../lib/transport/core");
 const bookings = require("../lib/transport/bookings");
 const views = require("../lib/transport/views");
 const drivers = require("../lib/transport/drivers");
+const matching = require("../lib/transport/matching");
 const resetCode = require("../lib/reset-code");
 const passwordRules = require("../../public/js/password-rules");
 const zambiaDistricts = require("../../public/js/zambia-districts");
@@ -100,7 +101,7 @@ async function requireProvider(req, res, next) {
         req.session.destroy(() => {});
         return out("Your driver account is switched off. Please contact your company.");
       }
-      req.driver = { id: d.id, name: d.name, phone: d.phone, vehicle_id: d.vehicle ? d.vehicle.id : null };
+      req.driver = { id: d.id, name: d.name, phone: d.phone, vehicle_id: d.vehicle_id || null, is_available: Boolean(d.is_available), must_change_password: Boolean(d.must_change_password), coverage_km: d.coverage_km === null ? null : Number(d.coverage_km) };
       req.who = { party: "provider", id: p.id, name: `${d.name} (${p.name})` };
     }
     return next();
@@ -387,7 +388,7 @@ router.post("/auth/driver-login", async (req, res, next) => {
     if (!d.is_active) return res.status(403).json({ success: false, message: "Your driver account is switched off. Please contact your company." });
     await startSession(req, d.provider_id, { driverId: d.id, remember: req.body.remember !== false && req.body.remember !== "false" });
     await pool.query("UPDATE transport_drivers SET last_login_at = NOW() WHERE id = ?", [d.id]);
-    res.json({ success: true, data: { ...(await loadProvider(d.provider_id)), role: "driver", driver: { id: d.id, name: d.name, phone: d.phone } } });
+    res.json({ success: true, data: { ...(await loadProvider(d.provider_id)), role: "driver", driver: (await drivers.listOf(d.provider_id, d.id))[0] } });
   } catch (error) {
     next(error);
   }
@@ -462,7 +463,8 @@ router.post("/auth/reset", async (req, res, next) => {
 });
 
 router.get("/auth/me", requireProvider, async (req, res) => {
-  res.json({ success: true, data: { ...req.provider, role: req.driver ? "driver" : "owner", driver: req.driver || null, unread: await notifications.providerUnreadCount(req.provider.id) } });
+  const driver = req.driver ? (await drivers.listOf(req.provider.id, req.driver.id))[0] : null;
+  res.json({ success: true, data: { ...req.provider, role: req.driver ? "driver" : "owner", driver, unread: await notifications.providerUnreadCount(req.provider.id, req.driver ? req.driver.id : null) } });
 });
 
 // The provider can change how to reach them (the address moves with the
@@ -533,9 +535,12 @@ router.patch("/me/password", requireProvider, async (req, res, next) => {
       const problem = passwordRules.problem(fresh, { phone: req.driver.phone });
       if (problem) throw validationError({ new_password: problem });
       const d = await drivers.load(req.driver.id);
-      if (!(await drivers.passwordMatches(current, d.password_hash))) throw validationError({ current_password: "Your current sign-in code or password is incorrect." });
-      await pool.query("UPDATE transport_drivers SET password_hash = ? WHERE id = ?", [await bcrypt.hash(fresh, 12), d.id]);
-      return res.json({ success: true, message: "Password updated. Sign in with it from now on." });
+      // Just signed in with the company's code: they choose their own
+      // password straight away (the code they typed is the proof).
+      if (!d.must_change_password && !(await drivers.passwordMatches(current, d.password_hash))) throw validationError({ current_password: "Your current sign-in code or password is incorrect." });
+      if (await drivers.passwordMatches(fresh, d.password_hash)) throw validationError({ new_password: "Choose a new password, not the sign-in code." });
+      await pool.query("UPDATE transport_drivers SET password_hash = ?, must_change_password = 0 WHERE id = ?", [await bcrypt.hash(fresh, 12), d.id]);
+      return res.json({ success: true, message: "Password saved. Sign in with it from now on.", data: { driver: (await drivers.listOf(req.provider.id, d.id))[0] } });
     }
     const problem = passwordRules.problem(fresh, { email: req.provider.email, phone: req.provider.phone });
     if (problem) throw validationError({ new_password: problem });
@@ -548,10 +553,18 @@ router.patch("/me/password", requireProvider, async (req, res, next) => {
   }
 });
 
-// The provider's own on/off switch for new requests.
-router.patch("/me/availability", requireProvider, ownerOnly, async (req, res, next) => {
+// The provider's own on/off switch for new requests (a company's driver: their own).
+router.patch("/me/availability", requireProvider, async (req, res, next) => {
   try {
     const on = req.body.available === true || req.body.available === "1" || req.body.available === "true";
+    if (req.driver) {
+      if (on) {
+        const d = await drivers.load(req.driver.id);
+        if (!d.vehicle_id) throw new HttpError(409, "Your company hasn't given you a vehicle yet. Please ask them to.");
+      }
+      await pool.query("UPDATE transport_drivers SET is_available = ? WHERE id = ?", [on ? 1 : 0, req.driver.id]);
+      return res.json({ success: true, message: on ? "You're online. New requests will come to you." : "You're offline.", data: { ...req.provider, role: "driver", driver: (await drivers.listOf(req.provider.id, req.driver.id))[0] } });
+    }
     await pool.query("UPDATE transport_providers SET is_available = ? WHERE id = ?", [on ? 1 : 0, req.provider.id]);
     res.json({ success: true, message: on ? "You're online. New requests will come to you." : "You're offline. Go online to get new requests.", data: await loadProvider(req.provider.id) });
   } catch (error) {
@@ -559,25 +572,22 @@ router.patch("/me/availability", requireProvider, ownerOnly, async (req, res, ne
   }
 });
 
-// The provider changes how far they'd like to travel. Frontier is told and
-// decides whether to change their coverage (Admin > Transport providers).
+// The provider changes how far they travel: saved straight away once
+// they're approved (no approval needed). Before approval it's what Frontier
+// starts them on. Frontier can still switch coverage off.
 router.patch("/me/coverage", requireProvider, ownerOnly, async (req, res, next) => {
   try {
     const pref = preferredKm(req.body.preferred_coverage_km);
     if (pref.error) throw validationError({ preferred_coverage_km: pref.error });
     const p = req.provider;
-    if (pref.km === p.preferred_coverage_km) return res.json({ success: true, message: "No change.", data: p });
-    await pool.query("UPDATE transport_providers SET preferred_coverage_km = ?, preferred_coverage_at = NOW() WHERE id = ?", [pref.km, p.id]);
-    sendEmail({
-      to: recipients(),
-      subject: `${p.name} asks for ${pref.km} km coverage`,
-      heading: "A transport provider changed their preferred coverage",
-      paragraphs: [`${p.name} would like to cover ${pref.km} km by road from their address${p.coverage_km ? ` (their coverage is ${p.coverage_km} km${p.coverage_active ? "" : ", switched off"})` : " (no coverage set yet)"}. Open their page to accept it or keep the current coverage.`],
-      rows: [["Provider", p.name], ["Phone", p.phone], ["Area", `${p.district}, ${p.province}`], ["Preferred", `${pref.km} km`], ["Current", p.coverage_km ? `${p.coverage_km} km` : "Not set"]],
-      button: { label: "Review coverage", url: appUrl(`/admin/transport-providers?id=${p.id}`) },
-    });
-    notifications.broadcastAdmin("transport", { change: "coverage_request", provider_id: p.id });
-    res.json({ success: true, message: `Sent to Frontier: ${pref.km} km. Your coverage changes once Frontier confirms it.`, data: await loadProvider(p.id) });
+    const approved = p.status === "approved";
+    if (pref.km === p.preferred_coverage_km && (!approved || Number(p.coverage_km) === Number(pref.km))) return res.json({ success: true, message: "No change.", data: p });
+    await pool.query(
+      `UPDATE transport_providers SET preferred_coverage_km = ?, preferred_coverage_at = NOW()${approved ? ", coverage_km = ?" : ""} WHERE id = ?`,
+      approved ? [pref.km, pref.km, p.id] : [pref.km, p.id],
+    );
+    notifications.broadcastAdmin("transport", { change: "coverage", provider_id: p.id });
+    res.json({ success: true, message: approved ? `Saved: ${pref.km} km.` : `Saved: ${pref.km} km. It applies once Frontier approves your account.`, data: await loadProvider(p.id) });
   } catch (error) {
     next(error);
   }
@@ -881,7 +891,7 @@ router.post("/drivers", requireProvider, ownerOnly, companyOnly, async (req, res
     const veh = await vehicleForDriver(req.provider.id, positiveInt(req.body.vehicle_id));
     if (veh.error) errors.vehicle_id = veh.error;
     if (Object.keys(errors).length) throw validationError(errors);
-    const [r] = await pool.query("INSERT INTO transport_drivers (provider_id, name, phone, phone_key, licence_number, vehicle_id) VALUES (?, ?, ?, ?, ?, ?)", [req.provider.id, data.name, data.phone, data.phone_key, data.licence_number, veh.id]);
+    const [r] = await pool.query("INSERT INTO transport_drivers (provider_id, name, phone, phone_key, licence_number, vehicle_id, coverage_km) VALUES (?, ?, ?, ?, ?, ?, ?)", [req.provider.id, data.name, data.phone, data.phone_key, data.licence_number, veh.id, data.coverage_km]);
     const code = await drivers.setCode(r.insertId);
     res.status(201).json({ success: true, message: "Driver added.", data: (await drivers.listOf(req.provider.id, r.insertId))[0], code });
   } catch (error) {
@@ -897,7 +907,8 @@ router.put("/drivers/:id", requireProvider, ownerOnly, companyOnly, async (req, 
     const veh = await vehicleForDriver(req.provider.id, positiveInt(req.body.vehicle_id), d.id);
     if (veh.error) errors.vehicle_id = veh.error;
     if (Object.keys(errors).length) throw validationError(errors);
-    await pool.query("UPDATE transport_drivers SET name = ?, phone = ?, phone_key = ?, licence_number = ?, vehicle_id = ? WHERE id = ?", [data.name, data.phone, data.phone_key, data.licence_number, veh.id, d.id]);
+    // Without a vehicle they can't take requests: switched offline.
+    await pool.query("UPDATE transport_drivers SET name = ?, phone = ?, phone_key = ?, licence_number = ?, vehicle_id = ?, coverage_km = ?, is_available = IF(? IS NULL, 0, is_available) WHERE id = ?", [data.name, data.phone, data.phone_key, data.licence_number, veh.id, data.coverage_km, veh.id, d.id]);
     res.json({ success: true, message: "Driver saved.", data: (await drivers.listOf(req.provider.id, d.id))[0] });
   } catch (error) {
     if (error.code === "ER_DUP_ENTRY") return next(validationError({ phone: "This phone number is already registered as a driver." }));
@@ -914,7 +925,7 @@ router.post("/drivers/:id/documents", requireProvider, ownerOnly, companyOnly, u
     await conn.beginTransaction();
     await storeDocuments(conn, req.provider.id, req.files, docTypesOf(req.body), d.id);
     await conn.commit();
-    res.status(201).json({ success: true, message: "Uploaded. Frontier will review it.", data: (await drivers.listOf(req.provider.id, d.id))[0] });
+    res.status(201).json({ success: true, message: "Uploaded.", data: (await drivers.listOf(req.provider.id, d.id))[0] });
   } catch (error) {
     await conn.rollback().catch(() => {});
     next(error);
@@ -980,16 +991,19 @@ router.get("/summary", requireProvider, async (req, res, next) => {
   }
 });
 
-// Requests sent to this provider that are still open.
+// Requests sent to this provider that are still open. A company's driver:
+// only those for them (online, their vehicle fits, within their coverage,
+// not declined by them).
 router.get("/requests", requireProvider, requireApproved, async (req, res, next) => {
   try {
-    const [rows] = await pool.query(
+    let [rows] = await pool.query(
       `SELECT b.*, o.status AS offer_status, o.offered_at, o.pickup_km, o.dest_km
        FROM transport_offers o JOIN transport_bookings b ON b.id = o.booking_id
        WHERE o.provider_id = ? AND o.status = 'offered' AND b.status IN (?)
        ORDER BY o.offered_at DESC LIMIT 100`,
       [req.provider.id, bookings.ACCEPTABLE],
     );
+    if (req.driver) rows = await matching.driverRequests(pool, req.driver, req.provider, rows);
     res.json({ success: true, data: rows.map((b) => ({ ...views.row(b, "provider"), offered_at: b.offered_at, pickup_km: b.pickup_km === null ? null : Number(b.pickup_km) })) });
   } catch (error) {
     next(error);
@@ -1003,6 +1017,23 @@ const PERIODS = { day: "1 DAY", week: "7 DAY", month: "1 MONTH", year: "1 YEAR" 
 router.get("/requests/history", requireProvider, async (req, res, next) => {
   try {
     const period = PERIODS[req.query.period] ? req.query.period : "week";
+    // A company's driver: only their own (what they accepted or declined).
+    if (req.driver) {
+      const [rows] = await pool.query(
+        `SELECT b.*, COALESCE(o.offered_at, b.created_at) AS offered_at, o.pickup_km,
+           IF(b.driver_id = ?, 'accepted', 'declined') AS outcome
+         FROM transport_bookings b
+         LEFT JOIN transport_offers o ON o.booking_id = b.id AND o.provider_id = ?
+         LEFT JOIN transport_driver_declines x ON x.booking_id = b.id AND x.driver_id = ?
+         WHERE (b.driver_id = ? AND b.provider_id = ?) OR x.driver_id IS NOT NULL
+         HAVING offered_at >= NOW() - INTERVAL ${PERIODS[period]}
+         ORDER BY offered_at DESC LIMIT 500`,
+        [req.driver.id, req.provider.id, req.driver.id, req.driver.id, req.provider.id],
+      );
+      const data = rows.map((b) => ({ ...views.row(b, "provider"), offered_at: b.offered_at, pickup_km: b.pickup_km === null ? null : Number(b.pickup_km), outcome: b.outcome }));
+      const count = (o) => data.filter((r) => r.outcome === o).length;
+      return res.json({ success: true, period, summary: { received: data.length, accepted: count("accepted"), declined: count("declined"), missed: 0, open: 0 }, data });
+    }
     const [rows] = await pool.query(
       `SELECT b.*, o.status AS offer_status, o.offered_at, o.responded_at, o.reason AS offer_reason, o.pickup_km
        FROM transport_offers o JOIN transport_bookings b ON b.id = o.booking_id
@@ -1174,8 +1205,17 @@ router.patch("/bookings/:id/driver", requireProvider, ownerOnly, companyOnly, as
   }
 });
 
-router.post("/bookings/:id/decline", requireProvider, ownerOnly, async (req, res, next) => {
+router.post("/bookings/:id/decline", requireProvider, async (req, res, next) => {
   try {
+    // A company's driver: hidden from them only; the company and its other
+    // drivers can still take it.
+    if (req.driver) {
+      const id = positiveInt(req.params.id);
+      const [[o]] = await pool.query("SELECT status FROM transport_offers WHERE booking_id = ? AND provider_id = ?", [id || 0, req.provider.id]);
+      if (!o) throw notFound("Request not found.");
+      await pool.query("INSERT IGNORE INTO transport_driver_declines (booking_id, driver_id) VALUES (?, ?)", [id, req.driver.id]);
+      return res.json({ success: true, message: "Declined." });
+    }
     await bookings.decline(req.provider.id, positiveInt(req.params.id), req.body.reason);
     res.json({ success: true, message: "Declined." });
   } catch (error) {
@@ -1286,8 +1326,12 @@ router.use(require("../services/push").routes("transport", requireProvider, (req
 
 router.get("/notifications", requireProvider, async (req, res, next) => {
   try {
-    const [rows] = await pool.query("SELECT id, type, title, body, link, read_at, created_at FROM transport_provider_notifications WHERE provider_id = ? ORDER BY id DESC LIMIT 50", [req.provider.id]);
-    res.json({ success: true, data: rows, unread: await notifications.providerUnreadCount(req.provider.id) });
+    // A company's driver: their own deliveries' alerts and new requests.
+    const [rows] = await pool.query(
+      `SELECT id, type, title, body, link, read_at, created_at FROM transport_provider_notifications WHERE provider_id = ? ${req.driver ? "AND (driver_id = ? OR (driver_id IS NULL AND type = 'request'))" : ""} ORDER BY id DESC LIMIT 50`,
+      req.driver ? [req.provider.id, req.driver.id] : [req.provider.id],
+    );
+    res.json({ success: true, data: rows, unread: await notifications.providerUnreadCount(req.provider.id, req.driver ? req.driver.id : null) });
   } catch (error) {
     next(error);
   }
@@ -1295,7 +1339,7 @@ router.get("/notifications", requireProvider, async (req, res, next) => {
 
 router.post("/notifications/read", requireProvider, async (req, res, next) => {
   try {
-    await pool.query("UPDATE transport_provider_notifications SET read_at = NOW() WHERE provider_id = ? AND read_at IS NULL", [req.provider.id]);
+    await pool.query(`UPDATE transport_provider_notifications SET read_at = NOW() WHERE provider_id = ? AND read_at IS NULL${req.driver ? " AND driver_id = ?" : ""}`, req.driver ? [req.provider.id, req.driver.id] : [req.provider.id]);
     res.json({ success: true, unread: 0 });
   } catch (error) {
     next(error);

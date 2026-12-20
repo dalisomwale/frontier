@@ -128,13 +128,13 @@
       });
 
       // Online / Offline: in the picture banner, on Requests and My Deliveries
-      // only (drivers follow their company's setting).
+      // only (a company's driver has their own switch).
       function paintSwitch() {
         const sw = document.querySelector(".tp-switch");
         if (!sw) return;
         const hero = document.querySelector(".portal-hero");
         if (hero && sw.parentElement !== hero) hero.appendChild(sw);
-        sw.hidden = isDriver() || !["requests", "deliveries"].includes(state.tab);
+        sw.hidden = !["requests", "deliveries"].includes(state.tab) || (isDriver() && !(me.driver && me.driver.vehicle));
       }
 
       function renderBanner() {
@@ -142,7 +142,14 @@
         let html = "";
         paintSwitch();
         if (isDriver()) {
-          box.innerHTML = me.status !== "approved" || !me.is_active ? `<div class="tr-warn-box"><b>${escapeHtml(me.name)} isn't taking deliveries yet.</b> Please check with your company.</div>` : "";
+          const d = me.driver || {};
+          box.innerHTML = me.status !== "approved" || !me.is_active ? `<div class="tr-warn-box"><b>${escapeHtml(me.name)} isn't taking deliveries yet.</b> Please check with your company.</div>`
+            : d.must_change_password ? `<div class="tr-warn-box"><b>Choose your own password</b> in Profile. Your company's code stops working once you do.</div>`
+              : !d.vehicle ? `<div class="tr-note-box">Your company hasn't given you a vehicle yet. Ask them to, then go online.</div>`
+                : !d.is_available ? `<div class="tr-note-box">You're offline. Switch Online on to get delivery requests.</div>` : "";
+          const sw = document.getElementById("available");
+          sw.checked = Boolean(d.is_available);
+          document.getElementById("available-label").textContent = d.is_available ? "Online" : "Offline";
           return;
         }
         if (me.status === "pending") html = `<div class="tr-warn-box"><b>Waiting for approval.</b> We're checking your details.</div>`;
@@ -410,7 +417,7 @@
                   <select id="acc-driver" name="driver_id" class="field-input"><option value="">Choose Later</option>${d.drivers.map((x) => `<option value="${x.id}" data-vehicle="${x.vehicle ? x.vehicle.id : ""}" ${x.busy ? "disabled" : ""}>${escapeHtml(x.name)}${x.busy ? " · busy" : ""}</option>`).join("")}</select>
                   <p class="field-error hidden" data-error-for="driver_id"></p>` : ""}
                 <button type="submit" class="acc-btn mt-4" ${vs.length ? "" : "disabled"}>Accept</button>
-                ${isDriver() ? "" : `<button type="button" class="tp-text-btn" data-decline>Decline</button>`}
+                <button type="button" class="tp-text-btn" data-decline>Decline</button>
               </form>` : `<div class="acc-card"><p class="text-sm text-gray-700">${d.offer.status === "declined" ? "You declined this request." : "This request is no longer open."}</p></div>`}
             </div>
           </div>`;
@@ -907,7 +914,7 @@
           <div class="space-y-4 min-w-0">
             <form class="acc-card" data-password novalidate><h2 class="txd-card-title">Choose Your Own Password</h2>
               <div class="space-y-4">
-                <div><label class="field-label" for="p-cur">Current sign-in code or password</label><input id="p-cur" name="current_password" type="password" class="field-input" autocomplete="current-password"><p class="field-error hidden" data-error-for="current_password"></p></div>
+                ${me.driver.must_change_password ? "" : `<div><label class="field-label" for="p-cur">Current password</label><input id="p-cur" name="current_password" type="password" class="field-input" autocomplete="current-password"><p class="field-error hidden" data-error-for="current_password"></p></div>`}
                 <div><label class="field-label" for="p-new">New password</label><input id="p-new" name="new_password" type="password" class="field-input" autocomplete="new-password"><p class="field-error hidden" data-error-for="new_password"></p></div>
               </div>
               <button type="submit" class="acc-btn mt-4">Save Password</button>
@@ -920,8 +927,9 @@
         pw.addEventListener("submit", async (e) => {
           e.preventDefault();
           try {
-            const res = await withBusy(pw.querySelector("button[type=submit]"), "Saving…", () => transportApi("/api/transport/me/password", { method: "PATCH", body: { current_password: pw.current_password.value, new_password: pw.new_password.value } }));
+            const res = await withBusy(pw.querySelector("button[type=submit]"), "Saving…", () => transportApi("/api/transport/me/password", { method: "PATCH", body: { current_password: pw.current_password ? pw.current_password.value : "", new_password: pw.new_password.value } }));
             pw.reset();
+            if (res.data && res.data.driver) { me = { ...me, driver: res.data.driver }; renderBanner(); renderDriverProfile(); }
             showNotification(res.message, "success");
           } catch (error) { showFieldErrors(pw, error); showNotification(error.message, "error"); }
         });
@@ -957,12 +965,12 @@
               <button type="submit" class="acc-btn mt-4">Save Location</button>
             </form>
             <form class="acc-card" data-coverage novalidate><h2 class="txd-card-title">Coverage Radius</h2>
-              <p class="text-sm text-gray-600">How far you're willing to travel, by road from your address. Frontier confirms a change before it applies to new requests.</p>
-              <label class="field-label mt-3" for="p-km">Preferred coverage</label>
-              <div class="tr-km-row"><input id="p-km" name="preferred_coverage_km" type="number" min="5" max="1000" step="1" inputmode="numeric" class="field-input" value="${me.preferred_coverage_km ?? me.coverage_km ?? ""}"><span>km</span></div>
+              <p class="text-sm text-gray-600">How far you're willing to travel, by road from your address. A change applies to new requests straight away.</p>
+              <label class="field-label mt-3" for="p-km">Coverage</label>
+              <div class="tr-km-row"><input id="p-km" name="preferred_coverage_km" type="number" min="5" max="1000" step="1" inputmode="numeric" class="field-input" value="${me.coverage_km ?? me.preferred_coverage_km ?? ""}"><span>km</span></div>
               <p class="field-error hidden" data-error-for="preferred_coverage_km"></p>
-              ${me.preferred_coverage_km !== null && me.preferred_coverage_km !== me.coverage_km ? `<p class="tr-note-box mt-3">You asked for <b>${me.preferred_coverage_km} km</b>. Waiting for Frontier to confirm${me.coverage_km ? `; until then your coverage stays ${me.coverage_km} km` : ""}.</p>` : ""}
-              <button type="submit" class="acc-btn mt-4">Send To Frontier</button>
+              ${me.coverage_active === false ? `<p class="tr-note-box mt-3">Frontier has switched your coverage off. Contact Frontier to switch it back on.</p>` : ""}
+              <button type="submit" class="acc-btn mt-4">Save</button>
             </form>
             <form class="acc-card" data-contact novalidate><h2 class="txd-card-title">Contact Details</h2>
               <div class="space-y-4">
@@ -1026,7 +1034,7 @@
         cov.addEventListener("submit", async (e) => {
           e.preventDefault();
           try {
-            const res = await withBusy(cov.querySelector("button[type=submit]"), "Sending…", () => transportApi("/api/transport/me/coverage", { method: "PATCH", body: { preferred_coverage_km: cov.preferred_coverage_km.value } }));
+            const res = await withBusy(cov.querySelector("button[type=submit]"), "Saving…", () => transportApi("/api/transport/me/coverage", { method: "PATCH", body: { preferred_coverage_km: cov.preferred_coverage_km.value } }));
             me = { ...me, ...res.data };
             showNotification(res.message, "success");
             renderProfile();

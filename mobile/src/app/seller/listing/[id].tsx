@@ -11,7 +11,7 @@ import { api, ApiError, appendFile, fileUrl } from "@/lib/api";
 import { kwacha, timeAgo } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { PROVINCES } from "@/shared";
-import { Badge, Button, ErrorNote, Field, H1, Label, LinkText, Loading, Note, Options, Screen, Small, Thumb, Txt } from "@/ui/kit";
+import { Badge, Button, ErrorNote, Field, H1, Label, LinkText, Loading, Options, Screen, Small, Thumb, Txt } from "@/ui/kit";
 import PhotoSlots, { Photo } from "@/ui/PhotoSlots";
 import Select from "@/ui/Select";
 import { C, F, S } from "@/ui/theme";
@@ -69,7 +69,6 @@ export default function ListingEditor() {
   const breeds = useMemo(() => (tax?.breeds || []).filter((b) => String(b.category_id) === f.category_id), [tax, f.category_id]);
   const weightClass = weights && f.animal_id ? weights.animals[f.animal_id] : null;
   const weightOptions = weightClass && weights.ranges[weightClass] ? weights.ranges[weightClass] : [];
-  const locked = Boolean(before?.went_live_at);
 
   function changePhotos(next: (Photo & { id?: number })[]) {
     const gone = photos.filter((p) => p.id && !next.includes(p)).map((p) => p.id as number);
@@ -84,7 +83,6 @@ export default function ListingEditor() {
     try {
       const form = new FormData();
       const fields: Record<string, string> = { ...f };
-      if (locked) { delete fields.price; delete fields.quantity; delete fields.price_unit; }
       if (livestock) delete fields.item_condition; else { delete fields.age_months; delete fields.breed_id; }
       Object.entries(fields).forEach(([k, v]) => form.append(k, v.trim()));
       for (const p of photos.filter((x) => !x.remote)) await appendFile(form, "images", p);
@@ -170,24 +168,20 @@ export default function ListingEditor() {
       <Field label="Name customers see" placeholder="e.g. Large White Weaners" value={f.title} onChangeText={set("title")} error={errors.title} />
 
       <Part icon={<Coins size={18} color={C.green} />} title="How many and price" />
-      {locked ? <Note>Price and quantity can’t change once a listing has been live. Make a new listing for new stock or a new price.</Note> : (
-        <>
-          <View style={{ flexDirection: "row", gap: 10 }}>
-            <Field label="How many" placeholder="0" value={f.quantity} onChangeText={set("quantity")} keyboardType="number-pad" error={errors.quantity} box={{ flex: 1 }} />
-            <Field label="Price (K)" placeholder="0" value={f.price} onChangeText={set("price")} keyboardType="decimal-pad" error={errors.price} box={{ flex: 1 }} />
-          </View>
-          <Label style={{ marginBottom: 6 }}>Price is for</Label>
-          <Options options={livestock ? UNITS : SUPPLY_UNITS} value={f.price_unit} onChange={set("price_unit")} />
-          {errors.price_unit ? <Small style={{ color: C.redText }}>{errors.price_unit}</Small> : null}
-          {Number(f.price) > 0 ? (
-            <View style={st.preview}>
-              <Small>Customers will see</Small>
-              <Text style={st.previewPrice}>{kwacha(Number(f.price))} <Text style={st.previewUnit}>{PER[f.price_unit] || ""}</Text></Text>
-              {Number(f.quantity) > 0 ? <Small>{f.quantity} available</Small> : null}
-            </View>
-          ) : null}
-        </>
-      )}
+      <View style={{ flexDirection: "row", gap: 10 }}>
+        <Field label="How many" placeholder="0" value={f.quantity} onChangeText={set("quantity")} keyboardType="number-pad" error={errors.quantity} box={{ flex: 1 }} />
+        <Field label="Price (K)" placeholder="0" value={f.price} onChangeText={set("price")} keyboardType="decimal-pad" error={errors.price} box={{ flex: 1 }} />
+      </View>
+      <Label style={{ marginBottom: 6 }}>Price is for</Label>
+      <Options options={livestock ? UNITS : SUPPLY_UNITS} value={f.price_unit} onChange={set("price_unit")} />
+      {errors.price_unit ? <Small style={{ color: C.redText }}>{errors.price_unit}</Small> : null}
+      {Number(f.price) > 0 ? (
+        <View style={st.preview}>
+          <Small>Customers will see</Small>
+          <Text style={st.previewPrice}>{kwacha(Number(f.price))} <Text style={st.previewUnit}>{PER[f.price_unit] || ""}</Text></Text>
+          {Number(f.quantity) > 0 ? <Small>{f.quantity} available</Small> : null}
+        </View>
+      ) : null}
 
       <Part icon={<MapPin size={18} color={C.green} />} title="Where is it?" />
       <Select placeholder="Province" title="Province" value={f.location} error={errors.location} options={PROVINCES.map((p) => ({ value: p, label: p }))} onChange={set("location")} />

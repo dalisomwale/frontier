@@ -489,19 +489,6 @@
             const breedSelect = form.elements.breed_id;
             const typeSelect = form.elements.livestock_type;
             bindWordLimit(form.elements.description);
-            // Live before: category, quantity and price can't be changed here.
-            if (item.went_live_at) {
-              ["animal_id", "quantity", "price", "price_unit"].forEach((name) => {
-                const el = form.elements[name];
-                if (!el) return;
-                el.classList.add("is-locked");
-                el.setAttribute("aria-readonly", "true");
-                el.tabIndex = -1;
-                if (el.tagName === "INPUT") el.readOnly = true;
-                const keep = el.value;
-                el.addEventListener("change", () => { el.value = keep; el.dispatchEvent(new Event("input")); });
-              });
-            }
             const kindOf = (id) => (taxonomy.animals.find((a) => String(a.id) === String(id)) || {}).kind || "livestock";
             applyListingKind(form, kindOf(animalSelect.value));
             animalSelect.addEventListener("change", () => {

@@ -42,8 +42,8 @@ export default function Fleet() {
           <H2 style={{ marginTop: S.xl, marginBottom: 2 }}>Drivers</H2>
           {!drivers.length ? <Empty art="list" small title="No drivers yet" /> : drivers.map((d, i) => (
             <Row key={d.id} icon={<User size={18} color={C.green} />} title={d.name}
-              subtitle={`${d.phone}${d.vehicle ? ` · ${d.vehicle.registration}` : " · no vehicle yet"}`}
-              right={!d.is_active ? <Badge label="Off" tone="off" /> : !d.has_code ? <Badge label="No code" tone="warn" /> : undefined}
+              subtitle={`${d.vehicle ? d.vehicle.registration : "No vehicle yet"}${d.coverage_km ? ` · ${d.coverage_km} km` : ""}`}
+              right={!d.is_active ? <Badge label="Off" tone="off" /> : !d.has_code ? <Badge label="No code" tone="warn" /> : d.busy_booking ? <Badge label="On a delivery" tone="good" /> : d.is_available ? <Badge label="Online" tone="good" /> : <Badge label="Offline" tone="off" />}
               chevron last={i === drivers.length - 1} onPress={() => router.push(`/transport/driver/${d.id}`)} />
           ))}
         </>

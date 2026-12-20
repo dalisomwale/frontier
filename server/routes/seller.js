@@ -1,6 +1,6 @@
 // Seller accounts: farmers register, wait for an admin to approve them, then
-// submit listings. Every new or edited listing goes to the admin for review
-// before it is published. Customer inquiries still come to Frontier first;
+// submit listings. A new listing goes to the admin for review before it is
+// published; once approved, the seller's changes are saved straight away. Customer inquiries still come to Frontier first;
 // sellers only see the messages an admin forwards to them, without the
 // customer's contact details.
 const crypto = require("crypto");
@@ -638,21 +638,10 @@ router.put("/listings/:id", requireSeller, requireApproved, uploadImages, async 
   try {
     const id = positiveInt(req.params.id);
     const before = await ownListing(conn, id, req.seller.id);
-    const p = await helpers.payload(listingBody(req.body), { required: true, lockedPrice: Boolean(before.went_live_at) });
+    // The seller changes anything, price and quantity too, live or not:
+    // no approval needed once the listing has been approved.
+    const p = await helpers.payload(listingBody(req.body), { required: true });
     const photoChanges = helpers.parsePhotoChanges(req.body);
-    // Once a listing has been live on the website, its category, quantity and
-    // price stay as they are (only Frontier's team can change them).
-    if (before.went_live_at) {
-      const [[cat]] = await conn.query("SELECT animal_id FROM categories WHERE id = ?", [p.category_id]);
-      if (!cat || Number(cat.animal_id) !== Number(before.animal_id)) {
-        throw validationError({ animal_id: "The category can't be changed once the listing has been live. Please contact Frontier." });
-      }
-      p.quantity = before.quantity;
-      p.price_given = true;
-      p.price = before.price;
-      p.price_unit = before.price_unit;
-      p.price_negotiable = before.price_negotiable;
-    }
 
     // Approved listings are saved straight away, staying live or hidden as
     // they are. A listing still in review stays in review; one sent back with

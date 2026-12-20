@@ -1,10 +1,13 @@
 // A transport company's drivers (D: drivers).
 //
-// The company registers its drivers (name and phone number) and gives each a
-// sign-in code. A driver signs in with their phone number and that code, sees
-// the company's delivery requests (the company's area and coverage), accepts
-// them with one of the company's vehicles, and does the delivery. The company
-// manages everything: drivers, vehicles, and who does which delivery.
+// The company registers its drivers (name and phone number), gives each a
+// vehicle, how far they drive (coverage) and a sign-in code. A driver signs
+// in with their phone number and that code and first chooses their own
+// password. With their own Online switch on, they get the company's delivery
+// requests that their vehicle can take within their coverage, accept or
+// decline them (a decline hides it from them only), and do the delivery.
+// They see only their own deliveries and alerts. The company oversees and
+// manages: drivers, vehicles, coverage, and who does which delivery.
 const crypto = require("crypto");
 const bcrypt = require("bcrypt");
 const pool = require("../../db");
@@ -26,7 +29,7 @@ const codeForm = (s) => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 async function setCode(driverId, conn = pool) {
   const code = makeCode();
-  await conn.query("UPDATE transport_drivers SET password_hash = ?, code_made_at = NOW() WHERE id = ?", [await bcrypt.hash(codeForm(code), 12), driverId]);
+  await conn.query("UPDATE transport_drivers SET password_hash = ?, must_change_password = 1, code_made_at = NOW() WHERE id = ?", [await bcrypt.hash(codeForm(code), 12), driverId]);
   return code;
 }
 
@@ -56,7 +59,15 @@ async function driverPayload(body, { exceptId = 0, taken = new Set(), conn = poo
     }
   }
   if (licence === undefined) errors.licence_number = "Must be 80 characters or fewer.";
-  return { errors, data: { name, phone, phone_key: phoneKey(phone), licence_number: licence || null } };
+  // How far they drive from the company's base; empty: the company's coverage.
+  let coverage = null;
+  const rawKm = body.coverage_km;
+  if (rawKm !== undefined && rawKm !== null && String(rawKm).trim() !== "") {
+    const km = Number(String(rawKm).trim());
+    if (!Number.isFinite(km) || km < 5 || km > 1000) errors.coverage_km = "Enter a distance between 5 and 1000 km.";
+    else coverage = Math.round(km);
+  }
+  return { errors, data: { name, phone, phone_key: phoneKey(phone), licence_number: licence || null, coverage_km: coverage } };
 }
 
 // The company's drivers, each with their vehicle, their papers and the
@@ -86,8 +97,11 @@ function view(d) {
     name: d.name,
     phone: d.phone,
     licence_number: d.licence_number,
-    vehicle: d.vehicle_id ? { id: d.vehicle_id, registration: d.v_registration, vehicle_type: d.v_type, size_label: core.sizeLabel(d.v_size), active: d.v_status === "active" } : null,
+    vehicle: d.vehicle_id ? { id: d.vehicle_id, registration: d.v_registration, vehicle_type: d.v_type, size_class: d.v_size, size_label: core.sizeLabel(d.v_size), art: (core.ALL_TYPES.get(d.v_size) || {}).art || d.v_size || null, active: d.v_status === "active" } : null,
     is_active: Boolean(d.is_active),
+    is_available: Boolean(d.is_available),
+    coverage_km: d.coverage_km === null || d.coverage_km === undefined ? null : Number(d.coverage_km),
+    must_change_password: Boolean(d.must_change_password),
     has_code: Boolean(d.password_hash),
     code_made_at: d.code_made_at,
     last_login_at: d.last_login_at,

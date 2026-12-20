@@ -35,7 +35,17 @@ async function unregister(role, token) {
 function send(role, accountId, row) {
   if (!row || !accountId || process.env.PUSH_NOTIFICATIONS === "off") return;
   (async () => {
-    const [devices] = await pool.query("SELECT token FROM push_devices WHERE role = ? AND account_id = ?", [role, accountId]);
+    // A transport company's phones and its drivers' phones: a driver gets
+    // their own deliveries' alerts and new requests while they're online;
+    // the company gets everything.
+    const [devices] = role === "transport"
+      ? await pool.query(
+        `SELECT p.token FROM push_devices p LEFT JOIN transport_drivers d ON d.id = p.driver_id
+         WHERE p.role = 'transport' AND p.account_id = ?
+           AND (p.driver_id IS NULL OR p.driver_id = ? OR (? = 'request' AND d.is_available = 1 AND d.is_active = 1))`,
+        [accountId, row.driver_id || 0, row.type || ""],
+      )
+      : await pool.query("SELECT token FROM push_devices WHERE role = ? AND account_id = ?", [role, accountId]);
     if (!devices.length) return;
     const messages = devices.map(({ token }) => ({
       to: token,

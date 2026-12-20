@@ -455,7 +455,7 @@ app.use((err, req, res, next) => {
 // need db:setup.
 const LATE_TABLES = ["seller_password_resets", "seller_sessions", "seller_notifications", "inquiry_messages", "orders", "app_state", "checkouts", "transaction_events", "buyers", "buyer_tokens", "buyer_notifications", "order_receipt_photos",
   "transport_providers", "transport_provider_documents", "transport_provider_sessions", "transport_provider_resets", "transport_provider_notifications",
-  "transport_vehicles", "transport_vehicle_types", "transport_vehicle_cargo", "transport_vehicle_files", "transport_drivers", "transport_price_bands", "transport_settings", "transport_bookings",
+  "transport_vehicles", "transport_vehicle_types", "transport_vehicle_cargo", "transport_vehicle_files", "transport_drivers", "transport_driver_declines", "transport_price_bands", "transport_settings", "transport_bookings",
   "transport_booking_orders", "transport_offers", "transport_quantities", "transport_submissions", "transport_photos", "transport_disputes",
   "transport_events", "transport_locations", "transport_ratings", "platform_ratings",
   "newsletter_subscribers", "newsletter_campaigns", "newsletter_sends", "seller_reviews", "push_devices"];
@@ -530,6 +530,10 @@ const LATE_COLUMNS = [
   ["transport_drivers", "vehicle_id", "INT UNSIGNED NULL AFTER licence_number, ADD UNIQUE KEY uq_td_vehicle (vehicle_id)"],
   ["transport_provider_documents", "driver_id", "INT UNSIGNED NULL AFTER provider_id, ADD INDEX idx_tp_documents_driver (driver_id)"],
   ["buyers", "location", "VARCHAR(120) NULL AFTER phone"],
+  ["transport_drivers", "must_change_password", "TINYINT(1) NOT NULL DEFAULT 0 AFTER password_hash"],
+  ["transport_drivers", "is_available", "TINYINT(1) NOT NULL DEFAULT 0 AFTER is_active"],
+  ["transport_drivers", "coverage_km", "DECIMAL(7,1) NULL AFTER is_available"],
+  ["transport_provider_notifications", "driver_id", "INT UNSIGNED NULL AFTER provider_id, ADD INDEX idx_tp_notifications_driver (provider_id, driver_id, read_at)"],
 ];
 async function ensureLateTables() {
   const schema = require("fs").readFileSync(path.join(__dirname, "..", "database", "schema.sql"), "utf8");

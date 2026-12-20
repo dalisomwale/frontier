@@ -13,7 +13,12 @@
 // and the destination are from each provider's base, it is sent to OFFER_WAVE of them;
 // when none of those accepts within WAVE_MINUTES (or they all decline), the
 // next ones get it (the scheduler checks every 2 minutes).
-// The coverage distance is set by Frontier only (Admin > Transport providers).
+// The coverage distance is set by the provider (Frontier can switch it off).
+// A company with drivers: it counts as available while it or any of its
+// drivers is online; with the company itself offline, only online drivers'
+// vehicles count, and its coverage is the furthest of its online drivers'
+// (each driver's own, or the company's). Which of its drivers then sees the
+// request is up to driverRequests().
 const pool = require("../../db");
 const routing = require("../../services/routing");
 const core = require("./core");
@@ -67,8 +72,31 @@ async function providersWithVehicles(conn, { providerIds = null, excludeBooking 
 // eligible). job: { pickup: {lat,lng}, dest: {lat,lng}, load: {key: qty} }.
 // Road distances from each provider's operating location come from the
 // routing service; when it can't answer, nobody is marked eligible.
+// Online drivers of these companies, each with their vehicle and coverage.
+async function onlineDrivers(conn, providerIds) {
+  if (!providerIds.length) return [];
+  const [rows] = await conn.query(
+    "SELECT id, provider_id, vehicle_id, coverage_km FROM transport_drivers WHERE provider_id IN (?) AND is_active = 1 AND is_available = 1 AND vehicle_id IS NOT NULL",
+    [providerIds],
+  );
+  return rows;
+}
+
+// A company as matching sees it, with its online drivers taken into account.
+function withDrivers(p, online) {
+  const mine = online.filter((d) => Number(d.provider_id) === Number(p.id));
+  if (p.kind !== "company" || !mine.length) return p;
+  const own = Number(p.coverage_km) || 0;
+  const reach = mine.map((d) => (d.coverage_km === null ? own : Number(d.coverage_km)));
+  const coverage = Math.max(p.is_available ? own : 0, ...reach);
+  const vehicles = p.is_available ? p.vehicles : p.vehicles.filter((v) => mine.some((d) => Number(d.vehicle_id) === Number(v.id)));
+  return { ...p, is_available: 1, coverage_km: coverage > 0 ? coverage : p.coverage_km, vehicles };
+}
+
 async function assess(conn, job, { providerIds = null, excludeBooking = 0 } = {}) {
-  const list = await providersWithVehicles(conn, { providerIds, excludeBooking });
+  const raw = await providersWithVehicles(conn, { providerIds, excludeBooking });
+  const online = await onlineDrivers(conn, raw.filter((p) => p.kind === "company").map((p) => p.id));
+  const list = raw.map((p) => withDrivers(p, online));
   const ctx = await core.fitContext(conn);
   const needs = core.smallestSize(job.load, ctx, job.kg);
   const out = list.map((p) => {
@@ -214,6 +242,7 @@ async function offer(bookingId, { actor = "system", actorName = null, all: every
     const [[b]] = await pool.query("SELECT * FROM transport_bookings WHERE id = ?", [bookingId]);
     for (const id of sent) {
       notify.provider(id, b, {
+        request: true,
         title: `New delivery request ${core.bookingRef(b.id)}`,
         body: `${core.pickupPlace(b)} → ${core.destPlace(b)} · ${Number(b.distance_km)} km · ${b.cargo_summary || ""}`.trim(),
         subject: `New delivery request ${core.bookingRef(b.id)}: ${Number(b.distance_km)} km`,
@@ -253,4 +282,28 @@ async function offer(bookingId, { actor = "system", actorName = null, all: every
   return { sent, none, routeError };
 }
 
-module.exports = { assess, eligibleOnly, offer, jobOf, providersWithVehicles, byNearest, nextWave, OFFER_WAVE, WAVE_MINUTES };
+// The requests a company's driver sees: of those sent to their company, the
+// ones their own vehicle (free, active) can take, within their coverage
+// (their own, or the company's), that they haven't declined; and only while
+// their Online switch is on. rows: offers joined with their bookings.
+async function driverRequests(conn, driver, provider, rows) {
+  if (!driver.is_available || !driver.vehicle_id || !rows.length) return [];
+  const [declined] = await conn.query("SELECT booking_id FROM transport_driver_declines WHERE driver_id = ? AND booking_id IN (?)", [driver.id, rows.map((r) => r.id)]);
+  const no = new Set(declined.map((x) => Number(x.booking_id)));
+  const reach = driver.coverage_km === null || driver.coverage_km === undefined ? Number(provider.coverage_km) || 0 : Number(driver.coverage_km);
+  const ctx = await core.fitContext(conn);
+  const out = [];
+  for (const b of rows) {
+    if (no.has(Number(b.id))) continue;
+    if (reach && ((b.pickup_km !== null && Number(b.pickup_km) > reach) || (b.dest_km !== null && Number(b.dest_km) > reach))) continue;
+    const [p] = await providersWithVehicles(conn, { providerIds: [provider.id], excludeBooking: b.id });
+    const v = p && p.vehicles.find((x) => Number(x.id) === Number(driver.vehicle_id));
+    if (!v || v.status !== "active" || v.busy) continue;
+    const { job } = await jobOf(conn, b);
+    if (!core.vehicleSuits(v, job, ctx)) continue;
+    out.push(b);
+  }
+  return out;
+}
+
+module.exports = { assess, eligibleOnly, offer, jobOf, providersWithVehicles, byNearest, nextWave, driverRequests, OFFER_WAVE, WAVE_MINUTES };

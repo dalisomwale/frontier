@@ -563,6 +563,9 @@ CREATE TABLE IF NOT EXISTS transport_provider_resets (
 CREATE TABLE IF NOT EXISTS transport_provider_notifications (
   id           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   provider_id  INT UNSIGNED NOT NULL,
+  -- About one of the company's drivers' deliveries: that driver sees it (the
+  -- company sees everything). New requests (type 'request') go to everyone.
+  driver_id    INT UNSIGNED NULL,
   type         VARCHAR(40) NOT NULL,
   title        VARCHAR(200) NOT NULL,
   body         VARCHAR(1000) NULL,
@@ -643,7 +646,14 @@ CREATE TABLE IF NOT EXISTS transport_drivers (
   -- The company vehicle this driver drives: one vehicle per driver, one driver per vehicle.
   vehicle_id      INT UNSIGNED NULL,
   password_hash   VARCHAR(255) NULL,
+  -- Signed in with a code from the company: they choose their own password first.
+  must_change_password TINYINT(1) NOT NULL DEFAULT 0,
   is_active       TINYINT(1) NOT NULL DEFAULT 1,
+  -- The driver's own Online switch: requests come to them while it's on.
+  is_available    TINYINT(1) NOT NULL DEFAULT 0,
+  -- How far they drive from the company's base (km by road), set by the
+  -- company; empty: the company's coverage.
+  coverage_km     DECIMAL(7,1) NULL,
   code_made_at    DATETIME NULL,
   last_login_at   DATETIME NULL,
   created_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -653,6 +663,16 @@ CREATE TABLE IF NOT EXISTS transport_drivers (
   UNIQUE KEY uq_td_phone (phone_key),
   UNIQUE KEY uq_td_vehicle (vehicle_id),
   INDEX idx_td_provider (provider_id, is_active)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Requests a company's driver declined: hidden from that driver only (the
+-- company and its other drivers still have them).
+CREATE TABLE IF NOT EXISTS transport_driver_declines (
+  booking_id  INT UNSIGNED NOT NULL,
+  driver_id   INT UNSIGNED NOT NULL,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (booking_id, driver_id),
+  INDEX idx_tdd_driver (driver_id, created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS transport_vehicle_files (

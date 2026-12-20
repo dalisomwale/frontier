@@ -199,7 +199,9 @@ function mailCatcher() {
     ok(Number(page.body.data.weight_min) === 350 && Number(page.body.data.weight_max) === 500, "and the weight per animal", page.body.data);
     const edited = await seller("PUT", `/api/seller/listings/${lid}`, form({ ...listing, age_months: 20, price: 9999, description: "Healthy, vaccinated heifers. Ready now." }), { form: true });
     ok(edited.status === 200 && edited.body.direct && (await publicList()).includes(listing.title), "an edit to an approved listing saves straight away and stays live", edited.body);
-    ok(Number(edited.body.data.price) === 5000 && /Ready now/.test(edited.body.data.description), "once live, the price stays as it was (only the details change)", edited.body.data);
+    ok(Number(edited.body.data.price) === 9999 && /Ready now/.test(edited.body.data.description), "the seller can change the price of a live listing, no approval needed", edited.body.data);
+    const back = await seller("PUT", `/api/seller/listings/${lid}`, form({ ...listing, age_months: 20, price: 5000, description: "Healthy, vaccinated heifers. Ready now." }), { form: true });
+    ok(back.status === 200 && Number(back.body.data.price) === 5000 && back.body.data.status === "published", "and change it back, still live", back.body.data);
     const filters = await client(base, "X-Frontier-Buyer")("GET", "/api/livestock/filters");
     ok(filters.status === 200, "the website's filters load", filters.body);
 

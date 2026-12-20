@@ -185,21 +185,23 @@ function pingAdmins(event, data = {}) {
 // ---------------------------------------------------------------------------
 const providerStreams = new Map(); // providerId -> Set
 
-async function providerUnreadCount(providerId) {
+// driverId: a company's driver counts only their own deliveries' alerts.
+async function providerUnreadCount(providerId, driverId = null) {
   const [[{ unread }]] = await pool.query(
-    "SELECT COUNT(*) AS unread FROM transport_provider_notifications WHERE provider_id = ? AND read_at IS NULL",
-    [providerId],
+    `SELECT COUNT(*) AS unread FROM transport_provider_notifications WHERE provider_id = ? AND read_at IS NULL${driverId ? " AND driver_id = ?" : ""}`,
+    driverId ? [providerId, driverId] : [providerId],
   );
   return Number(unread);
 }
 
-// Never throws.
-async function notifyProvider(providerId, { type, title, body = null, link = null }) {
+// Never throws. driverId: about that driver's delivery (they see it too);
+// type 'request': a new request, for the company and its drivers.
+async function notifyProvider(providerId, { type, title, body = null, link = null, driverId = null }) {
   if (!providerId) return null;
   try {
     const [result] = await pool.query(
-      "INSERT INTO transport_provider_notifications (provider_id, type, title, body, link) VALUES (?, ?, ?, ?, ?)",
-      [providerId, type, String(title).slice(0, 200), body ? String(body).slice(0, 1000) : null, link],
+      "INSERT INTO transport_provider_notifications (provider_id, driver_id, type, title, body, link) VALUES (?, ?, ?, ?, ?, ?)",
+      [providerId, driverId || null, type, String(title).slice(0, 200), body ? String(body).slice(0, 1000) : null, link],
     );
     const [[row]] = await pool.query("SELECT * FROM transport_provider_notifications WHERE id = ?", [result.insertId]);
     push().send("transport", providerId, row);

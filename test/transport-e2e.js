@@ -437,6 +437,10 @@ function client(base, header) {
     ok(offer && offer.status === "offered", "the request went to the provider with a free Medium vehicle", offer);
     // ------------------------------------------- a company's drivers (D: drivers)
     console.log("Company drivers");
+    const covBefore = (await provider("GET", "/api/transport/auth/me")).body.data.coverage_km;
+    const cov = await provider("PATCH", "/api/transport/me/coverage", { preferred_coverage_km: 250 });
+    ok(cov.status === 200 && Number(cov.body.data.coverage_km) === 250, "an approved provider's coverage change is saved straight away (no approval)", cov.body);
+    await provider("PATCH", "/api/transport/me/coverage", { preferred_coverage_km: covBefore });
     const addDrv = await provider("POST", "/api/transport/drivers", { name: "Moses Daka", phone: `0955 ${tag.padStart(5, "0").slice(0, 3)} ${tag.padStart(5, "0").slice(3)}1`, vehicle_id: medId });
     ok(addDrv.status === 201 && /^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(addDrv.body.code), "the company adds a driver and gets a sign-in code", addDrv.body);
     const drvPhone = addDrv.body.data.phone;
@@ -447,12 +451,34 @@ function client(base, header) {
     ok(badLogin.status === 401, "a wrong code is refused");
     const dLogin = await driver("POST", "/api/transport/auth/driver-login", { phone: `+260${drvPhone.replace(/\D/g, "").slice(1)}`, password: addDrv.body.code.toLowerCase().replace("-", "") });
     ok(dLogin.status === 200 && dLogin.body.data.role === "driver", "the driver signs in with their phone number and code (any format)", dLogin.body);
+    ok(dLogin.body.data.driver && dLogin.body.data.driver.must_change_password === true, "signed in with a code: they're asked for their own password", dLogin.body.data.driver);
+    const sameAsCode = await driver("PATCH", "/api/transport/me/password", { new_password: addDrv.body.code });
+    ok(sameAsCode.status === 422, "the new password can't be the code", sameAsCode.body);
+    const ownPw = await driver("PATCH", "/api/transport/me/password", { new_password: "Moses#Drive2026" });
+    ok(ownPw.status === 200 && ownPw.body.data.driver.must_change_password === false, "they choose their own password without typing the code again", ownPw.body);
+    const pwOnly = client(base, "X-Frontier-Transport");
+    ok((await pwOnly("POST", "/api/transport/auth/driver-login", { phone: drvPhone, password: addDrv.body.code })).status === 401
+      && (await pwOnly("POST", "/api/transport/auth/driver-login", { phone: drvPhone, password: "Moses#Drive2026" })).status === 200, "the code stops working; their password works");
+    ok((await driver("PATCH", "/api/transport/me/password", { new_password: "Moses#Drive2027" })).status === 422, "after that, changing it needs the current password");
     ok((await driver("GET", "/api/transport/drivers")).status === 403, "a driver can't manage drivers");
     ok((await driver("POST", "/api/transport/vehicles", pf({ registration: "XX 1", vehicle_type: "Van", size_class: "small", cargo_a1: "1" }), { form: true })).status === 403, "a driver can't add vehicles");
     ok((await driver("GET", "/api/transport/me/documents")).status === 403, "a driver can't see the company's documents");
-    ok((await driver("POST", `/api/transport/bookings/${bk.id}/decline`, { reason: "x" })).status === 403, "a driver can't decline for the company");
+    const offReq = await driver("GET", "/api/transport/requests");
+    ok(offReq.status === 200 && !offReq.body.data.length, "an offline driver gets no requests", offReq.body);
+    const goOn = await driver("PATCH", "/api/transport/me/availability", { available: true });
+    ok(goOn.status === 200 && goOn.body.data.driver.is_available === true, "the driver goes online with their own switch", goOn.body);
     const dReq = await driver("GET", "/api/transport/requests");
-    ok(dReq.status === 200 && dReq.body.data.some((r) => r.id === bk.id), "the driver sees the company's request", dReq.body);
+    ok(dReq.status === 200 && dReq.body.data.some((r) => r.id === bk.id), "online, the driver sees the company's request their vehicle fits", dReq.body);
+    await pool.query("UPDATE transport_drivers SET coverage_km = 5 WHERE id = ?", [addDrv.body.data.id]);
+    ok(!(await driver("GET", "/api/transport/requests")).body.data.some((r) => r.id === bk.id), "beyond the driver's own coverage: not shown to them");
+    await pool.query("UPDATE transport_drivers SET coverage_km = NULL WHERE id = ?", [addDrv.body.data.id]);
+    const dDecl = await driver("POST", `/api/transport/bookings/${bk.id}/decline`, { reason: "x" });
+    ok(dDecl.status === 200 && !(await driver("GET", "/api/transport/requests")).body.data.some((r) => r.id === bk.id), "a driver's decline hides it from them", dDecl.body);
+    const [stillOffered] = await q("SELECT status FROM transport_offers WHERE booking_id = ? AND provider_id = ?", [bk.id, pid]);
+    ok(stillOffered.status === "offered" && (await provider("GET", "/api/transport/requests")).body.data.some((r) => r.id === bk.id), "but the company still has it", stillOffered);
+    const dHist = await driver("GET", "/api/transport/requests/history");
+    ok(dHist.body.data.length === 1 && dHist.body.data[0].outcome === "declined", "the driver's history: only their own", dHist.body.data);
+    await pool.query("DELETE FROM transport_driver_declines WHERE driver_id = ?", [addDrv.body.data.id]);
     const wrong = await driver("POST", `/api/transport/bookings/${bk.id}/accept`, { vehicle_id: small.body.data.id });
     ok([400, 409, 422].includes(wrong.status), "accepting with the Small vehicle is refused", wrong.body);
     const right = await driver("POST", `/api/transport/bookings/${bk.id}/accept`, { vehicle_id: medId });

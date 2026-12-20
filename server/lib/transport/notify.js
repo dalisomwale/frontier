@@ -80,11 +80,13 @@ function seller(b, { title, body, subject, heading, paragraphs = [], rows = [] }
   });
 }
 
-function provider(providerId, b, { title, body, subject, heading, paragraphs = [], rows = [] }) {
+// request: a new delivery request (the company's online drivers get it too);
+// otherwise about the delivery, which its driver (if any) sees too.
+function provider(providerId, b, { title, body, subject, heading, paragraphs = [], rows = [], request = false }) {
   return safe("provider", async () => {
     if (!providerId) return;
     const link = b ? links.provider(b) : "/transport/";
-    await notifications.notifyProvider(providerId, { type: "transport", title, body, link });
+    await notifications.notifyProvider(providerId, { type: request ? "request" : "transport", title, body, link, driverId: !request && b && Number(b.provider_id) === Number(providerId) ? b.driver_id : null });
     if (b) notifications.pingProvider(providerId, "transport", { booking_id: b.id, status: b.status });
     if (subject) {
       const [[p]] = await pool.query("SELECT name, contact_person, email FROM transport_providers WHERE id = ?", [providerId]);

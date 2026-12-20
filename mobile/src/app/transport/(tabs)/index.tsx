@@ -48,10 +48,14 @@ export default function Requests() {
   }, [approved, company, driver]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
+  // A company's driver has their own switch.
+  const online = Boolean(driver ? me.driver?.is_available : me.is_available);
+  const myVehicle = driver ? me.driver?.vehicle : null;
   async function setOnline(on: boolean) {
     try {
       const { data } = await api("transport", "/api/transport/me/availability", { method: "PATCH", body: { available: on } });
       setAccount("transport", { ...me, ...data });
+      if (on) load();
     } catch (e: any) {
       setError(e.message);
     }
@@ -59,7 +63,7 @@ export default function Requests() {
 
   async function accept(id: number) {
     const free = vehicles.filter((v) => !v.busy_booking);
-    const own = driver ? vehicles.find((v) => v.id === me.driver?.vehicle_id) || free[0] : null;
+    const own = driver ? vehicles.find((v) => v.id === myVehicle?.id) : null;
     // One vehicle (or a driver's own): accept straight away; otherwise choose.
     const only = driver ? own : free.length === 1 && !drivers.length ? free[0] : null;
     if (!only && choosing !== id) {
@@ -104,11 +108,11 @@ export default function Requests() {
     <Screen tabs onRefresh={load}>
       <View style={st.top}>
         <Image source={require("../../../../assets/logo-mark.png")} style={{ width: 38, height: 38, borderRadius: 19 }} accessibilityLabel="Frontier" />
-        {!driver && approved ? (
+        {approved && (!driver || myVehicle) ? (
           <View style={st.online}>
-            <View style={[st.dot, { backgroundColor: me.is_available ? C.online : C.faint }]} />
-            <Text style={[st.onlineText, me.is_available && { color: C.greenDark }]}>{me.is_available ? "Online" : "Offline"}</Text>
-            <Toggle value={Boolean(me.is_available)} onChange={setOnline} label="Online: get delivery requests" />
+            <View style={[st.dot, { backgroundColor: online ? C.online : C.faint }]} />
+            <Text style={[st.onlineText, online && { color: C.greenDark }]}>{online ? "Online" : "Offline"}</Text>
+            <Toggle value={online} onChange={setOnline} label="Online: get delivery requests" />
           </View>
         ) : null}
       </View>
@@ -117,8 +121,11 @@ export default function Requests() {
       {me.status === "pending" ? <Note tone="warn">Frontier is checking your registration. Requests start once you’re approved.</Note> : null}
       {me.status === "rejected" || me.status === "suspended" ? <Note tone="bad">{me.admin_note || "Your account can't take requests right now. Contact Frontier."}</Note> : null}
 
+      {driver && approved && !myVehicle ? <Note tone="warn">Your company hasn’t given you a vehicle yet. Ask them to, then go online.</Note> : null}
       {!items ? <Loading /> : !items.length ? (
-        approved ? <Empty art="truck" title="No new requests" text="New delivery requests near you appear here." /> : null
+        approved ? (driver && !online
+          ? <Empty art="truck" title="You’re offline" text="Switch Online on at the top to get delivery requests." />
+          : <Empty art="truck" title="No new requests" text="New delivery requests near you appear here." />) : null
       ) : items.map((r) => (
         <Card key={r.id} style={{ marginBottom: S.md }}>
           {/* What you earn, big, first */}
@@ -177,12 +184,12 @@ export default function Requests() {
               ) : null}
             </View>
           ) : null}
-          {vehicles.length ? (
+          {vehicles.length && (!driver || myVehicle) ? (
             <View style={{ flexDirection: "row", gap: 10, marginTop: S.lg }}>
               <Button title="Decline" variant="outline" icon={<X size={18} color={C.ink} />} style={{ flex: 1 }} onPress={() => decline(r.id)} disabled={busy} />
               <Button title={choosing === r.id ? "Confirm" : "Accept"} icon={<Check size={18} color="#fff" />} style={{ flex: 1.4 }} onPress={() => accept(r.id)} loading={busy && choosing === r.id} disabled={busy} />
             </View>
-          ) : (
+          ) : driver ? null : (
             <Button title="Add a vehicle first" variant="outline" icon={<Truck size={18} color={C.ink} />} style={{ marginTop: S.lg }} onPress={() => router.push("/transport/fleet")} />
           )}
         </Card>
