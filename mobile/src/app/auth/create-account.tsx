@@ -2,7 +2,8 @@
 // driving your own vehicle, or a transport company. Then everyone gives
 // their name, phone number (they sign in with it), email and a password;
 // buyers are done after that. Sellers add their farm and pickup point;
-// drivers and companies continue to their own steps (/auth/transporter).
+// drivers continue to their own steps (/auth/transporter). A company goes
+// straight to /auth/transporter (company name, contact, address, password).
 import { useRef, useState } from "react";
 import { TextInputInstance, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -27,7 +28,7 @@ const FLOW: Record<Kind, StepKey[]> = {
   seller: ["name", "phone", "email", "password", "farm", "pickup"],
   transport: ["name", "phone", "email", "password"], // then /auth/transporter
 };
-const TOTAL: Record<Kind, number> = { buyer: 4, seller: 6, transport: 9 }; // a driver: 9, a company: 7
+const TOTAL: Record<Kind, number> = { buyer: 4, seller: 6, transport: 9 }; // a driver; a company signs up in /auth/transporter
 // Transport: a driver with their own vehicle, or a company with drivers.
 type Transport = "individual" | "company";
 // Which step a field the server sent back belongs to.
@@ -69,7 +70,12 @@ export default function CreateAccount() {
     const ready = kind && (kind !== "transport" || transport);
     return (
       <Wizard step={0} total={1} art={<Herd width={210} />} title={onlyTransport ? "How do you deliver?" : "How will you use Frontier?"} text="Choose one. You can add another kind of account later."
-        action="Continue" disabled={!ready} onAction={() => { setChoosing(false); setAt(0); }} below={haveAccount}>
+        action="Continue" disabled={!ready} below={haveAccount}
+        onAction={() => {
+          if (kind === "transport" && transport === "company") return router.push({ pathname: "/auth/transporter", params: { kind: "company" } });
+          setChoosing(false);
+          setAt(0);
+        }}>
         {onlyTransport ? null : (
           <>
             <ChoiceCard title="I want to buy" text="Livestock, feed and farm supplies, delivered to you." icon={<ShoppingBasket {...icon} size={26} />} on={kind === "buyer"} onPress={() => setKind("buyer")} />
@@ -153,18 +159,18 @@ export default function CreateAccount() {
     if (at < flow.length - 1) return setAt(at + 1);
     if (kind === "transport") {
       setSignupDraft({ name: f.name.trim(), phone: normalPhone(f.phone), email: f.email.trim(), password: f.password });
-      return router.push({ pathname: "/auth/transporter", params: { kind: transport || "individual" } });
+      return router.push({ pathname: "/auth/transporter", params: { kind: "individual" } });
     }
     finish();
   }
 
   const last = at === flow.length - 1 && kind !== "transport";
-  const common = { step: at + 1, total: kind === "transport" && transport === "company" ? 7 : TOTAL[kind], onBack: back, action: last ? "Create account" : "Continue", onAction: next, busy, below: at === 0 ? haveAccount : undefined };
+  const common = { step: at + 1, total: TOTAL[kind], onBack: back, action: last ? "Create account" : "Continue", onAction: next, busy, below: at === 0 ? haveAccount : undefined };
   const note = message ? <ErrorNote message={message} /> : null;
 
   if (key === "name") return (
     <Wizard {...common} art={<Spot icon={<UserRound {...icon} />} />} title="What's your name?"
-      text={kind === "seller" ? "Customers see it on your listings." : kind === "transport" ? (transport === "company" ? "Your own name. The company name comes later." : "Your own name, as on your driver’s licence.") : "So sellers and drivers know who you are."}>
+      text={kind === "seller" ? "Customers see it on your listings." : kind === "transport" ? "Your own name, as on your driver’s licence." : "So sellers and drivers know who you are."}>
       {note}
       <Field placeholder="Full name" value={f.name} onChangeText={set("name")} autoComplete="name" textContentType="name" autoFocus returnKeyType="next" onSubmitEditing={next} error={errors.name || errors.full_name} />
     </Wizard>

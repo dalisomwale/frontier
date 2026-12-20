@@ -1,39 +1,39 @@
-// Transporter sign-up, after name, phone, email and password (steps 1-4 in
-// create-account, where they chose: a driver with their own vehicle, or a
-// company). One question per screen.
-// A driver: 5) delivery coverage, 6) vehicle type, 7) vehicle name and
-// registration, 8) a live photo of the vehicle, 9) NRC and driver's licence.
-// A company: 5) the company, 6) delivery coverage, 7) each driver with their
-// vehicle and papers. Frontier reviews it before requests start.
+// Transporter sign-up, one question per screen. Frontier reviews it before
+// requests start.
+// A driver (after name, phone, email and password in create-account):
+// 5) delivery coverage, 6) vehicle type, 7) vehicle name and registration,
+// 8) a live photo of the vehicle, 9) NRC and driver's licence.
+// A company (straight from create-account's first question): 1) company
+// name, 2) phone and email, 3) physical address, 4) password. It adds its
+// drivers and vehicles afterwards.
 import { useEffect, useRef, useState } from "react";
-import { Pressable, View } from "react-native";
+import { TextInputInstance, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { Building2, Camera, CarFront, IdCard, MapPinned, Plus, Trash2, Truck } from "lucide-react-native";
+import { Building2, Camera, IdCard, LockKeyhole, MapPinned, Phone, Truck } from "lucide-react-native";
 import { getSignupDraft, setSignupDraft } from "@/lib/draft";
 import { api, ApiError, appendFile } from "@/lib/api";
 import { useSession } from "@/lib/session";
-import { PROVINCES, zambia } from "@/shared";
+import { passwordRules, PROVINCES, zambia } from "@/shared";
 import Wizard from "@/features/Wizard";
-import { Button, Card, ErrorNote, Field, H2, Label, LinkText, Screen, Small } from "@/ui/kit";
+import { Button, ErrorNote, Field, Label, LinkText, normalPhone, PasswordField, PhoneField, Screen, Small } from "@/ui/kit";
 import { Spot } from "@/ui/Illustrations";
 import DistanceTiles from "@/ui/DistanceTiles";
-import DocPicker, { Doc, DocSlot } from "@/ui/DocPicker";
+import { Doc, DocSlot } from "@/ui/DocPicker";
 import PhotoSlots, { Photo } from "@/ui/PhotoSlots";
 import PointPicker from "@/ui/PointPicker";
 import { Point } from "@/ui/place";
 import Select from "@/ui/Select";
 import SizeCards, { SizeOption } from "@/ui/SizeCards";
 import VehicleIcon from "@/ui/VehicleIcon";
-import { C, F, S } from "@/ui/theme";
+import { C, S } from "@/ui/theme";
 
 type Kind = "individual" | "company";
-type StepKey = "company" | "coverage" | "type" | "details" | "photo" | "papers" | "drivers";
+type StepKey = "company" | "contact" | "location" | "password" | "coverage" | "type" | "details" | "photo" | "papers";
 type Vehicle = { vehicle_type: string; registration: string; size_class: string };
-type DriverRow = Vehicle & { name: string; phone: string; licence_number: string; nrc?: Doc; licence?: Doc };
 
 const STEPS: Record<Kind, StepKey[]> = {
   individual: ["coverage", "type", "details", "photo", "papers"],
-  company: ["company", "coverage", "drivers"],
+  company: ["company", "contact", "location", "password"],
 };
 // Until the server's list arrives (the same sizes).
 const SIZES: SizeOption[] = [
@@ -43,25 +43,29 @@ const SIZES: SizeOption[] = [
   { key: "large", label: "Large", art: "large", range: "4 t – 10 t" },
   { key: "extra_large", label: "Extra Large", art: "extra_large", range: "10 t – 30 t" },
 ];
-const COMPANY_DOCS = { registration: "Business registration", permit: "Transport permit", insurance: "Insurance", other: "Other" };
-const blankDriver = (): DriverRow => ({ name: "", phone: "", licence_number: "", vehicle_type: "", registration: "", size_class: "" });
 // Which step a field the server sent back belongs to.
 const FIELD_STEP: Record<string, StepKey> = {
-  name: "company", contact_person: "company", province: "coverage", district: "coverage", address: "coverage", preferred_coverage_km: "coverage",
-  vehicles: "details", documents: "papers", drivers: "drivers",
+  name: "company", contact_person: "company", phone: "contact", email: "contact", password: "password", confirm_password: "password",
+  province: "coverage", district: "coverage", address: "coverage", preferred_coverage_km: "coverage",
+  vehicles: "details", documents: "papers",
 };
 const icon = { size: 30, color: C.green, strokeWidth: 2 };
 
 export default function TransporterSignUp() {
-  const p = getSignupDraft() || { name: "", phone: "", email: "", password: "" };
+  const draft = getSignupDraft() || { name: "", phone: "", email: "", password: "" };
   const { refresh, setActive } = useSession();
   const params = useLocalSearchParams<{ kind?: Kind }>();
   const kind: Kind = params.kind === "company" ? "company" : "individual";
   const steps = STEPS[kind];
   const [at, setAt] = useState(0);
   const key = steps[at];
-  const total = 4 + steps.length;
-  const [f, setF] = useState({ company: "", province: "", district: "", address: "", km: "100", licence: "", registration_number: "" });
+  // A driver's first 4 steps were in create-account; a company's are here.
+  const before = kind === "company" ? 0 : 4;
+  const total = before + steps.length;
+  const [f, setF] = useState({ company: "", phone: "", email: "", password: "", confirm: "", province: "", district: "", address: "", km: "100", licence: "", registration_number: "" });
+  const p = kind === "company" ? { name: f.company, phone: normalPhone(f.phone), email: f.email.trim(), password: f.password } : draft;
+  const confirmRef = useRef<TextInputInstance>(null);
+  const emailRef = useRef<TextInputInstance>(null);
   const [point, setPoint] = useState<Point | null>(null);
   // Province and district come from the pin; chosen by hand only when the
   // map doesn't know them (or the driver wants to change them).
@@ -71,12 +75,14 @@ export default function TransporterSignUp() {
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [nrc, setNrc] = useState<Doc | null>(null);
   const [licenceDoc, setLicenceDoc] = useState<Doc | null>(null);
-  const [docs, setDocs] = useState<Doc[]>([]); // a company's own papers
-  const [fleet, setFleet] = useState<DriverRow[]>([blankDriver()]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const set = (k: keyof typeof f) => (v: string) => { setF((x) => ({ ...x, [k]: v })); setErrors((e) => (e[k] ? { ...e, [k]: "" } : e)); };
+  const set = (k: keyof typeof f) => (v: string) => {
+    setF((x) => ({ ...x, [k]: v }));
+    const ek = k === "confirm" ? "confirm_password" : k === "company" ? "name" : k;
+    setErrors((e) => (e[ek] ? { ...e, [ek]: "" } : e));
+  };
 
   useEffect(() => {
     api(null, "/api/transport/auth/options").then(({ data }) => { if (data?.sizes?.length) setSizes(data.sizes); }).catch(() => null);
@@ -103,7 +109,7 @@ export default function TransporterSignUp() {
     return () => clearTimeout(t);
   }, [point]);
 
-  if (!p.email || !p.password) {
+  if (kind === "individual" && (!p.email || !p.password)) {
     return (
       <Screen back="back" title="Become a transporter">
         <Small>Start with your name, phone, email and password.</Small>
@@ -115,12 +121,22 @@ export default function TransporterSignUp() {
   function check(k: StepKey): Record<string, string> {
     const e: Record<string, string> = {};
     if (k === "company" && f.company.trim().length < 2) e.name = "Please enter the company name.";
-    if (k === "coverage") {
-      if (!point) e.point = "Place the pin where you start from, or tap My location.";
+    if (k === "contact") {
+      if (!/^0\d{9}$/.test(normalPhone(f.phone))) e.phone = "Please enter a valid phone number, e.g. 0977 123 456.";
+      if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) e.email = "Please enter a valid email address.";
+    }
+    if (k === "coverage" || k === "location") {
+      if (!point) e.point = k === "location" ? "Place the pin on your premises, or tap My location." : "Place the pin where you start from, or tap My location.";
       if (!f.province) e.province = "Please choose your province.";
       if (!f.district) e.district = "Please choose your district.";
       if (f.address.trim().length < 3) e.address = "Please add the area, street or plot number.";
-      if (!/^\d+$/.test(f.km) || Number(f.km) < 1) e.preferred_coverage_km = "Choose how far you'll deliver.";
+    }
+    if (k === "coverage" && (!/^\d+$/.test(f.km) || Number(f.km) < 1)) e.preferred_coverage_km = "Choose how far you'll deliver.";
+    if (k === "password") {
+      const pw = passwordRules.problem(f.password, { email: f.email, phone: normalPhone(f.phone) });
+      if (pw) e.password = pw;
+      else if (!f.confirm) e.confirm_password = "Please type your password again.";
+      else if (f.confirm !== f.password) e.confirm_password = "The passwords don't match. Type them again.";
     }
     if (k === "type" && !vehicle.size_class) e.size_class = "Choose your vehicle type.";
     if (k === "details") {
@@ -131,14 +147,6 @@ export default function TransporterSignUp() {
     if (k === "papers") {
       if (!nrc) e.nrc = "Please upload your NRC.";
       if (!licenceDoc) e.licence = "Please upload your driver's licence.";
-    }
-    if (k === "drivers") {
-      const i = fleet.findIndex((r) => !r.name.trim() || !r.phone.trim() || !r.size_class || !r.vehicle_type.trim() || !r.registration.trim() || !r.nrc || !r.licence);
-      if (i >= 0) {
-        const r = fleet[i];
-        const missing = !r.name.trim() ? "name" : !r.phone.trim() ? "phone number" : !r.size_class ? "vehicle type" : !r.vehicle_type.trim() ? "vehicle name" : !r.registration.trim() ? "registration number" : !r.nrc ? "NRC" : "driver's licence";
-        e.drivers = `Driver ${i + 1}: please add their ${missing}.`;
-      }
     }
     return e;
   }
@@ -160,9 +168,9 @@ export default function TransporterSignUp() {
     try {
       const form = new FormData();
       const fields: Record<string, string> = {
-        kind, name: kind === "company" ? f.company.trim() : String(p.name || ""), contact_person: kind === "company" ? String(p.name || "") : "",
-        phone: String(p.phone || ""), email: String(p.email || ""), password: String(p.password || ""), confirm_password: String(p.password || ""), accept_terms: "1",
-        province: f.province, district: f.district, address: f.address.trim(), preferred_coverage_km: f.km,
+        kind, name: kind === "company" ? f.company.trim() : String(p.name || ""), contact_person: "",
+        phone: String(p.phone || ""), email: String(p.email || ""), password: String(p.password || ""), confirm_password: kind === "company" ? f.confirm : String(p.password || ""), accept_terms: "1",
+        province: f.province, district: f.district, address: f.address.trim(), preferred_coverage_km: kind === "company" ? "" : f.km,
         licence_number: f.licence.trim(), registration_number: f.registration_number.trim(), remember: "true",
       };
       if (point) { fields.base_lat = String(point.lat); fields.base_lng = String(point.lng); }
@@ -172,10 +180,6 @@ export default function TransporterSignUp() {
         form.append("vehicles", JSON.stringify([{ ...vehicle, vehicle_type: vehicle.vehicle_type.trim(), registration: vehicle.registration.trim() }]));
         for (const d of [nrc, licenceDoc]) if (d) await addDoc(d, "");
         for (const ph of photos) await appendFile(form, "photos", ph);
-      } else {
-        form.append("drivers", JSON.stringify(fleet.map(({ nrc: _n, licence: _l, ...row }) => row)));
-        for (const [i, row] of fleet.entries()) for (const d of [row.nrc, row.licence]) if (d) await addDoc(d, String(i));
-        for (const d of docs) await addDoc(d, "");
       }
       await api("transport", "/api/transport/auth/register", { body: form, form: true });
       setSignupDraft(null);
@@ -188,30 +192,21 @@ export default function TransporterSignUp() {
       setErrors(errs);
       const first = steps.findIndex((s) => Object.keys(errs).some((k) => errs[k] && FIELD_STEP[k] === s));
       if (first >= 0) setAt(first);
-      if (["email", "phone", "password"].some((k) => errs[k])) setMessage(`${errs.email || errs.phone || errs.password} Go back to change it.`);
-      else setMessage(Object.keys(errs).length ? errs.drivers || errs.vehicles || errs.documents || "Please check the highlighted fields." : err.message);
+      if (kind === "individual" && ["email", "phone", "password"].some((k) => errs[k])) setMessage(`${errs.email || errs.phone || errs.password} Go back to change it.`);
+      else setMessage(Object.keys(errs).length ? errs.vehicles || errs.documents || "Please check the highlighted fields." : err.message);
     } finally {
       setBusy(false);
     }
   }
 
   const last = at === steps.length - 1;
-  const common = { step: 4 + at + 1, total, onBack: back, action: last ? "Create account" : "Continue", onAction: next, busy };
+  const common = { step: before + at + 1, total, onBack: back, action: last ? "Create account" : "Continue", onAction: next, busy };
   const note = message ? <ErrorNote message={message} /> : null;
 
-  if (key === "company") return (
-    <Wizard {...common} art={<Spot icon={<Building2 {...icon} />} tone="gold" />} title="Your company" text="Its name, as customers will see it.">
-      {note}
-      <Field label="Company name" value={f.company} onChangeText={set("company")} error={errors.name} autoFocus />
-      <Field label="Business registration number (optional)" value={f.registration_number} onChangeText={set("registration_number")} />
-      <Field label="Transport licence number (optional)" value={f.licence} onChangeText={set("licence")} />
-    </Wizard>
-  );
-
-  if (key === "coverage") return (
-    <Wizard {...common} art={<Spot icon={<MapPinned {...icon} />} />} title="Your delivery coverage"
-      text={kind === "company" ? "Pin where your vehicles start from, then how far you deliver. Requests come from inside that distance." : "Pin where you start from, then how far you'll deliver. Requests come from inside that distance."}>
-      {note}
+  // The pin, the address under it, and the province and district (asked
+  // only when the map doesn't know them).
+  const place = (
+    <>
       <PointPicker value={point} onChange={(pt) => { setPoint(pt); setErrors((e) => ({ ...e, point: "" })); }} near={[f.district, f.province].filter(Boolean).join(", ")} error={errors.point} />
       <Field label="Area, street or plot no." placeholder="e.g. Plot 12, Kafue Road, Chilanga" value={f.address} onChangeText={(t) => { typed.current = Boolean(t.trim()); set("address")(t); }} error={errors.address} box={{ marginTop: S.md }} />
       {manual || errors.province || errors.district ? (
@@ -227,6 +222,51 @@ export default function TransporterSignUp() {
           <LinkText title="Change" onPress={() => setManual(true)} />
         </View>
       ) : null}
+    </>
+  );
+
+  if (key === "company") return (
+    <Wizard {...common} art={<Spot icon={<Building2 {...icon} />} tone="gold" />} title="Your company name" text="As customers will see it on their deliveries."
+      below={<View style={{ alignItems: "center", paddingVertical: 6 }}><LinkText title="I already have an account" onPress={() => router.replace("/auth/sign-in")} /></View>}>
+      {note}
+      <Field placeholder="Company name" value={f.company} onChangeText={set("company")} error={errors.name} autoFocus autoCapitalize="words" returnKeyType="next" onSubmitEditing={next} />
+    </Wizard>
+  );
+
+  if (key === "contact") return (
+    <Wizard {...common} art={<Spot icon={<Phone {...icon} />} />} title="Company contact"
+      text="You'll sign in with the phone number. Frontier sends updates and password resets to the email.">
+      {note}
+      <Label style={{ marginBottom: 6 }}>Phone number</Label>
+      <PhoneField placeholder="977 123 456" value={f.phone} onChangeText={set("phone")} autoFocus returnKeyType="next" onSubmitEditing={() => emailRef.current?.focus()} submitBehavior="submit" error={errors.phone} />
+      <Field ref={emailRef} label="Email" placeholder="name@company.co.zm" value={f.email} onChangeText={set("email")} keyboardType="email-address" autoCapitalize="none" autoComplete="email" textContentType="emailAddress" returnKeyType="next" onSubmitEditing={next} error={errors.email} box={{ marginTop: S.sm }} />
+    </Wizard>
+  );
+
+  if (key === "location") return (
+    <Wizard {...common} art={<Spot icon={<MapPinned {...icon} />} tone="gold" />} title="Your physical address" text="Where your company is. Pin it on the map, or tap My location if you're there now.">
+      {note}
+      {place}
+    </Wizard>
+  );
+
+  if (key === "password") return (
+    <Wizard {...common} art={<Spot icon={<LockKeyhole {...icon} />} />} title="Create a password"
+      text={`At least ${passwordRules.MIN} characters, no spaces. Type it twice to be sure; tap the eye to check what you typed.`}>
+      {note}
+      <PasswordField label="Password" placeholder="Password" value={f.password} onChangeText={set("password")} autoComplete="new-password" textContentType="newPassword" autoFocus returnKeyType="next" onSubmitEditing={() => confirmRef.current?.focus()} submitBehavior="submit" error={errors.password} />
+      <PasswordField ref={confirmRef} label="Confirm password" placeholder="Type the password again" value={f.confirm} onChangeText={set("confirm")} autoComplete="new-password" textContentType="newPassword" returnKeyType="go" onSubmitEditing={next} error={errors.confirm_password} />
+      <Small style={{ marginTop: S.md, color: C.muted, lineHeight: 19 }}>
+        By creating an account you accept Frontier’s terms and policies. After signing up, add your drivers and vehicles while Frontier checks your company.
+      </Small>
+    </Wizard>
+  );
+
+  if (key === "coverage") return (
+    <Wizard {...common} art={<Spot icon={<MapPinned {...icon} />} />} title="Your delivery coverage"
+      text="Pin where you start from, then how far you'll deliver. Requests come from inside that distance.">
+      {note}
+      {place}
       <Label style={{ marginTop: S.md, marginBottom: 8 }}>How far will you deliver? (km by road)</Label>
       <DistanceTiles value={f.km} onChange={set("km")} error={errors.preferred_coverage_km} />
     </Wizard>
@@ -263,62 +303,13 @@ export default function TransporterSignUp() {
     </Wizard>
   );
 
-  if (key === "papers") return (
+  return (
     <Wizard {...common} art={<Spot icon={<IdCard {...icon} />} />} title="Your NRC and driver’s licence"
       text="A clear photo or PDF of each. Frontier checks them before requests start.">
       {note}
       <DocSlot label="your NRC" type="nrc" doc={nrc || undefined} onChange={(d) => { setNrc(d); setErrors((e) => ({ ...e, nrc: "" })); }} error={errors.nrc} />
       <DocSlot label="your driver’s licence" type="drivers_licence" doc={licenceDoc || undefined} onChange={(d) => { setLicenceDoc(d); setErrors((e) => ({ ...e, licence: "" })); }} error={errors.licence || errors.documents} />
       <Field label="Driver’s licence number (optional)" value={f.licence} onChangeText={set("licence")} box={{ marginTop: S.sm }} />
-    </Wizard>
-  );
-
-  // A company's drivers, each with their vehicle and papers.
-  return (
-    <Wizard {...common} art={<Spot icon={<CarFront {...icon} />} />} title="Your drivers" text="Each driver with their vehicle, NRC and driver's licence.">
-      {note}
-      {fleet.map((row, i) => {
-        const upd = (patch: Partial<DriverRow>) => { setFleet((all) => all.map((r, j) => (j === i ? { ...r, ...patch } : r))); setErrors((e) => ({ ...e, drivers: "" })); };
-        return (
-          <Card key={i} style={{ marginBottom: S.md }}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: S.sm }}>
-              <H2>Driver {i + 1}</H2>
-              {fleet.length > 1 ? (
-                <Pressable onPress={() => setFleet((all) => all.filter((_, j) => j !== i))} accessibilityRole="button" accessibilityLabel={`Remove driver ${i + 1}`} hitSlop={8}>
-                  <Trash2 size={18} color={C.muted} />
-                </Pressable>
-              ) : null}
-            </View>
-            <Field placeholder="Full name" value={row.name} onChangeText={(t) => upd({ name: t })} />
-            <Field placeholder="Phone (they sign in with it)" value={row.phone} keyboardType="phone-pad" onChangeText={(t) => upd({ phone: t })} />
-            <Label style={{ marginTop: S.sm, marginBottom: 8 }}>Vehicle type</Label>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: S.sm }}>
-              {sizes.map((s) => {
-                const on = row.size_class === s.key;
-                return (
-                  <Pressable key={s.key} onPress={() => upd({ size_class: s.key })} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={s.label}
-                    style={{ width: "31%", alignItems: "center", paddingVertical: 8, borderRadius: 12, borderWidth: on ? 2 : 1, borderColor: on ? "#EAB308" : C.border, backgroundColor: on ? "#FEF9C3" : "#fff" }}>
-                    <VehicleIcon art={s.art || s.key} width={40} color={on ? C.ink : C.green} />
-                    <Small style={{ fontFamily: F.semibold, color: C.ink, marginTop: 2 }}>{s.label}</Small>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <Field placeholder="Vehicle name, e.g. Isuzu FTR" value={row.vehicle_type} onChangeText={(t) => upd({ vehicle_type: t })} />
-            <Field placeholder="Registration number" value={row.registration} autoCapitalize="characters" onChangeText={(t) => upd({ registration: t.toUpperCase() })} />
-            <Field placeholder="Driver's licence number (optional)" value={row.licence_number} onChangeText={(t) => upd({ licence_number: t })} />
-            <DocSlot label="their NRC" type="nrc" doc={row.nrc} onChange={(d) => upd({ nrc: d || undefined })} />
-            <DocSlot label="their driver’s licence" type="drivers_licence" doc={row.licence} onChange={(d) => upd({ licence: d || undefined })} />
-          </Card>
-        );
-      })}
-      {errors.drivers ? <Small style={{ color: C.redText, marginBottom: S.sm }}>{errors.drivers}</Small> : null}
-      <Pressable onPress={() => setFleet((all) => [...all, blankDriver()])} accessibilityRole="button" style={{ flexDirection: "row", gap: 8, alignItems: "center", paddingVertical: 10 }}>
-        <Plus size={18} color={C.green} />
-        <Small style={{ color: C.green, fontFamily: F.bold, fontSize: 14 }}>Add another driver</Small>
-      </Pressable>
-      <Label style={{ marginTop: S.md, marginBottom: 8 }}>Company papers (optional): registration, permit</Label>
-      <DocPicker docs={docs} onChange={setDocs} types={COMPANY_DOCS} defaultType="registration" />
     </Wizard>
   );
 }

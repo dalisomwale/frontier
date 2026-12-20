@@ -159,7 +159,7 @@ function registrationPayload(body) {
   const base = core.point(body.base_lat, body.base_lng);
   const errors = {};
   if (!name || name.length < 2) errors.name = kind === "company" ? "Please enter the company name." : "Please enter your full name.";
-  if (kind === "company" && (!contactPerson || contactPerson.length < 2)) errors.contact_person = "Please enter the contact person.";
+  if (kind === "company" && contactPerson && contactPerson.length < 2) errors.contact_person = "Please enter the contact person.";
   if (!phone || !isPhone(phone)) errors.phone = "Please enter a valid phone number, e.g. 0977 123 456.";
   if (!email || !isEmail(email)) errors.email = "Please enter a valid email address.";
   if (!province || !PROVINCES.includes(province)) errors.province = "Please choose your province.";
@@ -167,7 +167,9 @@ function registrationPayload(body) {
   else if (province && PROVINCES.includes(province) && !zambiaDistricts.match(province, district)) errors.district = `Please choose one of ${province} Province's districts.`;
   if (!address || address.length < 3) errors.address = "Please enter your physical address.";
   if (base && !require("../lib/transport/pricing").inZambia(base)) errors.address = "This address must be in Zambia.";
-  const pref = preferredKm(body.preferred_coverage_km);
+  // A company sets its coverage once approved; asking for one is optional.
+  const noKm = kind === "company" && (body.preferred_coverage_km === undefined || body.preferred_coverage_km === "");
+  const pref = noKm ? {} : preferredKm(body.preferred_coverage_km);
   if (pref.error) errors.preferred_coverage_km = pref.error;
   return {
     errors,
@@ -292,7 +294,8 @@ router.post("/auth/register", uploadRegistration, async (req, res, next) => {
     if (!["1", "true", "on"].includes(String(req.body.accept_terms))) errors.accept_terms = "Please tick the box to accept the terms.";
     if (!errors.email && (await emailTaken(data.email))) errors.email = "A transport account with this email already exists. Sign in instead.";
     if (!errors.phone && data.phone && (await phoneLogin.byPhone(pool, "transport_providers", data.phone, "id")).length) errors.phone = "This phone number already has a transport account. Sign in instead.";
-    const fleet = await fleetPayload(req.body, docs, { company: data.kind === "company" });
+    // A company adds its drivers after signing up (it can while it waits).
+    const fleet = await fleetPayload(req.body, docs, { company: data.kind === "company", requireFleet: data.kind !== "company" });
     Object.assign(errors, fleet.errors);
     if (Object.keys(errors).length) throw validationError(errors);
     // No suggestion picked: find the physical address on the map (the
@@ -345,7 +348,7 @@ router.post("/auth/register", uploadRegistration, async (req, res, next) => {
       subject: `New transport provider registration: ${data.name}`,
       heading: "A transport provider is waiting for approval",
       paragraphs: ["Please review their details and documents, then approve or reject them and set their coverage."],
-      rows: [["Name", data.name], ["Type", data.kind === "company" ? "Company" : "Individual"], ["Phone", data.phone], ["Email", data.email], ["Area", `${data.district}, ${data.province}`], ["Address", data.address], ["Preferred coverage", `${data.preferred_coverage_km} km`], ...(data.kind === "company" ? [["Drivers", fleet.drivers.map((d) => `${d.data.name} (${d.vehicle.data.registration})`).join(", ")]] : [["Vehicle", fleet.vehicles.map((v) => v.data.registration).join(", ")]]), ["Documents", docs.map((f, i) => DOC_TYPES[docTypesOf(req.body)[i]] || "Other").join(", ")],
+      rows: [["Name", data.name], ["Type", data.kind === "company" ? "Company" : "Individual"], ["Phone", data.phone], ["Email", data.email], ["Area", `${data.district}, ${data.province}`], ["Address", data.address], ["Preferred coverage", data.preferred_coverage_km ? `${data.preferred_coverage_km} km` : "Not given"], ...(data.kind === "company" ? [["Drivers", fleet.drivers.map((d) => `${d.data.name} (${d.vehicle.data.registration})`).join(", ") || "None yet: they add them after signing up"]] : [["Vehicle", fleet.vehicles.map((v) => v.data.registration).join(", ")]]), ["Documents", docs.map((f, i) => DOC_TYPES[docTypesOf(req.body)[i]] || "Other").join(", ")],
         ["Operating location", data.base_lat === null || data.base_lat === undefined ? "Not found on the map: set it before approving" : data.base_label && data.base_label.startsWith("Approximate") ? "Approximate (the address wasn't found exactly): check it before approving" : "From the address"]],
       button: { label: "Review the provider", url: appUrl(`/admin/transport-providers?id=${r.insertId}`) },
     });

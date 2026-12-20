@@ -257,8 +257,13 @@ function client(base, header) {
     const coReg = (extra, files = [...driverDocs(0), ...driverDocs(1)]) => client(base, "X-Frontier-Transport")("POST", "/api/transport/auth/register", pf({
       kind: "company", name: "Kafue Haulage", contact_person: "Ben Tembo", phone: uphone(3), email: `kafue${stamp}@test.zm`, province: "Lusaka", district: "Kafue", address: "Plot 1, Kafue Rd", base_lat: -15.77, base_lng: 28.18, preferred_coverage_km: 200, password: "Truck#Pass123", confirm_password: "Truck#Pass123", accept_terms: "1", ...extra,
     }, files), { form: true });
-    const noFleet = await coReg({});
-    ok(noFleet.status === 422 && /at least one driver/.test(noFleet.body.errors.drivers) && !noFleet.body.errors.documents, "a company must add drivers (no company documents step)", noFleet.body.errors);
+    // As the app signs a company up: name, phone and email, address, password. No drivers, contact person or distance yet.
+    const bare = await client(base, "X-Frontier-Transport")("POST", "/api/transport/auth/register", pf({
+      kind: "company", name: "Chongwe Movers", phone: uphone(7), email: `chongwe${stamp}@test.zm`, province: "Lusaka", district: "Chongwe", address: "Plot 9, Great East Rd", base_lat: -15.33, base_lng: 28.68, password: "Truck#Pass123", confirm_password: "Truck#Pass123", accept_terms: "1",
+    }), { form: true });
+    ok(bare.status === 201 && bare.body.data.kind === "company" && bare.body.data.preferred_coverage_km === null, "a company signs up with just its name, contact, address and password (drivers come later)", bare.body);
+    const bareFleet = await q("SELECT COUNT(*) AS n FROM transport_drivers d JOIN transport_providers p ON p.id = d.provider_id WHERE p.email = ?", [`chongwe${stamp}@test.zm`]);
+    ok(Number(bareFleet[0].n) === 0, "and has no drivers until it adds them");
     const crew = [
       { name: "Alice Phiri", phone: `0977 ${tag.padStart(5, "0")}9`, vehicle_type: "Isuzu FTR", registration: `KFH ${tag}`, size_class: "large" },
       { name: "Bob Zulu", phone: `0977 ${tag.padStart(5, "0")}8`, licence_number: "DL-9", vehicle_type: "Toyota Hilux", registration: `KFS ${tag}`, size_class: "small" },
