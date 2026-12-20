@@ -1,13 +1,13 @@
 // 02 Create account, one question at a time. First: buying, selling,
 // driving your own vehicle, or a transport company. Then everyone gives
 // their name, phone number (they sign in with it), email and a password;
-// buyers are done after that. Sellers add their farm and pickup point;
+// buyers are done after that. Sellers add their pickup point (search or pin);
 // drivers continue to their own steps (/auth/transporter). A company goes
 // straight to /auth/transporter (company name, contact, address, password).
 import { useEffect, useRef, useState } from "react";
 import { TextInputInstance, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { Building2, LockKeyhole, Mail, MapPin, ShoppingBasket, Smartphone, Store, Tractor, Truck, UserRound } from "lucide-react-native";
+import { Building2, LockKeyhole, Mail, MapPin, ShoppingBasket, Smartphone, Store, Truck, UserRound } from "lucide-react-native";
 import { api, ApiError } from "@/lib/api";
 import { setSignupDraft } from "@/lib/draft";
 import { useSession } from "@/lib/session";
@@ -17,24 +17,23 @@ import { ErrorNote, Field, Label, LinkText, normalPhone, PasswordField, PhoneFie
 import { Herd, Spot } from "@/ui/Illustrations";
 import PointPicker from "@/ui/PointPicker";
 import { Point } from "@/ui/place";
-import Select from "@/ui/Select";
 import { C, R, S } from "@/ui/theme";
 
 type Kind = "buyer" | "seller" | "transport";
-type StepKey = "name" | "phone" | "email" | "password" | "farm" | "pickup";
+type StepKey = "name" | "phone" | "email" | "password" | "pickup";
 
 const FLOW: Record<Kind, StepKey[]> = {
   buyer: ["name", "phone", "email", "password"],
-  seller: ["name", "phone", "email", "password", "farm", "pickup"],
+  seller: ["name", "phone", "email", "password", "pickup"],
   transport: ["name", "phone", "email", "password"], // then /auth/transporter
 };
-const TOTAL: Record<Kind, number> = { buyer: 4, seller: 6, transport: 9 }; // a driver; a company signs up in /auth/transporter
+const TOTAL: Record<Kind, number> = { buyer: 4, seller: 5, transport: 9 }; // a driver; a company signs up in /auth/transporter
 // Transport: a driver with their own vehicle, or a company with drivers.
 type Transport = "individual" | "company";
 // Which step a field the server sent back belongs to.
 const FIELD_STEP: Record<string, StepKey> = {
   name: "name", full_name: "name", phone: "phone", email: "email", password: "password", confirm_password: "password",
-  business_name: "farm", province: "farm", address: "farm",
+  business_name: "pickup", province: "pickup", address: "pickup",
   pickup_district: "pickup", pickup_address: "pickup", pickup_point: "pickup", pickup_lat: "pickup", pickup_lng: "pickup",
 };
 const icon = { size: 30, color: C.green, strokeWidth: 2 };
@@ -53,10 +52,9 @@ export default function CreateAccount() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const confirmRef = useRef<TextInputInstance>(null);
-  // The pickup point: the place searched (or pinned) names it; its district
-  // comes from the map. A district list shows only if the map can't tell.
+  // The pickup point: the place searched (or pinned) names it; its province
+  // and district come from the map (the server finds them if this can't).
   const [placeName, setPlaceName] = useState("");
-  const [askDistrict, setAskDistrict] = useState(false);
   useEffect(() => {
     if (!point) return;
     const t = setTimeout(() => {
@@ -65,12 +63,9 @@ export default function CreateAccount() {
         .catch(() => null)
         .then((data) => {
           const label = placeName || String(data?.label || "") || `Pinned point ${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`;
-          setF((x) => {
-            const inLabel = zambia.list(x.province).find((d) => label.toLowerCase().includes(d.toLowerCase())) || "";
-            const district = zambia.match(x.province, String(data?.district || "")) || inLabel;
-            setAskDistrict(!district);
-            return { ...x, pickup_address: label.slice(0, 255), pickup_district: district };
-          });
+          const province = PROVINCES.includes(String(data?.province || "")) ? String(data.province) : "";
+          const district = (province && zambia.match(province, String(data?.district || ""))) || "";
+          setF((x) => ({ ...x, pickup_address: label.slice(0, 255), province, pickup_district: district, address: district }));
           setErrors((e) => ({ ...e, pickup_address: "", pickup_district: "" }));
         });
     }, 300);
@@ -132,14 +127,9 @@ export default function CreateAccount() {
       else if (!f.confirm) e.confirm_password = "Please type your password again.";
       else if (f.confirm !== f.password) e.confirm_password = "The passwords don't match. Type them again.";
     }
-    if (k === "farm") {
-      if (!f.province) e.province = "Please choose your province.";
-      if (f.address.trim().length < 2) e.address = "Please enter your town or farm location.";
-    }
     if (k === "pickup") {
       if (!point) e.pickup_point = "Search your farm or tap the map where transporters collect from you.";
       else if (!f.pickup_address) e.pickup_point = "One moment: finding the place on the map.";
-      else if (!f.pickup_district) e.pickup_district = "Please choose the district.";
     }
     return e;
   }
@@ -222,16 +212,6 @@ export default function CreateAccount() {
       </Small>
     </Wizard>
   );
-  if (key === "farm") return (
-    <Wizard {...common} art={<Spot icon={<Tractor {...icon} />} />} title="Tell us about your farm" text="Customers see your area on your listings.">
-      {note}
-      <Field placeholder="Farm or business name (optional)" value={f.business_name} onChangeText={set("business_name")} error={errors.business_name} />
-      <Select placeholder="Province" title="Your province" value={f.province} error={errors.province}
-        options={PROVINCES.map((p) => ({ value: p, label: p }))}
-        onChange={(v) => { setF((x) => ({ ...x, province: v, pickup_district: zambia.match(v, x.pickup_district) ? x.pickup_district : "" })); setErrors((e) => ({ ...e, province: "" })); }} />
-      <Field placeholder="Town or farm location" value={f.address} onChangeText={set("address")} error={errors.address} />
-    </Wizard>
-  );
   return (
     <Wizard {...common} art={<Spot icon={<MapPin {...icon} />} tone="gold" />} title="Your pickup point" text="Where transporters collect what you sell. Search your farm, or tap the map at your farm gate.">
       {note}
@@ -241,12 +221,7 @@ export default function CreateAccount() {
         <MapPin size={18} color={f.pickup_address ? C.green : C.faint} />
         <Txt style={{ flex: 1, fontSize: 15, color: f.pickup_address ? C.ink : C.faint }} numberOfLines={2}>{f.pickup_address || "Search below or tap the map"}</Txt>
       </View>
-      {askDistrict || errors.pickup_district ? (
-        <Select placeholder="District" title="Pickup district" value={f.pickup_district} error={errors.pickup_district} disabled={!f.province}
-          options={(f.province ? zambia.list(f.province) : []).map((d) => ({ value: d, label: d }))}
-          onChange={(v) => { set("pickup_district")(v); }} />
-      ) : null}
-      <PointPicker value={point} near={f.province ? `${f.address}, ${f.province}` : f.address} error={errors.pickup_point || errors.pickup_address}
+      <PointPicker value={point} error={errors.pickup_point || errors.pickup_address || errors.pickup_district || errors.province}
         onChange={(p, label) => { setPlaceName(label || ""); setPoint(p); setF((x) => ({ ...x, pickup_address: "" })); setErrors((e) => ({ ...e, pickup_point: "" })); }} />
     </Wizard>
   );

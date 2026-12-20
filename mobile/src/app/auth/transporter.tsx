@@ -203,12 +203,18 @@ export default function TransporterSignUp() {
   const common = { step: before + at + 1, total, onBack: back, action: last ? "Create account" : "Continue", onAction: next, busy };
   const note = message ? <ErrorNote message={message} /> : null;
 
-  // The pin, the address under it, and the province and district (asked
-  // only when the map doesn't know them).
-  const place = (
+  // The pin and the address. A company: the address under the search bar,
+  // then the map. A driver: the map with their coverage circle, then the
+  // address. The province and district are asked only when the map doesn't
+  // know them.
+  const addressField = (
+    <Field label="Area, street or plot no." placeholder="e.g. Plot 12, Kafue Road, Chilanga" value={f.address} onChangeText={(t) => { typed.current = Boolean(t.trim()); set("address")(t); }} error={errors.address} box={{ marginTop: S.sm }} />
+  );
+  const place = (coverage: boolean) => (
     <>
-      <PointPicker value={point} onChange={(pt) => { setPoint(pt); setErrors((e) => ({ ...e, point: "" })); }} near={[f.district, f.province].filter(Boolean).join(", ")} error={errors.point} />
-      <Field label="Area, street or plot no." placeholder="e.g. Plot 12, Kafue Road, Chilanga" value={f.address} onChangeText={(t) => { typed.current = Boolean(t.trim()); set("address")(t); }} error={errors.address} box={{ marginTop: S.md }} />
+      <PointPicker value={point} onChange={(pt) => { setPoint(pt); setErrors((e) => ({ ...e, point: "" })); }} near={[f.district, f.province].filter(Boolean).join(", ")} error={errors.point}
+        radiusKm={coverage && Number(f.km) > 0 ? Number(f.km) : undefined} between={coverage ? null : addressField} />
+      {coverage ? addressField : null}
       {manual || errors.province || errors.district ? (
         <>
           <Select label="Province" placeholder="Province" title="Province" value={f.province} error={errors.province} options={PROVINCES.map((x) => ({ value: x, label: x }))}
@@ -246,7 +252,7 @@ export default function TransporterSignUp() {
   if (key === "location") return (
     <Wizard {...common} art={<Spot icon={<MapPinned {...icon} />} tone="gold" />} title="Your physical address" text="Where your company is. Pin it on the map, or tap My location if you're there now.">
       {note}
-      {place}
+      {place(false)}
     </Wizard>
   );
 
@@ -264,18 +270,19 @@ export default function TransporterSignUp() {
 
   if (key === "coverage") return (
     <Wizard {...common} art={<Spot icon={<MapPinned {...icon} />} />} title="Your delivery coverage"
-      text="Pin where you start from, then how far you'll deliver. Requests come from inside that distance.">
+      text="How far you'll deliver, and where you start from. Requests come from inside the circle.">
       {note}
-      {place}
-      <Label style={{ marginTop: S.md, marginBottom: 8 }}>How far will you deliver? (km by road)</Label>
+      <Label style={{ marginBottom: 8 }}>How far will you deliver? (km by road)</Label>
       <DistanceTiles value={f.km} onChange={set("km")} error={errors.preferred_coverage_km} />
+      <Label style={{ marginTop: S.md, marginBottom: 8 }}>Where you start from</Label>
+      {place(true)}
     </Wizard>
   );
 
   if (key === "type") return (
     <Wizard {...common} art={<Spot icon={<Truck {...icon} />} tone="gold" />} title="Your vehicle type" text="Pick the one closest to yours. It decides which loads you're offered.">
       {note}
-      <SizeCards options={sizes} value={vehicle.size_class} onChange={(k) => { setVehicle((x) => ({ ...x, size_class: k })); setErrors((e) => ({ ...e, size_class: "" })); }} />
+      <SizeCards grid options={sizes} value={vehicle.size_class} onChange={(k) => { setVehicle((x) => ({ ...x, size_class: k })); setErrors((e) => ({ ...e, size_class: "" })); }} />
       {errors.size_class ? <Small style={{ color: C.redText }}>{errors.size_class}</Small> : null}
     </Wizard>
   );
@@ -309,7 +316,6 @@ export default function TransporterSignUp() {
       {note}
       <DocSlot label="your NRC" type="nrc" doc={nrc || undefined} onChange={(d) => { setNrc(d); setErrors((e) => ({ ...e, nrc: "" })); }} error={errors.nrc} />
       <DocSlot label="your driver’s licence" type="drivers_licence" doc={licenceDoc || undefined} onChange={(d) => { setLicenceDoc(d); setErrors((e) => ({ ...e, licence: "" })); }} error={errors.licence || errors.documents} />
-      <Field label="Driver’s licence number (optional)" value={f.licence} onChangeText={set("licence")} box={{ marginTop: S.sm }} />
     </Wizard>
   );
 }

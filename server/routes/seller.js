@@ -18,7 +18,7 @@ const { orderRef, headCount } = require("../lib/orders");
 const handover = require("../lib/handover");
 const { uploadTransportPhotos } = require("../middleware/upload");
 const transportCore = require("../lib/transport/core");
-const { readPickup } = require("../lib/transport/pickup");
+const { readPickup, placeOf } = require("../lib/transport/pickup");
 const transport = require("../lib/transport/bookings");
 const transportViews = require("../lib/transport/views");
 const { businessReport } = require("./admin/analytics");
@@ -153,10 +153,19 @@ async function loadSeller(id) {
 
 router.post("/auth/register", async (req, res, next) => {
   try {
+    // The app signs a seller up with just the pickup pin: the province (and
+    // district, when the map knows it) come from the pin.
+    const pin = transportCore.point(req.body.pickup_lat, req.body.pickup_lng);
+    if (pin && (!req.body.province || !req.body.pickup_district)) {
+      const place = await placeOf(pin);
+      if (!req.body.province) req.body.province = place.province;
+      if (!req.body.pickup_district && place.district && (!req.body.province || req.body.province === place.province)) req.body.pickup_district = place.district;
+      if (!req.body.address) req.body.address = req.body.pickup_district || place.district || "";
+    }
     const { errors, data } = profilePayload(req.body);
     // The pickup point for transport: optional at registration, set later in the profile otherwise.
     // The pickup point is part of registering (Your Business step).
-    const pick = readPickup(req.body, data.province, { required: true });
+    const pick = readPickup(req.body, data.province, { required: true, anyDistrict: Boolean(pin) });
     Object.assign(errors, pick.errors);
     const password = typeof req.body.password === "string" ? req.body.password : "";
     const passwordProblem = passwordRules.problem(password, { email: data.email, phone: data.phone });

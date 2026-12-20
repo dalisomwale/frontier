@@ -1,7 +1,7 @@
 // Shared by the map pickers: search a place by name, and use the phone's
 // own position. Both give a point in Zambia.
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Keyboard, Pressable, TextInput, View } from "react-native";
+import { ActivityIndicator, Keyboard, Pressable, TextInput, TextInputInstance, View } from "react-native";
 import * as Location from "expo-location";
 import { MapPin, Search, X } from "lucide-react-native";
 import { api } from "@/lib/api";
@@ -37,6 +37,7 @@ export function PlaceSearch({ near, focus, onPick, compact, onFocusChange }: {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seq = useRef(0);
   const session = useRef(newSession());
+  const input = useRef<TextInputInstance>(null);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
   const ask = async (text: string, deep: boolean) => {
@@ -73,6 +74,7 @@ export function PlaceSearch({ near, focus, onPick, compact, onFocusChange }: {
   const pick = async (r: Found) => {
     const label = r.name || r.label;
     // Chosen: the keyboard goes, so the map shows.
+    input.current?.blur();
     Keyboard.dismiss();
     onFocusChange?.(false);
     seq.current++;
@@ -101,6 +103,7 @@ export function PlaceSearch({ near, focus, onPick, compact, onFocusChange }: {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8, height: 44, paddingHorizontal: 12 }}>
           <Search size={17} color={C.muted} />
           <TextInput
+            ref={input}
             placeholder="Search a place, e.g. Kabulonga"
             placeholderTextColor={C.faint}
             value={q}
@@ -116,7 +119,8 @@ export function PlaceSearch({ near, focus, onPick, compact, onFocusChange }: {
           {q ? <Pressable onPress={() => type("")} hitSlop={8} accessibilityLabel="Clear search"><X size={15} color={C.muted} /></Pressable> : null}
         </View>
       ) : (
-        <Field placeholder="Search a place, e.g. Kabulonga" value={q} onChangeText={type} autoCorrect={false} accessibilityLabel="Search a place" />
+        <Field ref={input} placeholder="Search a place, e.g. Kabulonga" value={q} onChangeText={type} autoCorrect={false} accessibilityLabel="Search a place"
+          returnKeyType="search" onSubmitEditing={() => { Keyboard.dismiss(); if (found[0]) pick(found[0]); }} />
       )}
       {busy ? <ActivityIndicator color={C.green} style={{ marginVertical: 6 }} /> : null}
       {found.map((r, i) => (

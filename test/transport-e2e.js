@@ -128,6 +128,11 @@ function client(base, header) {
     ok(g && g.pickup_district === "Chongwe" && Number(g.pickup_lat) === -15.33, "pickup point saved with the district's proper name", g);
     const plain = await client(base, "X-Frontier-Seller")("POST", "/api/seller/auth/register", { name: "Peter Phiri", phone: "0971000002", email: `peter${stamp}@test.zm`, province: "Lusaka", password: "Green#Pasture7" });
     ok(plain.status === 422 && plain.body.errors.pickup_district, "a seller must give their pickup point to register", plain.body);
+    // As the app signs a seller up: just the pin and the place's name (no farm step, no district).
+    const pinOnly = await client(base, "X-Frontier-Seller")("POST", "/api/seller/auth/register", { name: "Ruth Banda", phone: uphone(8), email: `ruthb${stamp}@test.zm`, password: "Green#Pasture7", confirm_password: "Green#Pasture7", accept_terms: true, pickup_address: "Kabwe Road farm gate", pickup_lat: -14.45, pickup_lng: 28.45 });
+    ok(pinOnly.status === 201, "a seller registers with just their pickup pin", pinOnly.body);
+    const [rb] = await q("SELECT province, pickup_address, pickup_lat FROM sellers WHERE email = ?", [`ruthb${stamp}@test.zm`]);
+    ok(rb && rb.province === "Central" && rb.pickup_address === "Kabwe Road farm gate" && Number(rb.pickup_lat) === -14.45, "their province comes from the pin (Kabwe: Central)", rb);
     const added = await admin("POST", "/api/admin/sellers", { name: "Admin Added", phone: "0971000003", province: "Lusaka", status: "active", pickup_district: "Kafue", pickup_address: "Plot 4, Kafue Rd", pickup_lat: -15.77, pickup_lng: 28.18 });
     ok(added.status === 201 && Number(added.body.data.pickup_lat) === -15.77, "admin adds a seller with a pickup point", added.body);
     const sid = added.body.data.id;

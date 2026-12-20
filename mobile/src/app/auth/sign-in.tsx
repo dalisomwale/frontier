@@ -66,7 +66,7 @@ export default function SignIn() {
       <View style={{ alignItems: "center", marginTop: S.md }}>
         <Spot size={132} icon={<Image source={require("../../../assets/logo-mark.png")} style={{ width: 46, height: 46 }} accessibilityLabel="Frontier" />} />
       </View>
-      <H1 style={{ marginTop: S.lg }}>Welcome back</H1>
+      <H1 style={{ marginTop: S.lg }}>You’re welcome</H1>
       <Small style={{ marginTop: 4, marginBottom: S.lg }}>Sign in with your phone number and password.</Small>
       {message ? <ErrorNote message={message} /> : null}
       <Label style={{ marginBottom: 8 }}>I am a</Label>
