@@ -204,7 +204,7 @@ async function detail(b, role, { offer = null, conn = pool } = {}) {
   const out = {
     ...base,
     provider: role === "provider" ? null : await providerSummary(b.provider_id, conn),
-    vehicle: b.vehicle_registration ? { id: b.vehicle_id, registration: b.vehicle_registration, type: b.vehicle_type, size: core.sizeLabel(b.vehicle_size) } : null,
+    vehicle: b.vehicle_registration ? { id: b.vehicle_id, registration: b.vehicle_registration, type: b.vehicle_type, size: core.sizeLabel(b.vehicle_size), art: (core.ALL_TYPES.get(b.vehicle_size) || {}).art || b.vehicle_size || null } : null,
     // A company's driver doing it (D: drivers): name and phone for everyone involved.
     driver: b.driver_id ? await driverOf(b.driver_id, conn) : null,
     on_hold: Boolean(b.on_hold),

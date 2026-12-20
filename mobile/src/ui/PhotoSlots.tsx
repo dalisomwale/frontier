@@ -12,17 +12,18 @@ export type Photo = { uri: string; name?: string | null; mimeType?: string | nul
 
 type Props = { photos: Photo[]; onChange: (p: Photo[]) => void; max?: number; size?: number; plus?: boolean; error?: string };
 
-// Phone photos are several megabytes: they are made at most 1600 px on the
-// long side (the largest the server keeps) before upload, so they send
-// quickly on mobile data. If that fails, the photo is sent as it is.
+// Phone photos are several megabytes: every photo is saved again as a JPEG
+// of at most 1600 px on the long side (the largest the server keeps), so it
+// sends quickly on slow mobile data and is always a type the server takes
+// (an iPhone's HEIC too). If that fails, the photo is sent as it is.
 const LONG_SIDE = 1600;
 async function shrink(a: ImagePicker.ImagePickerAsset): Promise<Photo> {
   const original: Photo = { uri: a.uri, name: a.fileName, mimeType: a.mimeType || "image/jpeg" };
-  if (Platform.OS === "web" || !a.width || !a.height || Math.max(a.width, a.height) <= LONG_SIDE) return original;
+  if (Platform.OS === "web") return original;
   try {
     const ctx = ImageManipulator.manipulate(a.uri);
-    ctx.resize(a.width >= a.height ? { width: LONG_SIDE } : { height: LONG_SIDE });
-    const out = await (await ctx.renderAsync()).saveAsync({ compress: 0.75, format: SaveFormat.JPEG });
+    if (a.width && a.height && Math.max(a.width, a.height) > LONG_SIDE) ctx.resize(a.width >= a.height ? { width: LONG_SIDE } : { height: LONG_SIDE });
+    const out = await (await ctx.renderAsync()).saveAsync({ compress: 0.7, format: SaveFormat.JPEG });
     return { uri: out.uri, name: `photo-${Date.now()}.jpg`, mimeType: "image/jpeg" };
   } catch {
     return original;

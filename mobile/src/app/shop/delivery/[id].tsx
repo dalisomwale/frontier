@@ -51,10 +51,12 @@ export default function FollowDelivery() {
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + S.xxl }}>
         <View>
           <RouteMap
-            from={line && line.length ? { lat: line[0][0], lng: line[0][1] } : null}
+            from={!live && line && line.length ? { lat: line[0][0], lng: line[0][1] } : null}
             to={d?.destination?.lat ? d.destination : null}
             route={line}
             me={d?.tracking?.last}
+            live={Boolean(live)}
+            vehicle={d?.vehicle?.art}
             height={380}
           />
           <Pressable onPress={back} style={[st.round, { top: insets.top + 8 }]} accessibilityRole="button" accessibilityLabel="Back">

@@ -52,6 +52,11 @@ export default function Collection() {
       router.back();
     } catch (e) {
       const err = e as ApiError;
+      // The connection dropped: the record may still have arrived.
+      if (err.status === 0) {
+        const now = await api("transport", `/api/transport/bookings/${id}`).then((r) => r.data).catch(() => null);
+        if (now && now.status !== d.status) { router.back(); return; }
+      }
       setErrors(err.errors || {});
       setMessage(Object.keys(err.errors || {}).length ? "Please check the highlighted fields." : err.message);
     } finally {

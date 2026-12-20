@@ -39,6 +39,8 @@ export default function BookDelivery() {
   const { booking } = useBooking();
   const [point, setPoint] = useState<Point | null>(booking?.point || null);
   const [place, setPlace] = useState(booking?.place || "");
+  // The plot or house number: the map rarely knows it.
+  const [plot, setPlot] = useState("");
   const [area, setArea] = useState({ province: booking?.province || "", district: booking?.district || "" });
   const [look, setLook] = useState<Look>(booking ? "done" : "idle");
   const [who, setWho] = useState({ name: booking?.contact_name || me.full_name || "", phone: booking?.contact_phone || me.phone || "" });
@@ -184,7 +186,8 @@ export default function BookDelivery() {
   function confirm() {
     setChecked(true);
     if (Object.keys(problems()).length || !point || look !== "done" || blocked) return;
-    const address = place.trim().length >= 3 ? place.trim() : `Map pin ${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`;
+    const spot = place.trim().length >= 3 ? place.trim() : `Map pin ${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`;
+    const address = plot.trim() ? `${plot.trim()}, ${spot}` : spot;
     confirmBooking({
       point, place: address, province: area.province, district: area.district, address,
       contact_name: who.name.trim(), contact_phone: who.phone.trim(), notes: "",
@@ -211,6 +214,7 @@ export default function BookDelivery() {
   ) : null;
   const recipient = (
     <>
+      <Field label="Plot or house no. (optional)" placeholder="e.g. Plot 1234" value={plot} onChangeText={setPlot} />
       <Text style={st.label}>Recipient</Text>
       <View style={st.pair}>
         <Field placeholder="Full name" accessibilityLabel="Who receives it" value={who.name} onChangeText={(v) => setWho((x) => ({ ...x, name: v }))} error={errors.name} box={{ flex: 1 }} autoComplete="name" />
@@ -254,7 +258,7 @@ export default function BookDelivery() {
 
   const hint = errors.point || note || (look === "busy" ? "Finding the area…" : point ? `${near ? `${near} · ` : ""}Drag the pin to the exact spot` : "Search for a place or tap the map");
   return (
-    <MapSheet point={point} onPoint={(p) => moveTo(p)} onPlace={(p, label) => moveTo(p, label)} onNote={setNote} near={near} sheetHeight={(askArea ? 330 : 270) + (trip ? 70 : 0)}
+    <MapSheet point={point} onPoint={(p) => moveTo(p)} onPlace={(p, label) => moveTo(p, label)} onNote={setNote} near={near} sheetHeight={(askArea ? 330 : 270) + (trip ? 70 : 0) + 84}
       routes={routes} popup={popup} flag searching={searching} vehicles={vehicles}>
       <Text style={st.kicker}>Delivery point</Text>
       <Text style={st.place} numberOfLines={1}>{place || near || "Where should it go?"}</Text>

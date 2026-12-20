@@ -1,18 +1,18 @@
 // A full-screen map with a round back button, a place search on top and
-// your live location to its right; map buttons on the side (satellite view,
+// a "My location" button just above the sheet; map buttons on the side (satellite view,
 // zoom in, zoom out), an optional extra button (side), and a sheet at the
 // bottom for the details (seller pickup point, transport operating location,
 // delivery point). While the person types a search, the sheet steps aside
 // so the results show; a pop-up (popup) can sit just above the sheet. Phones only: on the web HAS_MAP is false and screens show
 // a plain form instead.
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { ChevronLeft, Layers, MapPin, Minus, Plus } from "lucide-react-native";
+import { ChevronLeft, Layers, LocateFixed, Minus, Plus } from "lucide-react-native";
 import FullMap, { MapHandle, MapVehicle } from "./FullMap";
 import { inZambia, myPosition, PlaceSearch, Point } from "./place";
-import { C, S } from "./theme";
+import { C, F, S } from "./theme";
 
 export { HAS_MAP } from "./FullMap";
 
@@ -86,13 +86,17 @@ export default function MapSheet({ point, onPoint, onPlace, onNote, near, radius
         <View style={[st.search, st.shadow]}>
           <PlaceSearch compact near={near} focus={point} onFocusChange={setTyping} onPick={(p, label) => (onPlace ? onPlace(p, label) : onPoint(p))} />
         </View>
-        <Pressable onPress={locate} disabled={locating} accessibilityRole="button" accessibilityLabel="Use my live location" style={[st.round, st.shadow]}>
-          {locating ? <ActivityIndicator size="small" color={C.green} /> : <MapPin size={20} color={C.green} fill="#DCEBD3" />}
-        </Pressable>
       </View>
 
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={[st.sheetWrap, typing && { display: "none" }]} pointerEvents="box-none">
         {popup ? <View style={st.popup} pointerEvents="box-none">{popup}</View> : null}
+        {/* The pin where the phone is now: the easiest way to the exact spot. */}
+        <View style={st.hereRow} pointerEvents="box-none">
+          <Pressable onPress={locate} disabled={locating} accessibilityRole="button" accessibilityLabel="Use my location" style={({ pressed }) => [st.here, st.shadow, pressed && { opacity: 0.85 }]}>
+            {locating ? <ActivityIndicator size="small" color={C.green} /> : <LocateFixed size={19} color={C.green} />}
+            <Text style={st.hereText}>My location</Text>
+          </Pressable>
+        </View>
         <View style={[st.sheet, { paddingBottom: insets.bottom + S.md }]}>
           <View style={st.grip} />
           <ScrollView keyboardShouldPersistTaps="handled" bounces={false}>{children}</ScrollView>
@@ -113,6 +117,9 @@ const st = StyleSheet.create({
   zoomLine: { width: 24, height: StyleSheet.hairlineWidth, backgroundColor: C.border },
   sheetWrap: { position: "absolute", left: 0, right: 0, bottom: 0 },
   popup: { paddingHorizontal: S.md, paddingBottom: S.sm },
+  hereRow: { paddingHorizontal: S.md, paddingBottom: S.sm, alignItems: "flex-start" },
+  here: { flexDirection: "row", alignItems: "center", gap: 8, height: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: "#fff" },
+  hereText: { fontFamily: F.bold, fontSize: 14.5, color: C.green },
   sheet: { backgroundColor: C.page, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: S.gutter, paddingTop: S.sm, maxHeight: 520, shadowColor: "#000", shadowOpacity: 0.1, shadowRadius: 16, shadowOffset: { width: 0, height: -4 }, elevation: 8 },
   grip: { alignSelf: "center", width: 40, height: 4, borderRadius: 2, backgroundColor: C.border, marginBottom: S.md },
 });

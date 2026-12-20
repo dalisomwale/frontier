@@ -44,7 +44,8 @@ type Options = {
 // order or payment can't go through twice. A request that hangs is given up
 // after a while instead of spinning forever.
 const WAIT_MS = 20_000;
-const UPLOAD_WAIT_MS = 120_000;
+// Photos on slow mobile data can take a few minutes.
+const UPLOAD_WAIT_MS = 300_000;
 const RETRY_AFTER_MS = [700, 2000];
 // The server restarting (an update): the web server answers for it.
 const RESTARTING = [502, 503, 504];

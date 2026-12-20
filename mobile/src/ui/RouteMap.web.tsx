@@ -5,7 +5,10 @@ import { Small } from "./kit";
 import { C } from "./theme";
 
 export type LatLng = { lat: number; lng: number };
-type Props = { from?: LatLng | null; to?: LatLng | null; route?: [number, number][] | null; me?: LatLng | null; height?: number };
+type Props = {
+  from?: LatLng | null; to?: LatLng | null; route?: [number, number][] | null; me?: LatLng | null; height?: number;
+  vehicle?: string | null; live?: boolean; traffic?: boolean; focus?: LatLng | null;
+};
 
 export default function RouteMap({ height = 300 }: Props) {
   return (

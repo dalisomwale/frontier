@@ -1,17 +1,16 @@
-// Transport 01 Requests: new delivery requests (what you earn, from, to,
-// what, how far) with big Accept / Decline buttons; a big Go online button;
-// recent requests. Few words: icons and numbers carry it.
+// Transport 01 Requests: an Online switch at the top; new delivery requests
+// (what you earn, from, to, what, how far) with big Accept / Decline
+// buttons; recent requests. Few words: icons and numbers carry it.
 import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { Image } from "expo-image";
-import { Check, Clock, MapPin, Package, Power, Route, Truck, X } from "lucide-react-native";
+import { Check, Clock, MapPin, Package, Route, Truck, User, X } from "lucide-react-native";
 import { api, ApiError } from "@/lib/api";
 import { kwacha, timeAgo } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { useProvider } from "@/lib/transport";
-import { Button, Card, Chip, Empty, ErrorNote, Grad, H1, H2, Label, Loading, Note, Row, Screen, Small } from "@/ui/kit";
-import Select from "@/ui/Select";
+import { Button, Card, Empty, ErrorNote, H1, H2, Label, Loading, Note, Row, Screen, Small, Toggle } from "@/ui/kit";
 import VehicleIcon from "@/ui/VehicleIcon";
 import { C, F, R, S } from "@/ui/theme";
 
@@ -65,13 +64,13 @@ export default function Requests() {
     const only = driver ? own : free.length === 1 && !drivers.length ? free[0] : null;
     if (!only && choosing !== id) {
       setChoosing(id);
-      setVehicleId(free[0] ? String(free[0].id) : "");
+      pickVehicle(free[0] ? String(free[0].id) : "");
       return;
     }
     setBusy(true);
     setError("");
     try {
-      await api("transport", `/api/transport/bookings/${id}/accept`, { body: { vehicle_id: only ? only.id : Number(vehicleId), driver_id: driverId ? Number(driverId) : undefined } });
+      await api("transport", `/api/transport/bookings/${id}/accept`, { body: { vehicle_id: only ? only.id : Number(vehicleId), driver_id: driverId && driverId !== "me" ? Number(driverId) : undefined } });
       setChoosing(null);
       router.push(`/transport/delivery/${id}`);
     } catch (e) {
@@ -80,6 +79,13 @@ export default function Requests() {
     } finally {
       setBusy(false);
     }
+  }
+
+  // A vehicle chosen: its usual driver drives it (they can choose another).
+  function pickVehicle(v: string) {
+    setVehicleId(v);
+    const usual = drivers.find((x) => x.vehicle && String(x.vehicle.id) === v);
+    setDriverId(usual ? String(usual.id) : "me");
   }
 
   async function decline(id: number) {
@@ -98,37 +104,18 @@ export default function Requests() {
     <Screen tabs onRefresh={load}>
       <View style={st.top}>
         <Image source={require("../../../../assets/logo-mark.png")} style={{ width: 38, height: 38, borderRadius: 19 }} accessibilityLabel="Frontier" />
+        {!driver && approved ? (
+          <View style={st.online}>
+            <View style={[st.dot, { backgroundColor: me.is_available ? C.online : C.faint }]} />
+            <Text style={[st.onlineText, me.is_available && { color: C.greenDark }]}>{me.is_available ? "Online" : "Offline"}</Text>
+            <Toggle value={Boolean(me.is_available)} onChange={setOnline} label="Online: get delivery requests" />
+          </View>
+        ) : null}
       </View>
       <H1 style={{ marginTop: S.lg, marginBottom: S.lg }}>Requests</H1>
       {error ? <ErrorNote message={error} /> : null}
       {me.status === "pending" ? <Note tone="warn">Frontier is checking your registration. Requests start once you’re approved.</Note> : null}
       {me.status === "rejected" || me.status === "suspended" ? <Note tone="bad">{me.admin_note || "Your account can't take requests right now. Contact Frontier."}</Note> : null}
-
-      {/* Online: one big button, not a small switch */}
-      {!driver && approved ? (
-        me.is_available ? (
-          <View style={st.onCard}>
-            <View style={st.pulse}><View style={st.pulseDot} /></View>
-            <View style={{ flex: 1 }}>
-              <Text style={st.onTitle}>You’re online</Text>
-              <Small>New requests come here</Small>
-            </View>
-            <Pressable onPress={() => setOnline(false)} style={st.offBtn} accessibilityRole="button" accessibilityLabel="Go offline">
-              <Power size={16} color={C.muted} /><Text style={st.offText}>Stop</Text>
-            </Pressable>
-          </View>
-        ) : (
-          <Pressable onPress={() => setOnline(true)} accessibilityRole="button" accessibilityLabel="Go online to get requests" style={({ pressed }) => [pressed && { opacity: 0.88 }]}>
-            <Grad name="button" diagonal style={st.goCard}>
-              <View style={st.goIcon}><Power size={26} color={C.green} /></View>
-              <View style={{ flex: 1 }}>
-                <Text style={st.goTitle}>Go online</Text>
-                <Text style={st.goSub}>Tap to get delivery requests</Text>
-              </View>
-            </Grad>
-          </Pressable>
-        )
-      ) : null}
 
       {!items ? <Loading /> : !items.length ? (
         approved ? <Empty art="truck" title="No new requests" text="New delivery requests near you appear here." /> : null
@@ -140,16 +127,16 @@ export default function Requests() {
               <Small>You earn</Small>
               <Text style={st.earnBig}>{kwacha(r.provider_earning)}</Text>
             </View>
-            {r.offered_at ? <Chip icon={<Clock size={14} color={C.muted} />} text={timeAgo(r.offered_at)} /> : null}
+            {r.offered_at ? <Info icon={<Clock size={15} color={C.muted} />} text={timeAgo(r.offered_at)} muted /> : null}
           </View>
           <View style={st.leg}><View style={st.fromDot} /><Text style={st.place} numberOfLines={1}>{r.from_area || r.from}</Text></View>
           <View style={st.stem} />
           <View style={st.leg}><View style={st.toDot} /><Text style={st.place} numberOfLines={1}>{r.to_area || r.to}</Text></View>
-          <View style={st.chips}>
-            {r.cargo_summary ? <Chip icon={<Package size={14} color={C.green} />} text={r.cargo_summary} /> : null}
-            {r.distance_km ? <Chip icon={<Route size={14} color={C.green} />} text={`${Math.round(r.distance_km)} km trip`} /> : null}
-            {r.pickup_km != null ? <Chip icon={<MapPin size={14} color={C.green} />} text={`${Math.round(r.pickup_km)} km away`} /> : null}
-            {r.vehicle_size_label ? <Chip icon={<Truck size={14} color={C.green} />} text={r.vehicle_size_label} /> : null}
+          <View style={st.infos}>
+            {r.cargo_summary ? <Info icon={<Package size={16} color={C.green} />} text={r.cargo_summary} /> : null}
+            {r.distance_km ? <Info icon={<Route size={16} color={C.green} />} text={`${Math.round(r.distance_km)} km trip`} /> : null}
+            {r.pickup_km != null ? <Info icon={<MapPin size={16} color={C.green} />} text={`${Math.round(r.pickup_km)} km away`} /> : null}
+            {r.vehicle_size_label ? <Info icon={<Truck size={16} color={C.green} />} text={r.vehicle_size_label} /> : null}
           </View>
           {choosing === r.id ? (
             <View style={{ marginTop: S.lg }}>
@@ -158,7 +145,7 @@ export default function Requests() {
                 {vehicles.map((v) => {
                   const on = String(v.id) === vehicleId;
                   return (
-                    <Pressable key={v.id} onPress={() => setVehicleId(String(v.id))} accessibilityRole="radio" accessibilityState={{ selected: on }}
+                    <Pressable key={v.id} onPress={() => pickVehicle(String(v.id))} accessibilityRole="radio" accessibilityState={{ selected: on }}
                       accessibilityLabel={`${v.vehicle_type || v.size_label} ${v.registration}${v.busy_booking ? ", on another delivery" : ""}`}
                       style={[st.vehicle, on && st.vehicleOn]}>
                       <VehicleIcon art={v.size_art || v.size_class} width={42} color={on ? C.greenDark : C.green} />
@@ -172,8 +159,21 @@ export default function Requests() {
                 })}
               </View>
               {drivers.length ? (
-                <Select placeholder="Driver (optional)" title="Who drives" value={driverId} onChange={setDriverId}
-                  options={[{ value: "", label: "Decide later" }, ...drivers.map((d) => ({ value: String(d.id), label: d.name, hint: d.vehicle ? d.vehicle.registration : "No vehicle yet" }))]} />
+                <>
+                  <Label style={{ marginTop: S.lg, marginBottom: 8 }}>Who drives?</Label>
+                  <View style={st.drivers}>
+                    {[{ id: "me", name: "Me" }, ...drivers].map((x: any) => {
+                      const on = String(x.id) === driverId;
+                      return (
+                        <Pressable key={x.id} onPress={() => setDriverId(String(x.id))} accessibilityRole="radio" accessibilityState={{ selected: on }} accessibilityLabel={x.name}
+                          style={[st.driver, on && st.vehicleOn]}>
+                          <User size={18} color={on ? C.greenDark : C.muted} />
+                          <Text style={[st.driverName, on && { color: C.greenDark }]} numberOfLines={1}>{x.name}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </>
               ) : null}
             </View>
           ) : null}
@@ -203,20 +203,28 @@ export default function Requests() {
   );
 }
 
+// An icon and a few words, no box around them.
+function Info({ icon, text, muted }: { icon: React.ReactNode; text: string; muted?: boolean }) {
+  return (
+    <View style={st.info}>
+      {icon}
+      <Text style={[st.infoText, muted && { color: C.muted, fontFamily: F.medium }]} numberOfLines={1}>{text}</Text>
+    </View>
+  );
+}
+
 const st = StyleSheet.create({
   top: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: S.md },
-  goCard: { flexDirection: "row", alignItems: "center", gap: 14, borderRadius: R.lg, padding: 18, marginBottom: S.lg },
-  goIcon: { width: 52, height: 52, borderRadius: 26, backgroundColor: "#fff", alignItems: "center", justifyContent: "center" },
-  goTitle: { fontFamily: F.heavy, fontSize: 22, color: "#fff" },
-  goSub: { fontFamily: F.medium, fontSize: 13.5, color: "rgba(255,255,255,0.9)", marginTop: 2 },
-  onCard: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: R.lg, padding: 16, marginBottom: S.lg, backgroundColor: C.greenSoft },
-  pulse: { width: 34, height: 34, borderRadius: 17, backgroundColor: "rgba(34,197,94,0.22)", alignItems: "center", justifyContent: "center" },
-  pulseDot: { width: 14, height: 14, borderRadius: 7, backgroundColor: C.online },
-  onTitle: { fontFamily: F.bold, fontSize: 16, color: C.greenDark },
-  offBtn: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#fff", borderRadius: R.pill, paddingHorizontal: 14, height: 40 },
-  offText: { fontFamily: F.semibold, fontSize: 14, color: C.muted },
+  online: { flexDirection: "row", alignItems: "center", gap: 8 },
+  dot: { width: 9, height: 9, borderRadius: 5 },
+  onlineText: { fontFamily: F.bold, fontSize: 15, color: C.muted },
   earnBig: { fontFamily: F.heavy, fontSize: 30, color: C.green, letterSpacing: -0.3 },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: S.md },
+  infos: { flexDirection: "row", flexWrap: "wrap", columnGap: 18, rowGap: 8, marginTop: S.md },
+  info: { flexDirection: "row", alignItems: "center", gap: 6, maxWidth: "100%" },
+  infoText: { fontFamily: F.semibold, fontSize: 14, color: C.ink, flexShrink: 1 },
+  drivers: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  driver: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: R.pill, paddingHorizontal: 14, height: 44, backgroundColor: C.fill, borderWidth: 2, borderColor: "transparent", maxWidth: "100%" },
+  driverName: { fontFamily: F.bold, fontSize: 14.5, color: C.ink, flexShrink: 1 },
   vehicle: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: R.md, padding: 12, backgroundColor: C.fill, borderWidth: 2, borderColor: "transparent" },
   vehicleOn: { borderColor: C.green, backgroundColor: "#fff" },
   vehicleName: { fontFamily: F.bold, fontSize: 15, color: C.ink },

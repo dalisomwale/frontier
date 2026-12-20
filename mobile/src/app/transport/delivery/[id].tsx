@@ -1,22 +1,23 @@
-// Transport 02 Delivery: the route on the map, a 4-step bar (pickup,
-// collect, drive, hand over) and one big button for the next step: record
-// the collection, start, mark arrival, then confirm the delivery with the
-// customer's code. Shares the phone's position while the delivery is under
-// way and this screen is open.
+// Transport 02 Delivery: a big map with the driver (their vehicle), the
+// pickup (a shop) and the destination (a flag), and the fastest way to where
+// they're going next with live traffic (worked out again on the server as
+// they drive). Under it a slim 4-step bar (pickup, collect, drive, hand over)
+// and one big button for the next step: record the collection, start, mark
+// arrival, then confirm the delivery with the customer's code. Shares the
+// phone's position from accepting until delivered while this screen is open.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Location from "expo-location";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
-import { Check, ChevronLeft, Clock, Flag, MapPin, MessageCircle, Navigation, Package, PackageMinus, Phone, Store, TriangleAlert, Truck } from "lucide-react-native";
+import { Check, ChevronLeft, Clock, Flag, MapPin, MessageCircle, Package, PackageMinus, Phone, Store, TriangleAlert, Truck } from "lucide-react-native";
 import { api, ApiError, appendFile } from "@/lib/api";
 import { kwacha } from "@/lib/format";
 import { duration, headline, useProvider } from "@/lib/transport";
 import { Button, CodeBoxes, ErrorNote, Field, H1, H2, HeroIcon, Label, Loading, Note, Options, Small, Stat, StepBar, Txt, Wash } from "@/ui/kit";
 import PhotoSlots, { Photo } from "@/ui/PhotoSlots";
 import RouteMap from "@/ui/RouteMap";
-import Select from "@/ui/Select";
 import { C, F, R, S } from "@/ui/theme";
 
 const COMMENTS: [string, string, React.ReactNode][] = [
@@ -26,10 +27,10 @@ const COMMENTS: [string, string, React.ReactNode][] = [
   ["other", "Other", <MessageCircle key="other" size={24} color={C.muted} />],
 ];
 const STEPS = [
-  { label: "Pickup", icon: (c: string) => <MapPin size={20} color={c} /> },
-  { label: "Collect", icon: (c: string) => <Package size={20} color={c} /> },
-  { label: "Drive", icon: (c: string) => <Truck size={20} color={c} /> },
-  { label: "Hand over", icon: (c: string) => <Flag size={20} color={c} /> },
+  { label: "Pickup", icon: (c: string) => <Store size={14} color={c} /> },
+  { label: "Collect", icon: (c: string) => <Package size={14} color={c} /> },
+  { label: "Drive", icon: (c: string) => <Truck size={14} color={c} /> },
+  { label: "Hand over", icon: (c: string) => <Flag size={14} color={c} /> },
 ];
 // Which of the 4 steps a delivery is on.
 const stepOf = (status: string, canCollect: boolean) =>
@@ -41,7 +42,8 @@ const stepOf = (status: string, canCollect: boolean) =>
 export default function Delivery() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
-  const { driver, company } = useProvider();
+  const { height: screenH } = useWindowDimensions();
+  const { driver } = useProvider();
   const [d, setD] = useState<any>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -52,12 +54,15 @@ export default function Delivery() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sharing, setSharing] = useState<"off" | "on" | "denied">("off");
   const [me, setMe] = useState<{ lat: number; lng: number } | null>(null);
+  const [live, setLive] = useState<any>(null);
   const lastSent = useRef(0);
 
   const loaded = useRef(false);
   const load = useCallback(async () => {
     try {
-      setD((await api("transport", `/api/transport/bookings/${id}`)).data);
+      const data = (await api("transport", `/api/transport/bookings/${id}`)).data;
+      setD(data);
+      setLive(data?.tracking?.live || null);
       loaded.current = true;
     } catch (e: any) {
       // A refresh that fails keeps what's shown; only a first load shows the error.
@@ -72,6 +77,17 @@ export default function Delivery() {
 
   // Share the position while the delivery is under way and this screen is open.
   const canShare = Boolean(d?.can?.share_location);
+
+  // The fastest way from here to where they're going next: asked again every
+  // 15 seconds (the server works it out again when they leave the route, or
+  // traffic may have changed).
+  useEffect(() => {
+    if (!canShare) return;
+    const t = setInterval(() => {
+      api("transport", `/api/transport/bookings/${id}/route`).then((r) => r.data && setLive(r.data)).catch(() => null);
+    }, 15000);
+    return () => clearInterval(t);
+  }, [canShare, id]);
   useEffect(() => {
     if (!canShare || Platform.OS === "web") return;
     let sub: Location.LocationSubscription | null = null;
@@ -86,9 +102,13 @@ export default function Delivery() {
         const p = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         setMe(p);
         if (Date.now() - lastSent.current < 15000) return;
+        const first = !lastSent.current;
         lastSent.current = Date.now();
         api("transport", `/api/transport/bookings/${id}/location`, {
           body: { ...p, accuracy: pos.coords.accuracy, speed: pos.coords.speed, heading: pos.coords.heading, recorded_at: new Date(pos.timestamp).toISOString() },
+        }).then(() => {
+          // The first position: the route can start from here straight away.
+          if (first) api("transport", `/api/transport/bookings/${id}/route`).then((r) => r.data && setLive(r.data)).catch(() => null);
         }).catch(() => null);
       });
     })();
@@ -109,12 +129,15 @@ export default function Delivery() {
     setError("");
     setErrors({});
     try {
-      await api("transport", `/api/transport/bookings/${id}/${path}`, { method: path === "driver" ? "PATCH" : "POST", body, form });
+      await api("transport", `/api/transport/bookings/${id}/${path}`, { body, form });
       setPhotos([]);
       setCode("");
       await load();
     } catch (e) {
       const err = e as ApiError;
+      // The connection dropped: it may still have gone through (the page
+      // then moves on to the next step by itself).
+      if (err.status === 0) await load();
       setErrors(err.errors || {});
       setError(Object.keys(err.errors || {}).length ? "Please check the highlighted fields." : err.message);
     } finally {
@@ -137,10 +160,6 @@ export default function Delivery() {
 
   const beforeStart = ["provider_accepted", "vehicle_selected", "awaiting_collection", "collection_submitted", "collection_confirmed"].includes(d.status);
   const target = beforeStart ? d.pickup : d.destination;
-  const navigate = () => {
-    if (!target?.lat) return;
-    Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${target.lat},${target.lng}&travelmode=driving`).catch(() => null);
-  };
   const call = (phone?: string) => phone && Linking.openURL(`tel:${phone.replace(/[^\d+]/g, "")}`).catch(() => null);
   const route = `${d.pickup?.district || d.from_area || ""} → ${d.destination?.district || d.to_area || ""}`;
 
@@ -172,35 +191,33 @@ export default function Delivery() {
   return (
     <View style={{ flex: 1, backgroundColor: C.page }}>
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + S.xxl }} keyboardShouldPersistTaps="handled">
-        <RouteMap from={d.pickup?.lat ? d.pickup : null} to={d.destination?.lat ? d.destination : null} route={d.tracking?.route} me={me || d.tracking?.last} height={380} />
+        <RouteMap from={d.pickup?.lat ? d.pickup : null} to={d.destination?.lat ? d.destination : null}
+          route={live?.geometry || d.tracking?.route} live={Boolean(live?.geometry)} traffic me={me || d.tracking?.last}
+          vehicle={d.vehicle?.art} focus={target?.lat ? target : null} height={Math.max(360, Math.round(screenH * 0.58))} />
         <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace("/transport/deliveries"))} accessibilityRole="button" accessibilityLabel="Back"
           style={[st.round, { top: insets.top + 8, left: S.gutter }]}>
           <ChevronLeft size={22} color={C.ink} />
         </Pressable>
+        {live?.minutes ? (
+          <View style={[st.eta, { top: insets.top + 8 }]} accessibilityLabel={`${duration(live.minutes)} to ${live.target === "pickup" ? "the pickup" : "the customer"}`}>
+            <Clock size={16} color={C.green} />
+            <Text style={st.etaText}>{duration(live.minutes)}</Text>
+            <Text style={st.etaKm}>{live.km} km</Text>
+          </View>
+        ) : null}
 
         <View style={{ paddingHorizontal: S.gutter, paddingTop: S.xl }}>
           <H1>{beforeStart ? "To pickup" : headline(d.status)}</H1>
           <Small style={{ marginTop: 4 }}>
             {beforeStart ? `Pickup: ${d.pickup?.district || d.pickup?.address || ""}` : `${d.destination?.district || d.destination?.address || ""}${d.duration_min ? ` · ${duration(d.duration_min)}` : ""}`}
           </Small>
-          <View style={{ marginTop: S.lg, marginBottom: S.sm }}><StepBar steps={STEPS} current={stepOf(d.status, Boolean(d.can?.collect))} /></View>
-          {target?.lat ? (
-            <Button title={beforeStart ? "Directions to pickup" : "Directions to customer"} variant="outline" icon={<Navigation size={18} color={C.green} />}
-              style={{ marginTop: S.md }} onPress={navigate} />
-          ) : null}
+          <View style={{ marginTop: S.md, marginBottom: S.xs }}><StepBar steps={STEPS} current={stepOf(d.status, Boolean(d.can?.collect))} /></View>
 
           {error ? <ErrorNote message={error} /> : null}
           {d.on_hold ? <Note tone="warn">Frontier has put this delivery on hold. Wait for their call.</Note> : null}
           {sharing === "denied" ? <Note tone="warn">Allow location access so Frontier and the customer can follow the delivery.</Note> : null}
 
           {/* The next step */}
-          {d.can?.assign_driver && company && !driver ? (
-            <View style={{ marginTop: S.lg }}>
-              <Label style={{ marginBottom: 6 }}>Who drives</Label>
-              <Select placeholder="Choose a driver" value={d.driver ? String(d.driver.id) : ""} onChange={(v) => step("driver", { driver_id: v ? Number(v) : null })}
-                options={[{ value: "", label: "I'll drive it myself / no driver" }, ...(d.drivers || []).map((x: any) => ({ value: String(x.id), label: x.name, hint: x.vehicle ? x.vehicle.registration : undefined }))]} />
-            </View>
-          ) : null}
           {d.can?.collect ? <Button title="I’ve loaded the goods" icon={<Package size={18} color="#fff" />} style={{ marginTop: S.md }} onPress={() => router.push(`/transport/collection/${id}`)} /> : null}
           {d.status === "collection_submitted" ? (
             <View style={st.wait}><Clock size={18} color={C.amberText} /><Txt style={{ flex: 1, color: C.amberText }}>Waiting for the seller to confirm</Txt></View>
@@ -225,10 +242,10 @@ export default function Delivery() {
 
           {/* Details */}
           <View style={{ marginTop: S.lg }}>
-            <Person icon={<Store size={18} color={C.green} />} name={d.pickup?.label || "Seller"} place={`Seller · ${d.pickup?.place || d.pickup?.address || ""}`} phone={d.pickup?.phone} onCall={call} />
-            <Person icon={<MapPin size={18} color={C.green} />} name={d.destination?.contact_name || "Customer"} place={`Deliver to · ${d.destination?.place || d.destination?.address || ""}`} phone={d.destination?.contact_phone} onCall={call} note={d.destination?.notes} />
+            <Person icon={<Store size={22} color={C.green} />} name={d.pickup?.label || "Seller"} place={`Seller · ${d.pickup?.place || d.pickup?.address || ""}`} phone={d.pickup?.phone} onCall={call} />
+            <Person icon={<Flag size={22} color={C.green} />} name={d.destination?.contact_name || "Customer"} place={`Deliver to · ${d.destination?.place || d.destination?.address || ""}`} phone={d.destination?.contact_phone} onCall={call} note={d.destination?.notes} />
           </View>
-          <H2 style={{ marginTop: S.lg, marginBottom: 4 }}>Load</H2>
+          <H2 style={{ marginTop: S.lg, marginBottom: 4 }}>The product</H2>
           <Txt>{d.cargo_summary}</Txt>
           {(d.orders || []).map((o: any) => <Small key={o.id}>{o.reference} · {o.title} · {o.units}</Small>)}
           <View style={st.facts}>
@@ -247,7 +264,7 @@ export default function Delivery() {
 function Person({ icon, name, place, phone, note, onCall }: { icon: React.ReactNode; name?: string; place?: string; phone?: string; note?: string; onCall: (p?: string) => void }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 }}>
-      <View style={st.icon}>{icon}</View>
+      <View style={{ width: 28, alignItems: "center" }}>{icon}</View>
       <View style={{ flex: 1 }}>
         {name ? <Txt style={{ fontFamily: F.bold }}>{name}</Txt> : null}
         {place ? <Small>{place}</Small> : null}
@@ -273,7 +290,9 @@ function Fact({ label, value }: { label: string; value: string }) {
 
 const st = StyleSheet.create({
   round: { position: "absolute", width: 44, height: 44, borderRadius: 22, backgroundColor: "#fff", alignItems: "center", justifyContent: "center", shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
-  icon: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.fill, alignItems: "center", justifyContent: "center" },
+  eta: { position: "absolute", right: S.gutter, height: 44, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 14, borderRadius: 22, backgroundColor: "#fff", shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
+  etaText: { fontFamily: F.heavy, fontSize: 16, color: C.green },
+  etaKm: { fontFamily: F.semibold, fontSize: 13, color: C.muted },
   call: { flexDirection: "row", alignItems: "center", gap: 6, height: 42, paddingHorizontal: 16, borderRadius: 21, backgroundColor: C.greenSoft },
   callText: { fontFamily: F.bold, fontSize: 14, color: C.green },
   wait: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#FEF7E0", borderRadius: R.md, padding: 14, marginTop: S.md },

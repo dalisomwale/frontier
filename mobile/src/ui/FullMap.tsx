@@ -47,7 +47,8 @@ const FullMap = forwardRef<MapHandle, Props>(function FullMap({ value, onChange,
 
   useEffect(() => {
     // With a radius, fit the whole circle (1 degree of latitude is ~111 km).
-    const d = radiusKm ? (radiusKm / 111) * 2.6 : 0.01;
+    // Otherwise close enough to see streets and plots, to place the pin exactly.
+    const d = radiusKm ? (radiusKm / 111) * 2.6 : 0.004;
     if (value) map.current?.animateToRegion({ latitude: value.lat, longitude: value.lng, latitudeDelta: d, longitudeDelta: d }, TO_POINT_MS);
   }, [value, radiusKm]);
 

@@ -346,24 +346,23 @@ export function CodeBoxes({ value, onChange, length = 4, error, label }: { value
 // Where a job is: a row of round icons with a word under each; done ones
 // green, the current one gold.
 export function StepBar({ steps, current }: { steps: { label: string; icon: (color: string) => React.ReactNode }[]; current: number }) {
+  // A slim bar in parts: done parts green, the current one bright with its
+  // name in bold, the rest grey.
   return (
-    <View style={{ flexDirection: "row", alignItems: "flex-start" }} accessibilityRole="progressbar"
+    <View style={{ flexDirection: "row", gap: 6 }} accessibilityRole="progressbar"
       accessibilityLabel={`Step ${Math.min(current + 1, steps.length)} of ${steps.length}: ${steps[Math.min(current, steps.length - 1)].label}`}>
       {steps.map((s, i) => {
         const done = i < current;
         const now = i === current;
+        const color = now ? C.greenDark : done ? C.green : C.faint;
         return (
-          <React.Fragment key={s.label}>
-            {i ? <View style={[st.stepLine, (done || now) && { backgroundColor: C.green }]} /> : null}
-            <View style={{ alignItems: "center", width: 64 }}>
-              {now ? (
-                <Grad name="gold" diagonal style={st.stepDot}>{s.icon(C.greenDark)}</Grad>
-              ) : (
-                <View style={[st.stepDot, { backgroundColor: done ? C.green : C.fill }]}>{s.icon(done ? "#fff" : C.faint)}</View>
-              )}
-              <RNText style={[st.stepLabel, (done || now) && { color: C.ink }]} numberOfLines={1}>{s.label}</RNText>
+          <View key={s.label} style={{ flex: 1 }}>
+            {now ? <Grad name="gold" style={st.stepSeg} /> : <View style={[st.stepSeg, { backgroundColor: done ? C.green : C.fill }]} />}
+            <View style={st.stepName}>
+              {s.icon(color)}
+              <RNText style={[st.stepLabel, { color }, now && { fontFamily: F.heavy }]} numberOfLines={1}>{s.label}</RNText>
             </View>
-          </React.Fragment>
+          </View>
         );
       })}
     </View>
@@ -582,9 +581,9 @@ const st = StyleSheet.create({
   codeBoxOn: { borderColor: C.green, backgroundColor: "#fff" },
   codeDigit: { fontFamily: F.heavy, fontSize: 30, color: C.ink },
   codeHidden: { position: "absolute", width: 1, height: 1, opacity: 0 },
-  stepLine: { flex: 1, height: 3, borderRadius: 2, backgroundColor: C.fill, marginTop: 21 },
-  stepDot: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", overflow: "hidden" },
-  stepLabel: { marginTop: 6, fontFamily: F.semibold, fontSize: 12, color: C.faint },
+  stepSeg: { height: 7, borderRadius: 4, overflow: "hidden" },
+  stepName: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 7 },
+  stepLabel: { flexShrink: 1, fontFamily: F.semibold, fontSize: 12.5 },
   infoChip: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: C.fill, borderRadius: R.pill, paddingHorizontal: 11, paddingVertical: 7, maxWidth: "100%" },
   infoChipText: { fontFamily: F.semibold, fontSize: 13, color: C.text },
   row: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 16 },
