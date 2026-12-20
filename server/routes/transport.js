@@ -268,7 +268,8 @@ async function saveFleet(conn, providerId, fleet) {
     return vr.insertId;
   };
   const saved = await storeDocuments(conn, providerId, fleet.ownDocs.map((x) => x.file), fleet.ownDocs.map((x) => x.type));
-  for (const v of fleet.vehicles) await addVehicle(v);
+  fleet.vehicleIds = [];
+  for (const v of fleet.vehicles) fleet.vehicleIds.push(await addVehicle(v));
   for (const d of fleet.drivers) {
     const vehicleId = await addVehicle(d.vehicle);
     const [dr] = await conn.query("INSERT INTO transport_drivers (provider_id, name, phone, phone_key, licence_number, vehicle_id) VALUES (?, ?, ?, ?, ?, ?)", [providerId, d.data.name, d.data.phone, d.data.phone_key, d.data.licence_number, vehicleId]);
@@ -280,7 +281,9 @@ async function saveFleet(conn, providerId, fleet) {
 router.post("/auth/register", uploadRegistration, async (req, res, next) => {
   const conn = await pool.getConnection();
   let saved = [];
+  let photos = [];
   try {
+    const docs = (req.files && req.files.documents) || [];
     const { errors, data } = registrationPayload(req.body);
     const password = typeof req.body.password === "string" ? req.body.password : "";
     const problem = passwordRules.problem(password, { email: data.email, phone: data.phone });
@@ -289,7 +292,7 @@ router.post("/auth/register", uploadRegistration, async (req, res, next) => {
     if (!["1", "true", "on"].includes(String(req.body.accept_terms))) errors.accept_terms = "Please tick the box to accept the terms.";
     if (!errors.email && (await emailTaken(data.email))) errors.email = "A transport account with this email already exists. Sign in instead.";
     if (!errors.phone && data.phone && (await phoneLogin.byPhone(pool, "transport_providers", data.phone, "id")).length) errors.phone = "This phone number already has a transport account. Sign in instead.";
-    const fleet = await fleetPayload(req.body, req.files || [], { company: data.kind === "company" });
+    const fleet = await fleetPayload(req.body, docs, { company: data.kind === "company" });
     Object.assign(errors, fleet.errors);
     if (Object.keys(errors).length) throw validationError(errors);
     // No suggestion picked: find the physical address on the map (the
@@ -322,7 +325,13 @@ router.post("/auth/register", uploadRegistration, async (req, res, next) => {
         data.registration_number, data.licence_number, data.preferred_coverage_km, await bcrypt.hash(password, 12)],
     );
     saved = await saveFleet(conn, r.insertId, fleet);
+    // An owner-driver's photo of their vehicle, taken while signing up.
+    if (fleet.vehicleIds.length && req.files && req.files.photos) {
+      photos = (await saveVehicleFiles(conn, fleet.vehicleIds[0], { photos: req.files.photos })).savedPhotos;
+    }
     await conn.commit();
+    saved = []; // stored for good: keep the files if anything after this fails
+    photos = [];
     await startSession(req, r.insertId);
     sendEmail({
       to: data.email,
@@ -336,7 +345,7 @@ router.post("/auth/register", uploadRegistration, async (req, res, next) => {
       subject: `New transport provider registration: ${data.name}`,
       heading: "A transport provider is waiting for approval",
       paragraphs: ["Please review their details and documents, then approve or reject them and set their coverage."],
-      rows: [["Name", data.name], ["Type", data.kind === "company" ? "Company" : "Individual"], ["Phone", data.phone], ["Email", data.email], ["Area", `${data.district}, ${data.province}`], ["Address", data.address], ["Preferred coverage", `${data.preferred_coverage_km} km`], ...(data.kind === "company" ? [["Drivers", fleet.drivers.map((d) => `${d.data.name} (${d.vehicle.data.registration})`).join(", ")]] : [["Vehicle", fleet.vehicles.map((v) => v.data.registration).join(", ")]]), ["Documents", req.files.map((f, i) => DOC_TYPES[docTypesOf(req.body)[i]] || "Other").join(", ")],
+      rows: [["Name", data.name], ["Type", data.kind === "company" ? "Company" : "Individual"], ["Phone", data.phone], ["Email", data.email], ["Area", `${data.district}, ${data.province}`], ["Address", data.address], ["Preferred coverage", `${data.preferred_coverage_km} km`], ...(data.kind === "company" ? [["Drivers", fleet.drivers.map((d) => `${d.data.name} (${d.vehicle.data.registration})`).join(", ")]] : [["Vehicle", fleet.vehicles.map((v) => v.data.registration).join(", ")]]), ["Documents", docs.map((f, i) => DOC_TYPES[docTypesOf(req.body)[i]] || "Other").join(", ")],
         ["Operating location", data.base_lat === null || data.base_lat === undefined ? "Not found on the map: set it before approving" : data.base_label && data.base_label.startsWith("Approximate") ? "Approximate (the address wasn't found exactly): check it before approving" : "From the address"]],
       button: { label: "Review the provider", url: appUrl(`/admin/transport-providers?id=${r.insertId}`) },
     });
@@ -345,6 +354,7 @@ router.post("/auth/register", uploadRegistration, async (req, res, next) => {
   } catch (error) {
     await conn.rollback().catch(() => {});
     deletePrivateDocuments(...saved);
+    deleteImageFiles(...photos.flatMap((p) => [p.image_path, p.thumb_path]));
     next(error);
   } finally {
     conn.release();

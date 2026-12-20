@@ -607,7 +607,7 @@ router.post("/providers", uploadRegistration, async (req, res, next) => {
     if (!errors.email && (await providerSide.emailTaken(data.email))) errors.email = "A transport provider with this email already exists.";
     // Like registering: a company's drivers (each with their vehicle and
     // papers), an owner-driver's vehicle. Papers and vehicles can follow later.
-    const fleet = await providerSide.fleetPayload(req.body, req.files || [], { company: data.kind === "company", requireDocs: false, requireFleet: false });
+    const fleet = await providerSide.fleetPayload(req.body, (req.files && req.files.documents) || [], { company: data.kind === "company", requireDocs: false, requireFleet: false });
     Object.assign(errors, fleet.errors);
     if (Object.keys(errors).length) throw validationError(errors);
     // Nobody can sign in with this until the provider chooses a password.

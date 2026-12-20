@@ -274,16 +274,19 @@ function client(base, header) {
     const [[coRow]] = [await q("SELECT id FROM transport_providers WHERE email = ?", [`kafue${stamp}@test.zm`])];
     const coDrivers = await q("SELECT d.name, d.password_hash, v.registration, v.size_class, (SELECT COUNT(*) FROM transport_provider_documents x WHERE x.driver_id = d.id) AS docs FROM transport_drivers d JOIN transport_vehicles v ON v.id = d.vehicle_id WHERE d.provider_id = ? ORDER BY d.id", [coRow.id]);
     ok(coDrivers.length === 2 && coDrivers[0].registration === `KFH ${tag}` && coDrivers[1].size_class === "small" && coDrivers.every((d) => Number(d.docs) === 2 && d.password_hash === null), "each driver is saved with their vehicle and their 2 documents", coDrivers);
-    const soloReg = (extra, c = client(base, "X-Frontier-Transport")) => c("POST", "/api/transport/auth/register", pf({
+    const soloReg = (extra, c = client(base, "X-Frontier-Transport"), more = []) => c("POST", "/api/transport/auth/register", pf({
       kind: "individual", name: "Solo Driver", phone: uphone(4), email: `solo${stamp}@test.zm`, province: "Lusaka", district: "Lusaka", address: "Plot 2", base_lat: -15.41, base_lng: 28.28, preferred_coverage_km: 50, password: "Truck#Pass123", confirm_password: "Truck#Pass123", accept_terms: "1", ...extra,
-    }, [["documents", pdf, "nrc.pdf", "application/pdf", "nrc"], ["documents", pdf, "lic.pdf", "application/pdf", "drivers_licence"]]), { form: true });
+    }, [["documents", pdf, "nrc.pdf", "application/pdf", "nrc"], ["documents", pdf, "lic.pdf", "application/pdf", "drivers_licence"], ...more]), { form: true });
     const soloNoVeh = await soloReg({});
     ok(soloNoVeh.status === 422 && soloNoVeh.body.errors.vehicles && !soloNoVeh.body.errors.drivers, "an owner-driver must add their vehicle (no drivers asked)", soloNoVeh.body.errors);
     const soloClient = client(base, "X-Frontier-Transport");
-    const solo = await soloReg({ vehicles: JSON.stringify([{ registration: `SOLO ${tag}`, vehicle_type: "Honda Motorbike", size_class: "bike" }, { registration: `SOLO2 ${tag}`, vehicle_type: "Second", size_class: "small" }]) }, soloClient);
+    const solo = await soloReg({ vehicles: JSON.stringify([{ registration: `SOLO ${tag}`, vehicle_type: "Honda Motorbike", size_class: "bike" }, { registration: `SOLO2 ${tag}`, vehicle_type: "Second", size_class: "small" }]) }, soloClient,
+      [["photos", await sharp({ create: { width: 30, height: 20, channels: 3, background: "#555" } }).jpeg().toBuffer(), "van.jpg", "image/jpeg"]]);
     ok(solo.status === 201, "an owner-driver registers with their vehicle", solo.body);
     const soloVeh = await q("SELECT v.size_class FROM transport_vehicles v JOIN transport_providers p ON p.id = v.provider_id WHERE p.email = ?", [`solo${stamp}@test.zm`]);
     ok(soloVeh.length === 1 && soloVeh[0].size_class === "bike", "the owner-driver's one vehicle is saved (a Bike, no load limits needed; a 2nd is ignored)", soloVeh);
+    const soloPhotos = await q("SELECT f.image_path FROM transport_vehicle_files f JOIN transport_vehicles v ON v.id = f.vehicle_id JOIN transport_providers p ON p.id = v.provider_id WHERE p.email = ? AND f.kind = 'photo'", [`solo${stamp}@test.zm`]);
+    ok(soloPhotos.length === 1 && soloPhotos[0].image_path, "the photo taken while signing up is saved on their vehicle", soloPhotos);
     const solo2 = await soloClient("POST", "/api/transport/vehicles", pf({ registration: `SOLO3 ${tag}`, vehicle_type: "Van", size_class: "small" }, [["photos", await sharp({ create: { width: 20, height: 20, channels: 3, background: "#777" } }).png().toBuffer(), "v.png", "image/png"]]), { form: true });
     ok(solo2.status === 409, "an owner-driver can't add a second vehicle", solo2.body);
     // Vehicles are the provider's own to change: no approval, even before the account is approved.

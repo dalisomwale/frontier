@@ -10,7 +10,9 @@ import { C, R } from "./theme";
 
 export type Photo = { uri: string; name?: string | null; mimeType?: string | null; remote?: boolean };
 
-type Props = { photos: Photo[]; onChange: (p: Photo[]) => void; max?: number; size?: number; plus?: boolean; error?: string };
+// cameraOnly: a live photo, taken now (no choosing from the phone; the web
+// build, which has no camera, still chooses a file).
+type Props = { photos: Photo[]; onChange: (p: Photo[]) => void; max?: number; size?: number; plus?: boolean; cameraOnly?: boolean; error?: string };
 
 // Phone photos are several megabytes: every photo is saved again as a JPEG
 // of at most 1600 px on the long side (the largest the server keeps), so it
@@ -30,7 +32,7 @@ async function shrink(a: ImagePicker.ImagePickerAsset): Promise<Photo> {
   }
 }
 
-export default function PhotoSlots({ photos, onChange, max = 4, size = 92, plus = false, error }: Props) {
+export default function PhotoSlots({ photos, onChange, max = 4, size = 92, plus = false, cameraOnly = false, error }: Props) {
   async function pick(camera: boolean) {
     const perm = camera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
@@ -46,6 +48,7 @@ export default function PhotoSlots({ photos, onChange, max = 4, size = 92, plus 
 
   function add() {
     if (Platform.OS === "web") return pick(false);
+    if (cameraOnly) return pick(true);
     Alert.alert("Add a photo", undefined, [
       { text: "Take photo", onPress: () => pick(true) },
       { text: "Choose from phone", onPress: () => pick(false) },
@@ -65,7 +68,7 @@ export default function PhotoSlots({ photos, onChange, max = 4, size = 92, plus 
           </View>
         ))}
         {photos.length < max ? (
-          <Pressable onPress={add} style={[st.slot, st.add, { width: size, height: size }, error ? { borderColor: "#E9A39E" } : null]} accessibilityRole="button" accessibilityLabel="Add a photo">
+          <Pressable onPress={add} style={[st.slot, st.add, { width: size, height: size }, error ? { borderColor: "#E9A39E" } : null]} accessibilityRole="button" accessibilityLabel={cameraOnly ? "Take a photo" : "Add a photo"}>
             {plus ? <Plus size={22} color={C.green} /> : <Camera size={20} color={C.green} />}
           </Pressable>
         ) : null}

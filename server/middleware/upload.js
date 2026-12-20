@@ -176,9 +176,9 @@ const uploadDocuments = multer({
 // drivers, 3 files each); an owner-driver their own.
 const uploadRegistration = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_BYTES, files: 30 },
+  limits: { fileSize: MAX_BYTES, files: 34 },
   fileFilter: docFilter,
-}).array("documents", 30);
+}).fields([{ name: "documents", maxCount: 30 }, { name: "photos", maxCount: 4 }]); // photos: an owner-driver's vehicle
 // A vehicle: "photos" (public) and "documents" (private).
 const uploadVehicleFiles = multer({
   storage: multer.memoryStorage(),

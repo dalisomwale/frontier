@@ -52,3 +52,30 @@ const st = StyleSheet.create({
   doc: { flexDirection: "row", alignItems: "flex-start", gap: 10, backgroundColor: "#fff", borderWidth: 1, borderColor: C.line, borderRadius: R.md, padding: 12 },
   add: { flexDirection: "row", alignItems: "center", gap: 10, borderWidth: 1.5, borderStyle: "dashed", borderColor: "#B9C7B3", borderRadius: R.md, padding: 14, justifyContent: "center" },
 });
+
+// One fixed paper ("Your NRC"): a box to add it, then its name with a cross.
+export function DocSlot({ label, type, doc, onChange, error }: { label: string; type: string; doc?: Doc; onChange: (d: Doc | null) => void; error?: string }) {
+  return (
+    <View style={{ marginBottom: 10 }}>
+      {doc ? (
+        <View style={[st.doc, { alignItems: "center" }]}>
+          <FileText size={18} color={C.green} />
+          <View style={{ flex: 1 }}>
+            <Small style={{ color: C.muted }}>{label.charAt(0).toUpperCase() + label.slice(1)}</Small>
+            <Txt style={{ fontFamily: F.semibold, fontSize: 14 }} numberOfLines={1}>{doc.name}</Txt>
+          </View>
+          <Pressable onPress={() => onChange(null)} accessibilityRole="button" accessibilityLabel={`Remove ${label}`} hitSlop={8}>
+            <X size={18} color={C.muted} />
+          </Pressable>
+        </View>
+      ) : (
+        <Pressable onPress={async () => { const f = await pickFile(); if (f) onChange({ ...f, type }); }}
+          accessibilityRole="button" accessibilityLabel={`Upload ${label}`} style={[st.add, error ? { borderColor: "#E9A39E" } : null]}>
+          <FileText size={18} color={C.green} />
+          <Txt style={{ fontFamily: F.bold, color: C.green, fontSize: 14 }}>Upload {label}</Txt>
+        </Pressable>
+      )}
+      {error ? <Small style={{ color: C.redText, marginTop: 4 }}>{error}</Small> : null}
+    </View>
+  );
+}

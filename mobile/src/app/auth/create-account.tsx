@@ -3,8 +3,8 @@
 // their name, phone number (they sign in with it), email and a password;
 // buyers are done after that. Sellers add their farm and pickup point;
 // drivers and companies continue to their own steps (/auth/transporter).
-import { useState } from "react";
-import { View } from "react-native";
+import { useRef, useState } from "react";
+import { TextInputInstance, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Building2, LockKeyhole, Mail, MapPin, ShoppingBasket, Smartphone, Store, Tractor, Truck, UserRound } from "lucide-react-native";
 import { api, ApiError } from "@/lib/api";
@@ -25,9 +25,9 @@ type StepKey = "name" | "phone" | "email" | "password" | "farm" | "pickup";
 const FLOW: Record<Kind, StepKey[]> = {
   buyer: ["name", "phone", "email", "password"],
   seller: ["name", "phone", "email", "password", "farm", "pickup"],
-  transport: ["name", "phone", "email", "password"], // then 3 more in /auth/transporter
+  transport: ["name", "phone", "email", "password"], // then /auth/transporter
 };
-const TOTAL: Record<Kind, number> = { buyer: 4, seller: 6, transport: 6 };
+const TOTAL: Record<Kind, number> = { buyer: 4, seller: 6, transport: 9 }; // a driver: 9, a company: 7
 // Transport: a driver with their own vehicle, or a company with drivers.
 type Transport = "individual" | "company";
 // Which step a field the server sent back belongs to.
@@ -46,12 +46,17 @@ export default function CreateAccount() {
   const [choosing, setChoosing] = useState(!params.as || params.as === "transport");
   const [transport, setTransport] = useState<Transport | null>(null);
   const [at, setAt] = useState(0);
-  const [f, setF] = useState({ name: "", phone: "", email: "", password: "", business_name: "", province: "", address: "", pickup_district: "", pickup_address: "" });
+  const [f, setF] = useState({ name: "", phone: "", email: "", password: "", confirm: "", business_name: "", province: "", address: "", pickup_district: "", pickup_address: "" });
   const [point, setPoint] = useState<Point | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const set = (k: keyof typeof f) => (v: string) => { setF((x) => ({ ...x, [k]: v })); setErrors((e) => (e[k] ? { ...e, [k]: "" } : e)); };
+  const confirmRef = useRef<TextInputInstance>(null);
+  const set = (k: keyof typeof f) => (v: string) => {
+    setF((x) => ({ ...x, [k]: v }));
+    const ek = k === "confirm" ? "confirm_password" : k;
+    setErrors((e) => (e[ek] ? { ...e, [ek]: "" } : e));
+  };
   const haveAccount = (
     <View style={{ alignItems: "center", paddingVertical: 6 }}>
       <LinkText title="I already have an account" onPress={() => router.replace({ pathname: "/auth/sign-in", params: params.next ? { next: params.next } : {} })} />
@@ -95,6 +100,8 @@ export default function CreateAccount() {
     if (k === "password") {
       const pw = passwordRules.problem(f.password, { email: f.email, phone: normalPhone(f.phone) });
       if (pw) e.password = pw;
+      else if (!f.confirm) e.confirm_password = "Please type your password again.";
+      else if (f.confirm !== f.password) e.confirm_password = "The passwords don't match. Type them again.";
     }
     if (k === "farm") {
       if (!f.province) e.province = "Please choose your province.";
@@ -113,7 +120,7 @@ export default function CreateAccount() {
     setBusy(true);
     setErrors({});
     setMessage("");
-    const base = { phone: normalPhone(f.phone), email: f.email.trim(), password: f.password, confirm_password: f.password, accept_terms: true, remember: true };
+    const base = { phone: normalPhone(f.phone), email: f.email.trim(), password: f.password, confirm_password: f.confirm, accept_terms: true, remember: true };
     const body = kind === "buyer" ? { ...base, full_name: f.name.trim() } : {
       ...base, name: f.name.trim(), business_name: f.business_name.trim(), province: f.province, address: f.address.trim(),
       pickup_district: f.pickup_district, pickup_address: f.pickup_address.trim(), pickup_lat: point?.lat ?? "", pickup_lng: point?.lng ?? "",
@@ -177,9 +184,10 @@ export default function CreateAccount() {
   );
   if (key === "password") return (
     <Wizard {...common} art={<Spot icon={<LockKeyhole {...icon} />} tone="gold" />} title="Create a password"
-      text={`At least ${passwordRules.MIN} characters, no spaces. Tap the eye to check what you typed.`}>
+      text={`At least ${passwordRules.MIN} characters, no spaces. Type it twice to be sure; tap the eye to check what you typed.`}>
       {note}
-      <PasswordField placeholder="Password" value={f.password} onChangeText={set("password")} autoComplete="new-password" textContentType="newPassword" autoFocus returnKeyType={last ? "go" : "next"} onSubmitEditing={next} error={errors.password || errors.confirm_password} />
+      <PasswordField label="Password" placeholder="Password" value={f.password} onChangeText={set("password")} autoComplete="new-password" textContentType="newPassword" autoFocus returnKeyType="next" onSubmitEditing={() => confirmRef.current?.focus()} submitBehavior="submit" error={errors.password} />
+      <PasswordField ref={confirmRef} label="Confirm password" placeholder="Type the password again" value={f.confirm} onChangeText={set("confirm")} autoComplete="new-password" textContentType="newPassword" returnKeyType={last ? "go" : "next"} onSubmitEditing={next} error={errors.confirm_password} />
       <Small style={{ marginTop: S.md, color: C.muted, lineHeight: 19 }}>
         By creating an account you accept Frontier’s terms and policies (Profile › Help and policies).
       </Small>
