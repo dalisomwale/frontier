@@ -1,16 +1,17 @@
 // Transporter sign-up, after name, phone, email and password (steps 1-4 in
-// create-account), one part at a time: 5) company or owner-driver, 6) where
-// you work from, 7) your vehicle and papers (a company: each driver with
-// their vehicle and papers). Frontier reviews it before requests start.
+// create-account, where they chose: a driver with their own vehicle, or a
+// company). A driver: 5) where you work from, 6) your vehicle and papers. A
+// company: 5) the company, 6) where you work from, 7) each driver with their
+// vehicle and papers. Frontier reviews it before requests start.
 import { useState } from "react";
 import { Pressable, View } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { getSignupDraft, setSignupDraft } from "@/lib/draft";
-import { Building2, MapPinned, Plus, Trash2, Truck, UserRound } from "lucide-react-native";
+import { Building2, MapPinned, Plus, Trash2 } from "lucide-react-native";
 import { api, ApiError, appendFile } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { PROVINCES, zambia } from "@/shared";
-import Wizard, { ChoiceCard } from "@/features/Wizard";
+import Wizard from "@/features/Wizard";
 import { Button, Card, ErrorNote, Field, H2, Label, Screen, Small } from "@/ui/kit";
 import { Spot } from "@/ui/Illustrations";
 import DocPicker, { Doc } from "@/ui/DocPicker";
@@ -36,8 +37,12 @@ const blankDriver = (): DriverRow => ({ name: "", phone: "", licence_number: "",
 export default function TransporterSignUp() {
   const p = getSignupDraft() || { name: "", phone: "", email: "", password: "" };
   const { refresh, setActive } = useSession();
-  const [step, setStep] = useState(1);
-  const [kind, setKind] = useState<Kind>("individual");
+  const params = useLocalSearchParams<{ kind?: Kind }>();
+  const kind: Kind = params.kind === "company" ? "company" : "individual";
+  // A driver with their own vehicle skips the company step.
+  const [step, setStep] = useState(kind === "company" ? 1 : 2);
+  const n = (s: number) => (kind === "company" ? s + 4 : s + 3); // the step number shown
+  const total = kind === "company" ? 7 : 6;
   const [f, setF] = useState({ company: "", province: "", district: "", address: "", km: "100", licence: "", registration_number: "" });
   const [point, setPoint] = useState<Point | null>(null);
   const [vehicle, setVehicle] = useState<Vehicle>({ vehicle_type: "", registration: "", size_class: "" });
@@ -104,7 +109,7 @@ export default function TransporterSignUp() {
       const err = e as ApiError;
       const errs = err.errors || {};
       setErrors(errs);
-      if (["name", "contact_person"].some((k) => errs[k])) setStep(1);
+      if (kind === "company" && ["name", "contact_person"].some((k) => errs[k])) setStep(1);
       else if (["province", "district", "address", "preferred_coverage_km"].some((k) => errs[k])) setStep(2);
       if (["email", "phone", "password"].some((k) => errs[k])) setMessage(`${errs.email || errs.phone || errs.password} Go back to change it.`);
       else setMessage(Object.keys(errs).length ? errs.drivers || errs.vehicles || errs.documents || "Please check the highlighted fields." : err.message);
@@ -116,22 +121,19 @@ export default function TransporterSignUp() {
   const icon = { size: 30, color: C.green, strokeWidth: 2 };
   if (step === 1) {
     return (
-      <Wizard step={5} total={7} art={<Spot icon={<Truck {...icon} />} tone="gold" />} title="How do you work?"
-        text="A company with drivers, or your own vehicle that you drive." action="Continue" onAction={() => checkWho() && setStep(2)}>
+      <Wizard step={n(1)} total={total} art={<Spot icon={<Building2 {...icon} />} tone="gold" />} title="Your company"
+        text="Its name, as customers will see it." action="Continue" onAction={() => checkWho() && setStep(2)}>
         {message ? <ErrorNote message={message} /> : null}
-        <ChoiceCard title="Owner-driver" text="You drive your own vehicle." icon={<UserRound size={24} color={C.green} />} on={kind === "individual"} onPress={() => setKind("individual")} />
-        <ChoiceCard title="Company" text="You have drivers and vehicles." icon={<Building2 size={24} color={C.green} />} on={kind === "company"} onPress={() => setKind("company")} />
-        <View style={{ height: S.sm }} />
-        {kind === "company" ? <Field placeholder="Company name" value={f.company} onChangeText={set("company")} error={errors.name} /> : null}
-        {kind === "company" ? <Field placeholder="Business registration number (optional)" value={f.registration_number} onChangeText={set("registration_number")} /> : null}
-        <Field placeholder="Driving or transport licence number (optional)" value={f.licence} onChangeText={set("licence")} />
+        <Field label="Company name" value={f.company} onChangeText={set("company")} error={errors.name} />
+        <Field label="Business registration number (optional)" value={f.registration_number} onChangeText={set("registration_number")} />
+        <Field label="Transport licence number (optional)" value={f.licence} onChangeText={set("licence")} />
       </Wizard>
     );
   }
 
   if (step === 2) {
     return (
-      <Wizard step={6} total={7} onBack={() => setStep(1)} art={<Spot icon={<MapPinned {...icon} />} />} title="Where do you work from?"
+      <Wizard step={n(2)} total={total} onBack={() => (kind === "company" ? setStep(1) : router.back())} art={<Spot icon={<MapPinned {...icon} />} />} title="Where do you work from?"
         text="Requests come from around here, as far as you'd travel." action="Continue" onAction={() => checkWhere() && setStep(3)}>
         {message ? <ErrorNote message={message} /> : null}
         <Select placeholder="Province" title="Province" value={f.province} error={errors.province} options={PROVINCES.map((x) => ({ value: x, label: x }))}
@@ -150,12 +152,13 @@ export default function TransporterSignUp() {
   );
 
   return (
-    <Wizard step={7} total={7} onBack={() => setStep(2)} title={kind === "company" ? "Your drivers" : "Your vehicle"}
+    <Wizard step={n(3)} total={total} onBack={() => setStep(2)} title={kind === "company" ? "Your drivers" : "Your vehicle"}
       text={kind === "company" ? "Each driver with their vehicle, NRC and driver's licence." : "Your vehicle, NRC and driver's licence. Frontier checks them before requests start."}
       action="Create account" onAction={submit} busy={busy}>
       {message ? <ErrorNote message={message} /> : null}
       {kind === "individual" ? (
         <>
+          <Field placeholder="Driver's licence number (optional)" value={f.licence} onChangeText={set("licence")} />
           <Field placeholder="Vehicle name, e.g. Toyota Dyna" value={vehicle.vehicle_type} onChangeText={(t) => setVehicle((x) => ({ ...x, vehicle_type: t }))} />
           <Field placeholder="Registration number" value={vehicle.registration} autoCapitalize="characters" onChangeText={(t) => setVehicle((x) => ({ ...x, registration: t.toUpperCase() }))} />
           {sizeSelect(vehicle, (val) => setVehicle((x) => ({ ...x, size_class: val })), errors.vehicles)}

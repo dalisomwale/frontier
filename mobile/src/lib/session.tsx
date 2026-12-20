@@ -14,7 +14,8 @@ type Ctx = {
   accounts: Accounts;
   active: Role;
   setActive: (r: Role) => void;
-  signIn: (login: string, password: string) => Promise<Role[]>;
+  // only: the account type chosen on the sign-in screen (else every type is tried).
+  signIn: (login: string, password: string, only?: Role) => Promise<Role[]>;
   signInAdmin: (email: string, password: string) => Promise<void>;
   signOut: (role?: Role) => Promise<void>;
   refresh: (role: Role) => Promise<any>;
@@ -85,7 +86,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     })();
   }, []);
 
-  const signIn = useCallback(async (login: string, password: string) => {
+  const signIn = useCallback(async (login: string, password: string, only?: Role) => {
     const phone = login.trim();
     if (!phone || !password) throw new ApiError("Enter your phone number and your password.", 422, {
       ...(phone ? {} : { login: "Enter your phone number." }),
@@ -96,11 +97,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     let blocked: ApiError | null = null;
     // The phone number and password are tried against each account type;
     // every one that matches is signed in.
-    const tries: [Role, string][] = [
+    const tries = ([
       ["buyer", "/api/buyer/auth/login"],
       ["seller", "/api/seller/auth/login"],
       ["transport", "/api/transport/auth/login"],
-    ];
+    ] as [Role, string][]).filter(([role]) => !only || role === only);
     for (const [role, path] of tries) {
       try {
         const { data } = await api(role, path, { body: { phone, password, remember: true } });
@@ -115,7 +116,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       }
     }
     // A company's driver: phone number and the code (or password) they were given.
-    if (!signedIn.length && !blocked) {
+    if (!signedIn.length && !blocked && (!only || only === "transport")) {
       try {
         const { data } = await api("transport", "/api/transport/auth/driver-login", { body: { phone, password, remember: true } });
         setAccounts((a) => ({ ...a, transport: data }));
@@ -128,7 +129,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     }
     if (!signedIn.length) {
       if (blocked) throw blocked;
-      throw new ApiError("Incorrect phone number or password.", 401, { password: "Incorrect phone number or password." });
+      const wrong = only ? "Incorrect phone number or password. Check you chose the right account (Customer, Seller or Driver)." : "Incorrect phone number or password.";
+      throw new ApiError(wrong, 401, { password: wrong });
     }
     // Open the account they most likely came for: selling or transport
     // before buying (a seller is often also a buyer).

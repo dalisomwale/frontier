@@ -1,12 +1,12 @@
-// 02 Create account, one question at a time. First: buying, selling or
-// delivering. Then everyone gives their name, phone number (they sign in
-// with it), email and a password; buyers are done after that. Sellers add
-// their farm and pickup point; transporters continue to their own steps
-// (/auth/transporter).
+// 02 Create account, one question at a time. First: buying, selling,
+// driving your own vehicle, or a transport company. Then everyone gives
+// their name, phone number (they sign in with it), email and a password;
+// buyers are done after that. Sellers add their farm and pickup point;
+// drivers and companies continue to their own steps (/auth/transporter).
 import { useState } from "react";
 import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { LockKeyhole, Mail, MapPin, ShoppingBasket, Smartphone, Store, Tractor, Truck, UserRound } from "lucide-react-native";
+import { Building2, LockKeyhole, Mail, MapPin, ShoppingBasket, Smartphone, Store, Tractor, Truck, UserRound } from "lucide-react-native";
 import { api, ApiError } from "@/lib/api";
 import { setSignupDraft } from "@/lib/draft";
 import { useSession } from "@/lib/session";
@@ -27,7 +27,9 @@ const FLOW: Record<Kind, StepKey[]> = {
   seller: ["name", "phone", "email", "password", "farm", "pickup"],
   transport: ["name", "phone", "email", "password"], // then 3 more in /auth/transporter
 };
-const TOTAL: Record<Kind, number> = { buyer: 4, seller: 6, transport: 7 };
+const TOTAL: Record<Kind, number> = { buyer: 4, seller: 6, transport: 6 };
+// Transport: a driver with their own vehicle, or a company with drivers.
+type Transport = "individual" | "company";
 // Which step a field the server sent back belongs to.
 const FIELD_STEP: Record<string, StepKey> = {
   name: "name", full_name: "name", phone: "phone", email: "email", password: "password", confirm_password: "password",
@@ -40,7 +42,9 @@ export default function CreateAccount() {
   const params = useLocalSearchParams<{ next?: string; as?: Kind }>();
   const { refresh, setActive } = useSession();
   const [kind, setKind] = useState<Kind | null>(params.as || null);
-  const [choosing, setChoosing] = useState(!params.as);
+  // From "Provide delivery": still choose own vehicle or company.
+  const [choosing, setChoosing] = useState(!params.as || params.as === "transport");
+  const [transport, setTransport] = useState<Transport | null>(null);
   const [at, setAt] = useState(0);
   const [f, setF] = useState({ name: "", phone: "", email: "", password: "", business_name: "", province: "", address: "", pickup_district: "", pickup_address: "" });
   const [point, setPoint] = useState<Point | null>(null);
@@ -56,12 +60,19 @@ export default function CreateAccount() {
 
   // 1. Buying, selling or delivering.
   if (choosing || !kind) {
+    const onlyTransport = params.as === "transport";
+    const ready = kind && (kind !== "transport" || transport);
     return (
-      <Wizard step={0} total={1} art={<Herd width={210} />} title="How will you use Frontier?" text="Choose one. You can add another kind of account later."
-        action="Continue" disabled={!kind} onAction={() => { setChoosing(false); setAt(0); }} below={haveAccount}>
-        <ChoiceCard title="I want to buy" text="Livestock, feed and farm supplies, delivered to you." icon={<ShoppingBasket {...icon} size={26} />} on={kind === "buyer"} onPress={() => setKind("buyer")} />
-        <ChoiceCard title="I want to sell" text="List animals and farm goods, and reach customers across Zambia." icon={<Store {...icon} size={26} />} on={kind === "seller"} onPress={() => setKind("seller")} />
-        <ChoiceCard title="I provide transport" text="Carry livestock and goods for customers, and earn per trip." icon={<Truck {...icon} size={26} />} on={kind === "transport"} onPress={() => setKind("transport")} />
+      <Wizard step={0} total={1} art={<Herd width={210} />} title={onlyTransport ? "How do you deliver?" : "How will you use Frontier?"} text="Choose one. You can add another kind of account later."
+        action="Continue" disabled={!ready} onAction={() => { setChoosing(false); setAt(0); }} below={haveAccount}>
+        {onlyTransport ? null : (
+          <>
+            <ChoiceCard title="I want to buy" text="Livestock, feed and farm supplies, delivered to you." icon={<ShoppingBasket {...icon} size={26} />} on={kind === "buyer"} onPress={() => setKind("buyer")} />
+            <ChoiceCard title="I want to sell" text="List animals and farm goods, and reach customers across Zambia." icon={<Store {...icon} size={26} />} on={kind === "seller"} onPress={() => setKind("seller")} />
+          </>
+        )}
+        <ChoiceCard title="I’m a driver" text="I drive my own vehicle and earn per trip." icon={<Truck {...icon} size={26} />} on={kind === "transport" && transport === "individual"} onPress={() => { setKind("transport"); setTransport("individual"); }} />
+        <ChoiceCard title="Transport company" text="I have vehicles and drivers." icon={<Building2 {...icon} size={26} />} on={kind === "transport" && transport === "company"} onPress={() => { setKind("transport"); setTransport("company"); }} />
       </Wizard>
     );
   }
@@ -71,7 +82,7 @@ export default function CreateAccount() {
   const back = () => {
     setMessage("");
     if (at > 0) setAt(at - 1);
-    else if (!params.as) setChoosing(true);
+    else if (!params.as || params.as === "transport") setChoosing(true);
     else if (router.canGoBack()) router.back();
     else router.replace("/");
   };
@@ -135,18 +146,18 @@ export default function CreateAccount() {
     if (at < flow.length - 1) return setAt(at + 1);
     if (kind === "transport") {
       setSignupDraft({ name: f.name.trim(), phone: normalPhone(f.phone), email: f.email.trim(), password: f.password });
-      return router.push("/auth/transporter");
+      return router.push({ pathname: "/auth/transporter", params: { kind: transport || "individual" } });
     }
     finish();
   }
 
   const last = at === flow.length - 1 && kind !== "transport";
-  const common = { step: at + 1, total: TOTAL[kind], onBack: back, action: last ? "Create account" : "Continue", onAction: next, busy, below: at === 0 ? haveAccount : undefined };
+  const common = { step: at + 1, total: kind === "transport" && transport === "company" ? 7 : TOTAL[kind], onBack: back, action: last ? "Create account" : "Continue", onAction: next, busy, below: at === 0 ? haveAccount : undefined };
   const note = message ? <ErrorNote message={message} /> : null;
 
   if (key === "name") return (
     <Wizard {...common} art={<Spot icon={<UserRound {...icon} />} />} title="What's your name?"
-      text={kind === "seller" ? "Customers see it on your listings." : kind === "transport" ? "Your own name. A company name comes later." : "So sellers and drivers know who you are."}>
+      text={kind === "seller" ? "Customers see it on your listings." : kind === "transport" ? (transport === "company" ? "Your own name. The company name comes later." : "Your own name, as on your driver’s licence.") : "So sellers and drivers know who you are."}>
       {note}
       <Field placeholder="Full name" value={f.name} onChangeText={set("name")} autoComplete="name" textContentType="name" autoFocus returnKeyType="next" onSubmitEditing={next} error={errors.name || errors.full_name} />
     </Wizard>

@@ -1,21 +1,30 @@
-// 01 Sign in: one screen for buyers, sellers, transporters and drivers, with
-// a phone number and password (a driver's password can be their code). The
-// Frontier team signs in with email on its own screen.
+// 01 Sign in: first tap who you are (customer, seller or driver; a
+// transport company signs in as Driver too), then phone number and password
+// (a company driver's first password is the code their company gave them).
 import { useRef, useState } from "react";
 import { TextInputInstance, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Image } from "expo-image";
-import { ApiError } from "@/lib/api";
+import { ApiError, Role } from "@/lib/api";
 import { useSession } from "@/lib/session";
-import { Button, ErrorNote, H1, LinkText, normalPhone, PasswordField, PhoneField, Screen, Small } from "@/ui/kit";
+import { ShoppingBasket, Store, Truck } from "lucide-react-native";
+import { Button, ErrorNote, H1, Label, LinkText, normalPhone, Options, PasswordField, PhoneField, Screen, Small } from "@/ui/kit";
 import { Spot } from "@/ui/Illustrations";
-import { S } from "@/ui/theme";
+import { C, S } from "@/ui/theme";
+
+type Who = "buyer" | "seller" | "transport";
+const WHO: [Who, string, React.ReactNode][] = [
+  ["buyer", "Customer", <ShoppingBasket key="b" size={24} color={C.green} />],
+  ["seller", "Seller", <Store key="s" size={24} color={C.green} />],
+  ["transport", "Driver", <Truck key="t" size={24} color={C.green} />],
+];
 
 const HOME = { buyer: "/shop", seller: "/seller", transport: "/transport", admin: "/admin" } as const;
 
 export default function SignIn() {
   const { next } = useLocalSearchParams<{ next?: string }>();
   const { signIn } = useSession();
+  const [who, setWho] = useState<Who>("buyer");
   const [login, setLogin] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -28,7 +37,7 @@ export default function SignIn() {
     setErrors({});
     setMessage("");
     try {
-      const roles = await signIn(login.trim() ? normalPhone(login) : "", password);
+      const roles = await signIn(login.trim() ? normalPhone(login) : "", password, who as Role);
       // Back to what they were doing (checkout, an order), or their home.
       if (next && roles.includes("buyer")) router.replace(next as any);
       else router.replace(HOME[(["transport", "seller", "buyer"] as const).find((r) => roles.includes(r)) || "buyer"]);
@@ -58,8 +67,11 @@ export default function SignIn() {
         <Spot size={132} icon={<Image source={require("../../../assets/logo-mark.png")} style={{ width: 46, height: 46 }} accessibilityLabel="Frontier" />} />
       </View>
       <H1 style={{ marginTop: S.lg }}>Welcome back</H1>
-      <Small style={{ marginTop: 4, marginBottom: S.xl }}>Sign in with your phone number and password.</Small>
+      <Small style={{ marginTop: 4, marginBottom: S.lg }}>Sign in with your phone number and password.</Small>
       {message ? <ErrorNote message={message} /> : null}
+      <Label style={{ marginBottom: 8 }}>I am a</Label>
+      <Options options={WHO} value={who} onChange={(v) => { setWho(v); setMessage(""); setErrors({}); }} />
+      <View style={{ height: S.lg }} />
       <PhoneField
         placeholder="977 123 456"
         value={login}
@@ -81,9 +93,6 @@ export default function SignIn() {
       />
       <View style={{ alignItems: "flex-end", marginTop: 4 }}>
         <LinkText title="Forgot password?" onPress={() => router.push("/auth/reset")} />
-      </View>
-      <View style={{ alignItems: "center", marginTop: 40 }}>
-        <LinkText title="Frontier team sign in" tone="muted" onPress={() => router.push("/auth/team")} />
       </View>
     </Screen>
   );
