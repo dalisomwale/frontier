@@ -78,7 +78,7 @@ app.use(
     referrerPolicy: { policy: "strict-origin-when-cross-origin" },
   }),
 );
-app.use(cors({ origin: process.env.CORS_ORIGIN || false, credentials: true }));
+app.use(cors({ origin: process.env.CORS_ORIGIN || false, credentials: true, exposedHeaders: ["X-Frontier-Once"] }));
 
 // ---------------------------------------------------------------------------
 // Rate limits (production only, so local testing isn't throttled). All return
@@ -133,6 +133,8 @@ app.use(express.json({
   verify: (req, res, buf) => { if (req.originalUrl.startsWith("/api/payments/")) req.rawBody = buf; },
 }));
 app.use(express.urlencoded({ limit: "100kb", extended: false }));
+// The app repeats a send whose answer it never got: the work is done once.
+app.use("/api", require("./middleware/once"));
 
 // ---------------------------------------------------------------------------
 // Admin sessions, stored in MySQL so they survive PM2 restarts.
@@ -458,7 +460,7 @@ const LATE_TABLES = ["seller_password_resets", "seller_sessions", "seller_notifi
   "transport_vehicles", "transport_vehicle_types", "transport_vehicle_cargo", "transport_vehicle_files", "transport_drivers", "transport_driver_declines", "transport_price_bands", "transport_settings", "transport_bookings",
   "transport_booking_orders", "transport_offers", "transport_quantities", "transport_submissions", "transport_photos", "transport_disputes",
   "transport_events", "transport_locations", "transport_ratings", "platform_ratings",
-  "newsletter_subscribers", "newsletter_campaigns", "newsletter_sends", "seller_reviews", "push_devices"];
+  "newsletter_subscribers", "newsletter_campaigns", "newsletter_sends", "seller_reviews", "push_devices", "request_once"];
 // Columns added by later updates, added at startup when missing.
 const LATE_COLUMNS = [
   ["livestock", "price", "DECIMAL(12,2) NULL AFTER quantity"],
@@ -638,6 +640,10 @@ if (require.main === module) {
         : `Inquiry emails: OFF - ${email.problems.join("; ")}. Inquiries are still saved; fix .env and restart.\n`,
     );
   });
+  // Longer than Nginx keeps an idle connection (60 seconds), so it never
+  // sends a request down one this side is just closing.
+  server.keepAliveTimeout = 75 * 1000;
+  server.headersTimeout = 80 * 1000;
   const shutdown = () => {
     console.log("\nShutting down...");
     server.close(() => {

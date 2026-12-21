@@ -10,7 +10,11 @@
 //   route(from, to)      -> { km, minutes, geometry: [[lat, lng], ...], provider }
 //   matrix(sources, dests) -> km[sourceIndex][destIndex] (null = no road route)
 // Points are { lat, lng }. Results are cached for 30 minutes per point pair.
-const TIMEOUT_MS = 15000;
+// Each call is tried twice, and the app waits 20 seconds before asking again:
+// a road distance answers inside that, and place searches (which may need
+// more than one call) well inside it.
+const TIMEOUT_MS = 9000;
+const LOOKUP_MS = 5000;
 const CACHE_MS = 30 * 60 * 1000;
 const cache = new Map();
 
@@ -358,6 +362,7 @@ async function fastest(from, to) {
   if (provider() === "google") {
     try {
       const body = await request("https://routes.googleapis.com/directions/v2:computeRoutes", {
+        timeout: LOOKUP_MS,
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -436,7 +441,7 @@ function vague(r, q) {
 
 // Google Geocoding (the address search).
 async function mainGeocode(name, q) {
-  const body = await request(`https://maps.googleapis.com/maps/api/geocode/json?${new URLSearchParams({ address: q, components: "country:ZM", key: process.env.GOOGLE_MAPS_API_KEY })}`);
+  const body = await request(`https://maps.googleapis.com/maps/api/geocode/json?${new URLSearchParams({ address: q, components: "country:ZM", key: process.env.GOOGLE_MAPS_API_KEY })}`, { timeout: LOOKUP_MS });
   // Google answers 200 even when the key isn't allowed to geocode.
   if (body && body.status && !["OK", "ZERO_RESULTS"].includes(body.status)) {
     throw new RoutingError(`Google Geocoding: ${body.status}${body.error_message ? ` (${body.error_message})` : ""}`);
@@ -626,7 +631,7 @@ let placesError = null;
 async function placesRequest(url, options) {
   if (Date.now() < placesDownUntil && placesError) throw placesError;
   try {
-    return await request(url, options);
+    return await request(url, { timeout: LOOKUP_MS, ...options });
   } catch (error) {
     if (!error.noRoute) {
       placesDownUntil = Date.now() + 2 * 60 * 1000;
@@ -863,7 +868,7 @@ async function reverse(point) {
     // Google Geocoding, the most precise result first (a street address, a
     // road, then the area).
     try {
-      const body = await request(`https://maps.googleapis.com/maps/api/geocode/json?${new URLSearchParams({ latlng: `${lat},${lng}`, language: "en", key: process.env.GOOGLE_MAPS_API_KEY })}`);
+      const body = await request(`https://maps.googleapis.com/maps/api/geocode/json?${new URLSearchParams({ latlng: `${lat},${lng}`, language: "en", key: process.env.GOOGLE_MAPS_API_KEY })}`, { timeout: LOOKUP_MS });
       if (body && body.status && !["OK", "ZERO_RESULTS"].includes(body.status)) throw new RoutingError(`Google Geocoding: ${body.status}${body.error_message ? ` (${body.error_message})` : ""}`);
       const results = (body && body.results) || [];
       const all = (type) => {

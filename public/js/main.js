@@ -76,6 +76,31 @@ function weightFactLabel(kind, priceUnit) {
 }
 const conditionLabel = (c) => (c === "new" ? "New" : c === "used" ? "Used" : null);
 
+// A dropped connection is tried again before anyone sees a message. A send
+// (POST...) carries its own id and the server does the work once however often
+// it arrives (server/middleware/once.js); it is only repeated once the server
+// has shown it can do that.
+let serverOnce = false;
+async function fetchAgain(url, init) {
+  const reading = !init.method || /^(GET|HEAD)$/i.test(init.method);
+  if (!reading) {
+    const random = crypto.getRandomValues(new Uint32Array(4));
+    init.headers["X-Frontier-Request"] = [...random].map((n) => n.toString(16).padStart(8, "0")).join("");
+  }
+  for (const wait of [500, 2000, 4000, 0]) {
+    const more = () => wait && (reading || serverOnce);
+    try {
+      const response = await fetch(url, init);
+      const ours = response.headers.has("X-Frontier-Once");
+      if (ours) serverOnce = true;
+      if (ours || ![502, 503, 504].includes(response.status) || !more()) return response;
+    } catch (error) {
+      if ((init.signal && init.signal.aborted) || !more()) throw error;
+    }
+    await new Promise((done) => setTimeout(done, wait));
+  }
+}
+
 async function apiRequest(url, options = {}) {
   const headers = { ...options.headers };
   let body = options.body;
@@ -88,9 +113,9 @@ async function apiRequest(url, options = {}) {
 
   let response;
   try {
-    response = await fetch(url, { ...options, body, headers, credentials: "same-origin" });
+    response = await fetchAgain(url, { ...options, body, headers, credentials: "same-origin" });
   } catch {
-    const error = new Error("Can't reach the server. Please check your connection and try again.");
+    const error = new Error("We didn't get an answer from Frontier. Please try again.");
     error.status = 0;
     throw error;
   }

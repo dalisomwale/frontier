@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { ChevronDown, ChevronUp } from "lucide-react-native";
-import { API_URL } from "@/lib/api";
+import { API_URL, page } from "@/lib/api";
 import { ErrorNote, Loading, Screen, Small, Txt } from "@/ui/kit";
 import { C, F, S } from "@/ui/theme";
 
@@ -41,14 +41,13 @@ export default function Policy() {
   const [open, setOpen] = useState<number | null>(null);
 
   useEffect(() => {
-    fetch(`${API_URL}${path}`)
-      .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))))
+    page(path)
       .then((html) => {
         const d = parse(html);
         if (!d.parts.length) throw new Error("empty");
         setDoc(d);
       })
-      .catch(() => setError("We couldn't load this page. Check your connection, or open it on the website."));
+      .catch(() => setError("We couldn't load this page. You can open it on the website."));
   }, [path]);
 
   return (

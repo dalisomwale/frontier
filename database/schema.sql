@@ -460,6 +460,14 @@ CREATE TABLE IF NOT EXISTS app_state (
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Ids of the sends that arrived from the app, so one that is repeated after a
+-- dropped connection isn't done twice (server/middleware/once.js). Kept a day.
+CREATE TABLE IF NOT EXISTS request_once (
+  id         CHAR(64) PRIMARY KEY,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_request_once_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- Transaction audit trail: every step of every payment, in order. Rows are
 -- only ever added (never changed or deleted by the website).
 CREATE TABLE IF NOT EXISTS transaction_events (

@@ -39,38 +39,84 @@ type Options = {
 
 // Phone networks drop a connection now and then (a reused connection the
 // network has closed, a switch between Wi-Fi and data, the server
-// restarting): one failure is not "no internet". Reading (GET) is tried up
-// to three times before giving up. A send (POST...) is not repeated, so an
-// order or payment can't go through twice. A request that hangs is given up
-// after a while instead of spinning forever.
-const WAIT_MS = 20_000;
+// restarting): that is not "no internet", so it is tried again quietly before
+// anyone sees a message. Reading (GET) can always be repeated. A send
+// (POST...) carries its own id, and the server does the work once however
+// often it arrives (server/middleware/once.js), so an order or payment can't
+// go through twice. Sends are only repeated once the server has shown it can
+// do that (ONCE on its answers).
+const ONCE = "X-Frontier-Once";
+let serverOnce = false;
+const RETRY_AFTER_MS = [500, 1500, 3000, 5000];
+// No new try after this long.
+const GIVE_UP_MS = 60_000;
+// How long one try waits. A send may be waiting for the payment company: the
+// next try then picks up the same answer.
+const READ_WAIT_MS = 20_000;
+const SEND_WAIT_MS = 30_000;
+const SEND_ONCE_WAIT_MS = 60_000;
 // Photos on slow mobile data can take a few minutes.
 const UPLOAD_WAIT_MS = 300_000;
-const RETRY_AFTER_MS = [700, 2000];
 // The server restarting (an update): the web server answers for it.
 const RESTARTING = [502, 503, 504];
-const OFFLINE = "Couldn't connect to Frontier. Please try again.";
+const NO_ANSWER = "We didn't get an answer from Frontier. Please try again.";
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-async function send(url: string, init: RequestInit, signal: AbortSignal | undefined, upload: boolean): Promise<Response> {
+const newId = () => `${Date.now().toString(36)}-${[1, 2, 3].map(() => Math.random().toString(36).slice(2, 12).padEnd(10, "0")).join("")}`;
+
+// A send that got no answer at all, for when the person presses the button
+// again: the same send keeps its id, so it still can't be done twice.
+const UNANSWERED_MS = 5 * 60_000;
+const unanswered = new Map<string, { what: string; id: string; at: number }>();
+
+type Answer = { status: number; ok: boolean; text: string };
+
+async function request(url: string, init: RequestInit & { headers: Record<string, string> }, opts: { signal?: AbortSignal; upload?: boolean; json?: boolean } = {}): Promise<Answer> {
   const reading = !init.method || init.method === "GET";
+  const what = !reading && !opts.upload ? `${init.method} ${init.body || ""}` : "";
+  let id = "";
+  if (!reading) {
+    const before = unanswered.get(url);
+    unanswered.delete(url);
+    id = what && before && before.what === what && Date.now() - before.at < UNANSWERED_MS ? before.id : newId();
+  }
+  const headers = id ? { ...init.headers, "X-Frontier-Request": id } : init.headers;
+  const started = Date.now();
   for (let attempt = 0; ; attempt++) {
-    const more = reading && attempt < RETRY_AFTER_MS.length;
     const timer = new AbortController();
     const stop = () => timer.abort();
-    signal?.addEventListener("abort", stop);
-    const t = setTimeout(stop, upload ? UPLOAD_WAIT_MS : WAIT_MS);
+    opts.signal?.addEventListener("abort", stop);
+    const t = setTimeout(stop, opts.upload ? UPLOAD_WAIT_MS : reading ? READ_WAIT_MS : serverOnce ? SEND_WAIT_MS : SEND_ONCE_WAIT_MS);
+    const more = () => (reading || serverOnce) && attempt < RETRY_AFTER_MS.length && Date.now() - started < (opts.upload ? UPLOAD_WAIT_MS : GIVE_UP_MS);
     try {
-      const res = await fetch(url, { ...init, signal: timer.signal });
-      if (!more || !RESTARTING.includes(res.status)) return res;
+      const res = await fetch(url, { ...init, headers, signal: timer.signal });
+      const ours = Boolean(res.headers.get(ONCE));
+      if (ours) serverOnce = true;
+      // The connection can also drop halfway through the answer.
+      const text = await res.text();
+      const cut = opts.json && res.ok && text !== "" && !isJson(text);
+      if (!cut && (ours || !RESTARTING.includes(res.status) || !more())) return { status: res.status, ok: res.ok, text };
+      if (cut && !more()) throw new Error("not the server's answer");
     } catch (e) {
-      if (signal?.aborted) throw e;
-      if (!more) throw new ApiError(OFFLINE, 0);
+      if (opts.signal?.aborted) throw e;
+      if (!more()) {
+        if (what) unanswered.set(url, { what, id, at: Date.now() });
+        throw new ApiError(NO_ANSWER, 0);
+      }
     } finally {
       clearTimeout(t);
-      signal?.removeEventListener("abort", stop);
+      opts.signal?.removeEventListener("abort", stop);
     }
     await sleep(RETRY_AFTER_MS[attempt]);
+  }
+}
+
+function isJson(text: string) {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
   }
 }
 
@@ -86,13 +132,8 @@ export async function api<T = any>(role: Role | null, path: string, opts: Option
     }
   }
   const method = opts.method || (body ? "POST" : "GET");
-  const res = await send(`${API_URL}${path}`, { method, headers, body, credentials: "include" }, opts.signal, Boolean(opts.form));
-  let json: any = null;
-  try {
-    json = await res.json();
-  } catch {
-    json = null;
-  }
+  const res = await request(`${API_URL}${path}`, { method, headers, body, credentials: "include" }, { signal: opts.signal, upload: Boolean(opts.form), json: true });
+  const json: any = isJson(res.text) ? JSON.parse(res.text) : null;
   if (!res.ok || (json && json.success === false)) {
     throw new ApiError(
       (json && json.message) || (res.status === 429 ? "Too many tries. Please wait a few minutes." : "Something went wrong. Please try again."),
@@ -102,6 +143,13 @@ export async function api<T = any>(role: Role | null, path: string, opts: Option
     );
   }
   return json || { data: null };
+}
+
+// A page of the website as text (terms, privacy...).
+export async function page(path: string): Promise<string> {
+  const res = await request(`${API_URL}${path}`, { headers: {} });
+  if (!res.ok) throw new ApiError("We couldn't load this page.", res.status);
+  return res.text;
 }
 
 // Uploaded photos are paths on the server.
