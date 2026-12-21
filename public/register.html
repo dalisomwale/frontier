@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Create an Account - Frontier Marketplace</title>
+    <link rel="icon" href="/images/logo-icon.jpg" />
+    <link rel="stylesheet" href="/css/tailwind.css" />
+    <link rel="stylesheet" href="/css/style.css" />
+    <script src="/js/main.js"></script>
+    <script src="/js/icons.js"></script>
+    <script src="/js/seller.js"></script>
+    <script src="/js/buyer.js"></script>
+    <script src="/js/transport.js"></script>
+    <script src="/js/password-rules.js"></script>
+    <link rel="stylesheet" href="/vendor/leaflet-1.9.4/leaflet.css" />
+    <script src="/vendor/leaflet-1.9.4/leaflet.js"></script>
+    <script src="/js/zambia-districts.js"></script>
+    <script src="/js/transport-ui.js"></script>
+  </head>
+  <body class="bg-gray-50 min-h-screen">
+    <div id="page-header"></div>
+
+    <!-- Creating an account, one question per screen, as in the app.
+         Customer: name, phone, email, password.
+         Seller: the same, then the pickup point (search or pin).
+         Driver with their own vehicle: the same four, then delivery coverage,
+         vehicle type, name and plate, a photo of the vehicle, NRC and licence.
+         Transport company: company name, phone and email, physical address,
+         password (drivers are added afterwards). -->
+    <main class="max-w-md mx-auto px-4 py-8 sm:py-12">
+      <a href="/" class="auth-back" data-back-home><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>Back to home</span></a>
+      <div class="ob-card su-card">
+        <form id="signup" novalidate>
+          <div class="su-progress" data-progress hidden><p data-count></p><div class="su-bar"><span data-bar></span></div></div>
+
+          <section class="su-step" data-step="choose">
+            <div class="su-hero"><img src="/images/logo-icon.jpg" alt="" width="64" height="64"></div>
+            <h1 class="su-title" data-choose-title>How will you use Frontier?</h1>
+            <p class="su-text">Choose one. You can add another kind of account later.</p>
+            <div class="su-choices" role="radiogroup" aria-label="Kind of account">
+              <label data-not-transport><input type="radio" name="kind" value="buyer"><span><i data-icon="cart"></i><b>I want to buy</b><small>Livestock, feed and farm supplies, delivered to you.</small></span></label>
+              <label data-not-transport><input type="radio" name="kind" value="seller"><span><i data-icon="tag"></i><b>I want to sell</b><small>List animals and farm goods, and reach customers across Zambia.</small></span></label>
+              <label><input type="radio" name="kind" value="driver"><span><i data-icon="truck"></i><b>I'm a driver</b><small>I drive my own vehicle and earn per trip.</small></span></label>
+              <label><input type="radio" name="kind" value="company"><span><i data-icon="users"></i><b>Transport company</b><small>I have vehicles and drivers.</small></span></label>
+            </div>
+            <p class="field-error hidden" data-error-for="kind"></p>
+          </section>
+
+          <section class="su-step" data-step="name" data-icon-name="users" hidden>
+            <h2 class="su-title">What's your name?</h2>
+            <p class="su-text">As it appears on your NRC, so people know who they're dealing with.</p>
+            <div><input name="name" class="field-input su-big" placeholder="Full name" autocomplete="name" maxlength="120"><p class="field-error hidden" data-error-for="name"></p></div>
+          </section>
+
+          <section class="su-step" data-step="phone" data-icon-name="phone" hidden>
+            <h2 class="su-title">Your phone number</h2>
+            <p class="su-text">You'll sign in with it. Customers and drivers can call you on it.</p>
+            <div><input name="phone" type="tel" inputmode="tel" class="field-input su-big" placeholder="0977 123 456" autocomplete="tel" maxlength="30"><p class="field-error hidden" data-error-for="phone"></p></div>
+          </section>
+
+          <section class="su-step" data-step="email" data-icon-name="mail" hidden>
+            <h2 class="su-title">Your email</h2>
+            <p class="su-text">For receipts, updates and resetting your password.</p>
+            <div><input name="email" type="email" inputmode="email" class="field-input su-big" placeholder="name@example.com" autocomplete="email" maxlength="255"><p class="field-error hidden" data-error-for="email"></p></div>
+          </section>
+
+          <section class="su-step" data-step="company" data-icon-name="users" hidden>
+            <h2 class="su-title">Your company name</h2>
+            <p class="su-text">As customers will see it on their deliveries.</p>
+            <div><input name="company" class="field-input su-big" placeholder="Company name" autocomplete="organization" maxlength="150"><p class="field-error hidden" data-error-for="company"></p></div>
+          </section>
+
+          <section class="su-step" data-step="contact" data-icon-name="phone" hidden>
+            <h2 class="su-title">Company contact</h2>
+            <p class="su-text">You'll sign in with the phone number. Frontier sends updates and password resets to the email.</p>
+            <div><label class="field-label" for="cphone">Phone number</label><input id="cphone" name="cphone" type="tel" inputmode="tel" class="field-input" placeholder="0977 123 456" autocomplete="tel" maxlength="30"><p class="field-error hidden" data-error-for="cphone"></p></div>
+            <div><label class="field-label" for="cemail">Email</label><input id="cemail" name="cemail" type="email" inputmode="email" class="field-input" placeholder="name@company.co.zm" autocomplete="email" maxlength="255"><p class="field-error hidden" data-error-for="cemail"></p></div>
+          </section>
+
+          <section class="su-step" data-step="location" data-icon-name="location" hidden>
+            <h2 class="su-title">Your physical address</h2>
+            <p class="su-text">Where your company is. Search it, or tap My location if you're there now.</p>
+            <div data-where="location"></div>
+            <p class="field-error hidden" data-error-for="location"></p>
+          </section>
+
+          <section class="su-step" data-step="password" data-icon-name="key" hidden>
+            <h2 class="su-title">Create a password</h2>
+            <p class="su-text">Type it twice to be sure; tap the eye to check what you typed.</p>
+            <div>
+              <label for="password" class="field-label">Password</label>
+              <div class="relative">
+                <input id="password" name="password" type="password" class="field-input pr-12" autocomplete="new-password" placeholder="Password" />
+                <button type="button" data-toggle-password="password" class="absolute inset-y-0 right-0 px-3 text-gray-400 hover:text-gray-600" aria-label="Show password"></button>
+              </div>
+              <p class="field-error hidden" data-error-for="password"></p>
+            </div>
+            <div>
+              <label for="confirm_password" class="field-label">Confirm password</label>
+              <div class="relative">
+                <input id="confirm_password" name="confirm_password" type="password" class="field-input pr-12" autocomplete="new-password" placeholder="Type the password again" />
+                <button type="button" data-toggle-password="confirm_password" class="absolute inset-y-0 right-0 px-3 text-gray-400 hover:text-gray-600" aria-label="Show password"></button>
+              </div>
+              <p class="field-error hidden" data-error-for="confirm_password"></p>
+            </div>
+            <p class="su-small">By creating an account you accept Frontier's <a href="/terms" target="_blank" rel="noopener">Terms</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.<span data-company-note hidden> After signing up, add your drivers and vehicles while Frontier checks your company.</span></p>
+          </section>
+
+          <section class="su-step" data-step="pickup" data-icon-name="location" hidden>
+            <h2 class="su-title">Your pickup point</h2>
+            <p class="su-text">Where transporters collect what you sell. Search your farm, or tap the map at your farm gate.</p>
+            <div>
+              <p class="field-label">Pickup point</p>
+              <div class="su-place" data-pickup-box></div>
+            </div>
+            <div data-where="pickup"></div>
+            <p class="field-error hidden" data-error-for="pickup"></p>
+          </section>
+
+          <section class="su-step" data-step="coverage" data-icon-name="route" hidden>
+            <h2 class="su-title">Your delivery coverage</h2>
+            <p class="su-text">How far you'll deliver, and where you start from. Requests come from inside the circle.</p>
+            <div>
+              <p class="field-label">How far will you deliver? (km by road)</p>
+              <div class="su-tiles" role="radiogroup" aria-label="How far will you deliver?"></div>
+              <div data-km-other hidden class="mt-3"><label class="field-label" for="km_other">Distance in km</label><input id="km_other" name="km_other" type="number" min="5" max="1000" inputmode="numeric" class="field-input"></div>
+              <p class="field-error hidden" data-error-for="km"></p>
+            </div>
+            <div>
+              <p class="field-label">Where you start from</p>
+              <div data-where="coverage"></div>
+              <p class="field-error hidden" data-error-for="coverage"></p>
+            </div>
+          </section>
+
+          <section class="su-step" data-step="type" data-icon-name="truck" hidden>
+            <h2 class="su-title">Your vehicle type</h2>
+            <p class="su-text">Pick the one closest to yours. It decides which loads you're offered.</p>
+            <div data-size-pick><input type="hidden" name="size_class" data-size-value><div data-sizes></div></div>
+            <p class="field-error hidden" data-error-for="size_class"></p>
+          </section>
+
+          <section class="su-step" data-step="details" data-icon-name="truck" hidden>
+            <h2 class="su-title">Your vehicle</h2>
+            <p class="su-text">Its name and the number on its plate.</p>
+            <div><label class="field-label" for="vehicle_type">Vehicle name</label><input id="vehicle_type" name="vehicle_type" class="field-input" placeholder="e.g. Toyota Dyna" maxlength="60" autocomplete="off"><p class="field-error hidden" data-error-for="vehicle_type"></p></div>
+            <div><label class="field-label" for="registration">Registration number</label><input id="registration" name="registration" class="field-input su-caps" placeholder="e.g. ABC 1234" maxlength="30" autocomplete="off"><p class="field-error hidden" data-error-for="registration"></p></div>
+          </section>
+
+          <section class="su-step" data-step="photo" data-icon-name="camera" hidden>
+            <h2 class="su-title">Take a photo of your vehicle</h2>
+            <p class="su-text">Stand back so the whole vehicle and its number plate show.</p>
+            <label class="su-photo" data-photo>
+              <input type="file" accept="image/*" capture="environment" hidden data-photo-input>
+              <span data-photo-empty><i data-icon="camera"></i><b>Take a photo</b><small>On a computer: choose a photo</small></span>
+              <img alt="Your vehicle" data-photo-img hidden>
+            </label>
+            <p class="field-error hidden" data-error-for="photo"></p>
+          </section>
+
+          <section class="su-step" data-step="papers" data-icon-name="shield" hidden>
+            <h2 class="su-title">Your NRC and driver's licence</h2>
+            <p class="su-text">A clear photo or PDF of each. Frontier checks them before requests start.</p>
+            <div class="tr-doc-slots">
+              <div class="tr-doc-slot" data-slot="nrc"><span><b>Your NRC</b><small data-file>No file chosen</small></span><button type="button" class="tr-doc-btn" data-pick aria-label="Upload your NRC"><i data-icon="upload"></i></button><input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" hidden></div>
+              <div class="tr-doc-slot" data-slot="drivers_licence"><span><b>Your driver's licence</b><small data-file>No file chosen</small></span><button type="button" class="tr-doc-btn" data-pick aria-label="Upload your driver's licence"><i data-icon="upload"></i></button><input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" hidden></div>
+            </div>
+            <p class="field-error hidden" data-error-for="papers"></p>
+          </section>
+
+          <div id="form-alert" class="hidden alert alert-error text-sm mt-4" role="alert"></div>
+          <div class="ob-nav">
+            <button type="button" class="ob-btn ob-btn-back" data-back>Back</button>
+            <button type="submit" class="ob-btn" data-next>Continue</button>
+          </div>
+        </form>
+        <p class="ob-foot">Already have an account? <a id="signin-link" href="/sign-in">Sign in</a></p>
+      </div>
+    </main>
+
+    <script>
+      document.getElementById("page-header").innerHTML = authPageHeader();
+      const form = document.getElementById("signup");
+      const q = getQueryParams();
+      const alertBox = document.getElementById("form-alert");
+      const say = (m) => { alertBox.textContent = m; alertBox.classList.toggle("hidden", !m); };
+      const $ = (sel) => form.querySelector(sel);
+      const FLOWS = {
+        buyer: ["name", "phone", "email", "password"],
+        seller: ["name", "phone", "email", "password", "pickup"],
+        driver: ["name", "phone", "email", "password", "coverage", "type", "details", "photo", "papers"],
+        company: ["company", "contact", "location", "password"],
+      };
+      // Which step a field the server sent back belongs to.
+      const FIELD_STEP = {
+        name: "name", full_name: "name", phone: "phone", email: "email", password: "password", confirm_password: "password", accept_terms: "password",
+        province: "pickup", address: "pickup", pickup_district: "pickup", pickup_address: "pickup", pickup_point: "pickup",
+        district: "coverage", preferred_coverage_km: "coverage", base_point: "coverage", vehicles: "details", documents: "papers",
+      };
+      // ...for drivers and companies, and the box each message goes in.
+      const STEP_OF = {
+        company: { name: "company", phone: "contact", email: "contact", province: "location", district: "location", address: "location", base_point: "location" },
+        driver: { province: "coverage", address: "coverage" },
+      };
+      const TARGET = {
+        company: { name: "company", phone: "cphone", email: "cemail", address: "c_address", province: "location", district: "location" },
+        driver: { address: "d_address", province: "coverage", district: "coverage", preferred_coverage_km: "km", vehicles: "registration", documents: "papers" },
+        seller: { province: "pickup", address: "pickup", pickup_district: "pickup", pickup_address: "pickup", pickup_point: "pickup" },
+      };
+      const KMS = ["50", "100", "200", "300", "500"];
+      const SIZES = [
+        { key: "bike", label: "Bike", range: "Up to 10 kg" }, { key: "small", label: "Small", range: "10 kg – 1 t" }, { key: "medium", label: "Medium", range: "1 t – 4 t" },
+        { key: "large", label: "Large", range: "4 t – 10 t" }, { key: "extra_large", label: "Extra Large", range: "10 t – 30 t" },
+      ];
+
+      // The kind of account: from the link (/register?as=seller), else asked first.
+      const AS = { buyer: "buyer", customer: "buyer", seller: "seller" }[q.as] || null;
+      const onlyTransport = q.as === "transport" || q.as === "driver";
+      let kind = AS;
+      let choosing = !AS;
+      let at = 0;
+      if (onlyTransport) {
+        $("[data-choose-title]").textContent = "How do you deliver?";
+        form.querySelectorAll("[data-not-transport]").forEach((el) => el.remove());
+      }
+
+      // ------------------------------------------------------------ pieces
+      document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = uiIcon(el.dataset.icon)));
+      form.querySelectorAll(".su-step[data-icon-name]").forEach((s) => s.insertAdjacentHTML("afterbegin", `<div class="su-art">${uiIcon(s.dataset.iconName)}</div>`));
+      bindPasswordToggles();
+      const ctx = () => (kind === "company" ? { email: form.cemail.value, phone: form.cphone.value } : { email: form.email.value, phone: form.phone.value });
+      const meter = bindPasswordMeter(form.password, ctx);
+      const tiles = $(".su-tiles");
+      tiles.innerHTML = [...KMS, "other"].map((k) => `<label><input type="radio" name="km" value="${k}"${k === "100" ? " checked" : ""}><span>${k === "other" ? "<b>Other</b>" : `<b>${k}</b><small>km</small>`}</span></label>`).join("");
+      const km = () => (form.km.value === "other" ? Number(form.km_other.value) || 0 : Number(form.km.value) || 0);
+      let sizes = SIZES;
+      const paintSizes = () => { $("[data-sizes]").innerHTML = trSizeCards(sizes, { name: "size_pick", current: form.size_class.value }); };
+      paintSizes();
+      transportApi("/api/transport/auth/options").then((r) => { if (r.data && r.data.sizes && r.data.sizes.length) { sizes = r.data.sizes; paintSizes(); } }).catch(() => {});
+      form.registration.addEventListener("input", () => { const p = form.registration.selectionStart; form.registration.value = form.registration.value.toUpperCase(); form.registration.setSelectionRange(p, p); });
+
+      // The vehicle photo: the camera on a phone, a photo file on a computer.
+      // Made smaller before sending (quicker on mobile data).
+      let photo = null;
+      async function smaller(file) {
+        try {
+          const img = await createImageBitmap(file);
+          const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+          if (k === 1 && file.size < 1.5e6) return file;
+          const c = document.createElement("canvas");
+          c.width = Math.round(img.width * k);
+          c.height = Math.round(img.height * k);
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          const blob = await new Promise((done) => c.toBlob(done, "image/jpeg", 0.75));
+          return blob ? new File([blob], "vehicle.jpg", { type: "image/jpeg" }) : file;
+        } catch { return file; }
+      }
+      $("[data-photo-input]").addEventListener("change", async (e) => {
+        const f = e.target.files[0];
+        e.target.value = "";
+        if (!f) return;
+        if (!/^image\/(jpeg|png|webp|heic|heif)$/.test(f.type) && !/^image\//.test(f.type)) return showNotification("Please choose a photo.", "error");
+        photo = await smaller(f);
+        const img = $("[data-photo-img]");
+        img.src = URL.createObjectURL(photo);
+        img.hidden = false;
+        $("[data-photo-empty]").hidden = true;
+        clear("photo");
+      });
+
+      // NRC and licence: one file each.
+      const docs = {};
+      form.querySelectorAll("[data-slot]").forEach((slot) => {
+        const input = slot.querySelector("input[type=file]");
+        slot.querySelector("[data-pick]").addEventListener("click", () => input.click());
+        input.addEventListener("change", () => {
+          const f = input.files[0];
+          input.value = "";
+          if (!f) return;
+          if (!/^(application\/pdf|image\/(jpeg|png|webp))$/.test(f.type)) return showNotification("Documents must be a PDF or a photo (JPEG, PNG or WebP).", "error");
+          if (f.size > 12 * 1024 * 1024) return showNotification("Each document must be under 12 MB.", "error");
+          docs[slot.dataset.slot] = f;
+          slot.querySelector("[data-file]").textContent = f.name;
+          slot.classList.add("has-file");
+          clear("papers");
+        });
+      });
+
+      // The places: search and pin. A driver's coverage has an address under
+      // the map; a company's address is under the search box.
+      const where = {};
+      const addressField = (name) => `<div><label class="field-label" for="${name}">Area, street or plot no.</label><input id="${name}" name="${name}" class="field-input" placeholder="e.g. Plot 12, Kafue Road, Chilanga" maxlength="255" autocomplete="off"><p class="field-error hidden" data-error-for="${name}"></p></div>`;
+      const typed = {};
+      async function openWhere(key) {
+        if (where[key]) { if (where[key].map) setTimeout(() => where[key].map.invalidateSize(), 50); return; }
+        const holder = $(`[data-where="${key}"]`);
+        const addr = { coverage: "d_address", location: "c_address" }[key];
+        where[key] = "loading";
+        where[key] = await trWhere(holder, {
+          kind: key === "pickup" ? "pickup" : "base",
+          label: key === "pickup" ? "Pickup point" : key === "location" ? "Your company" : "Where you start",
+          placeholder: key === "pickup" ? "Search your farm or area" : "Search a place, e.g. Kafue Road, Chilanga",
+          between: key === "location" ? addressField(addr) : "",
+          below: key === "coverage" ? addressField(addr) : "",
+          radiusKm: key === "coverage" ? km : null,
+          onChange: (st) => {
+            clear(key);
+            if (addr && !typed[addr] && st.label) form[addr].value = st.label;
+            if (key === "pickup") paintPickup(st);
+          },
+        });
+        if (addr) form[addr].addEventListener("input", () => { typed[addr] = Boolean(form[addr].value.trim()); clear(addr); });
+      }
+      const paintPickup = (st) => {
+        const box = $("[data-pickup-box]");
+        box.classList.toggle("is-set", Boolean(st && st.label));
+        box.innerHTML = `${uiIcon("location")}<span>${st && st.label ? escapeHtml(st.label) : "Search below or tap the map"}</span>`;
+      };
+      paintPickup(null);
+      form.addEventListener("change", (e) => {
+        if (e.target.name !== "km") return;
+        $("[data-km-other]").hidden = form.km.value !== "other";
+        if (form.km.value === "other") form.km_other.focus();
+        clear("km");
+        if (where.coverage && where.coverage.paintRadius) where.coverage.paintRadius({ fit: true });
+      });
+      form.km_other.addEventListener("input", () => { clear("km"); if (where.coverage && where.coverage.paintRadius) where.coverage.paintRadius({ fit: true }); });
+
+      // ------------------------------------------------------------ steps
+      function clear(name) {
+        const holder = form.querySelector(`[data-error-for="${name}"]`);
+        if (holder) holder.classList.add("hidden");
+        if (form.elements[name] && form.elements[name].classList) form.elements[name].classList.remove("has-error");
+      }
+      ["input", "change"].forEach((t) => form.addEventListener(t, (e) => { if (e.target.name) clear(e.target.name === "size_pick" ? "size_class" : e.target.name); }));
+
+      const flow = () => FLOWS[kind] || [];
+      const key = () => (choosing ? "choose" : flow()[at]);
+      function show() {
+        const k = key();
+        form.querySelectorAll(".su-step").forEach((s) => { s.hidden = s.dataset.step !== k; });
+        const total = flow().length;
+        $("[data-progress]").hidden = choosing;
+        if (!choosing) {
+          $("[data-count]").textContent = `Step ${at + 1} of ${total}`;
+          $("[data-bar]").style.width = `${((at + 1) / total) * 100}%`;
+        }
+        $("[data-back]").hidden = choosing;
+        $("[data-next]").textContent = !choosing && at === total - 1 ? "Create account" : "Continue";
+        $("[data-company-note]").hidden = kind !== "company";
+        say("");
+        if (["pickup", "coverage", "location"].includes(k)) openWhere(k);
+        const first = form.querySelector(`.su-step[data-step="${k}"] input:not([type=hidden]):not([type=radio]):not([type=file]):not([type=checkbox])`);
+        if (first && k !== "coverage" && k !== "pickup") setTimeout(() => first.focus({ preventScroll: true }), 30);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+
+      const phoneOk = (v) => String(v || "").replace(/\D/g, "").length >= 9;
+      const emailOk = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v || "").trim());
+      const placeProblem = (k) => (where[k] && where[k].problem ? where[k].problem() : "Search the place or tap the map to place the pin.");
+      function check(k) {
+        const e = {};
+        if (k === "choose" && !kind) e.kind = "Please choose one.";
+        if (k === "name" && form.elements.name.value.trim().length < 2) e.name = "Please enter your full name.";
+        if (k === "phone" && !phoneOk(form.phone.value)) e.phone = "Please enter a valid phone number, e.g. 0977 123 456.";
+        if (k === "email" && !emailOk(form.email.value)) e.email = "Please enter a valid email address.";
+        if (k === "company" && form.company.value.trim().length < 2) e.company = "Please enter the company name.";
+        if (k === "contact") {
+          if (!phoneOk(form.cphone.value)) e.cphone = "Please enter a valid phone number, e.g. 0977 123 456.";
+          if (!emailOk(form.cemail.value)) e.cemail = "Please enter a valid email address.";
+        }
+        if (k === "password") {
+          if (meter && meter.problem()) e.password = meter.problem();
+          else if (!form.password.value) e.password = "Please choose a password.";
+          else if (!form.confirm_password.value) e.confirm_password = "Please type your password again.";
+          else if (form.confirm_password.value !== form.password.value) e.confirm_password = "The passwords don't match. Type them again.";
+        }
+        if (k === "pickup" && placeProblem("pickup")) e.pickup = placeProblem("pickup");
+        if (k === "coverage") {
+          if (!(km() >= 5 && km() <= 1000)) e.km = "Choose how far you'll deliver (5 to 1000 km).";
+          if (placeProblem("coverage")) e.coverage = placeProblem("coverage");
+          else if (form.d_address.value.trim().length < 3) e.d_address = "Please add the area, street or plot number.";
+        }
+        if (k === "location") {
+          if (placeProblem("location")) e.location = placeProblem("location");
+          else if (form.c_address.value.trim().length < 3) e.c_address = "Please add the area, street or plot number.";
+        }
+        if (k === "type" && !form.size_class.value) e.size_class = "Choose your vehicle type.";
+        if (k === "details") {
+          if (form.vehicle_type.value.trim().length < 2) e.vehicle_type = "Please enter the vehicle name, e.g. Toyota Dyna.";
+          if (form.registration.value.trim().length < 3) e.registration = "Please enter the registration number.";
+        }
+        if (k === "photo" && !photo) e.photo = "Take a photo of your vehicle.";
+        if (k === "papers") {
+          const missing = [!docs.nrc && "NRC", !docs.drivers_licence && "driver's licence"].filter(Boolean);
+          if (missing.length) e.papers = `Please upload your ${missing.join(" and ")}.`;
+        }
+        return e;
+      }
+      function showErrors(errors) {
+        showFieldErrors(form, { errors });
+        const first = form.querySelector(".field-error:not(.hidden)");
+        if (first) first.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+
+      form.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const errors = check(key());
+        showErrors(errors);
+        if (Object.keys(errors).length) return;
+        if (choosing) { choosing = false; at = 0; return show(); }
+        if (at < flow().length - 1) { at += 1; return show(); }
+        create();
+      });
+      form.addEventListener("change", (e) => { if (e.target.name === "kind") { kind = e.target.value; clear("kind"); } });
+      $("[data-back]").addEventListener("click", () => {
+        showFieldErrors(form, {});
+        if (at > 0) { at -= 1; return show(); }
+        if (!AS) { choosing = true; return show(); }
+        history.length > 1 ? history.back() : (location.href = "/");
+      });
+      // The sign-in link keeps where the person was going.
+      const signIn = new URLSearchParams(location.search);
+      document.getElementById("signin-link").href = `/sign-in?${signIn}`;
+      form.querySelectorAll('input[name="kind"]').forEach((r) => r.addEventListener("change", () => {
+        const p = new URLSearchParams(location.search);
+        p.set("as", r.value === "buyer" ? "buyer" : r.value === "seller" ? "seller" : "transport");
+        document.getElementById("signin-link").href = `/sign-in?${p}`;
+      }));
+
+      // ------------------------------------------------------------ create
+      async function create() {
+        const btn = $("[data-next]");
+        say("");
+        try {
+          if (kind === "buyer") {
+            await withBusy(btn, "Creating account…", () => buyerApi("/api/buyer/auth/register", { method: "POST", body: {
+              full_name: form.elements.name.value.trim(), phone: form.phone.value.trim(), email: form.email.value.trim(),
+              password: form.password.value, confirm_password: form.confirm_password.value, accept_terms: true, remember: true,
+            } }));
+            setBuyerHint(true);
+            const next = buyerNext();
+            window.location.href = next === "/account/" ? "/account/?welcome=1" : next;
+            return;
+          }
+          if (kind === "seller") {
+            const st = where.pickup.state();
+            await withBusy(btn, "Creating account…", () => sellerApi("/api/seller/auth/register", { method: "POST", body: {
+              name: form.elements.name.value.trim(), business_name: "", phone: form.phone.value.trim(), email: form.email.value.trim(),
+              password: form.password.value, confirm_password: form.confirm_password.value, accept_terms: true,
+              province: st.province, address: st.district, pickup_district: st.district, pickup_address: st.label,
+              pickup_lat: st.point.lat, pickup_lng: st.point.lng,
+            } }));
+            setSellerHint(true);
+            window.location.href = "/seller/?welcome=1";
+            return;
+          }
+          // A driver or a transport company.
+          const company = kind === "company";
+          const st = where[company ? "location" : "coverage"].state();
+          const fd = new FormData();
+          const fields = {
+            kind: company ? "company" : "individual",
+            name: (company ? form.company : form.elements.name).value.trim(), contact_person: "",
+            phone: (company ? form.cphone : form.phone).value.trim(), email: (company ? form.cemail : form.email).value.trim(),
+            password: form.password.value, confirm_password: form.confirm_password.value, accept_terms: "1",
+            province: st.province, district: st.district, address: (company ? form.c_address : form.d_address).value.trim(),
+            preferred_coverage_km: company ? "" : String(km()), base_lat: st.point.lat, base_lng: st.point.lng,
+          };
+          Object.entries(fields).forEach(([k, v]) => fd.append(k, v));
+          if (!company) {
+            fd.append("vehicles", JSON.stringify([{ vehicle_type: form.vehicle_type.value.trim(), registration: form.registration.value.trim(), size_class: form.size_class.value }]));
+            [["nrc", docs.nrc], ["drivers_licence", docs.drivers_licence]].forEach(([type, f]) => { fd.append("documents", f); fd.append("doc_types", type); fd.append("doc_owner", ""); });
+            if (photo) fd.append("photos", photo, photo.name || "vehicle.jpg");
+          }
+          await withBusy(btn, "Creating account…", () => transportApi("/api/transport/auth/register", { method: "POST", body: fd }));
+          window.location.href = "/transport/?welcome=1";
+        } catch (error) {
+          const errs = error.errors || {};
+          const map = { ...FIELD_STEP, ...(STEP_OF[kind] || {}) };
+          const names = Object.keys(errs);
+          const steps = names.map((n) => flow().indexOf(map[n])).filter((i) => i >= 0);
+          if (steps.length) {
+            at = Math.min(...steps);
+            show();
+            // Field messages where the step has a box for them, else on the step.
+            const shown = {};
+            names.forEach((n) => {
+              const target = (TARGET[kind] || {})[n] || n;
+              shown[form.querySelector(`[data-error-for="${target}"]`) ? target : key()] = errs[n];
+            });
+            showErrors(shown);
+            if (!Object.keys(shown).some((k) => form.querySelector(`[data-error-for="${k}"]`))) say(Object.values(errs)[0]);
+          } else say(names.length ? Object.values(errs)[0] : error.message);
+        }
+      }
+
+      if (AS) $(`input[name="kind"][value="${AS}"]`)?.click();
+      show();
+    </script>
+  </body>
+</html>

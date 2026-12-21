@@ -1429,3 +1429,175 @@ function trCartoon(kind = "waiting", size = "medium") {
   }[kind] || "";
   return `<svg class="tp-toon" viewBox="0 0 220 140" aria-hidden="true" focusable="false">${extra}${vehicles[size] || vehicles.medium}</svg>`;
 }
+
+// ------------------------------------------------------ search and pin
+// A place as the app asks for it: a search box over the map (or My
+// location, a tap, a drag). The province and district come from the pin;
+// they're asked for only when the map can't tell. Used by sign-up, the
+// seller's pickup point and Book Delivery at checkout.
+//
+//   const w = await trWhere(holder, { kind: "pickup" | "base" | "dest", label,
+//     placeholder, lat, lng, province, district, name (the place's name, kept
+//     while the pin stays), between (HTML under the search box), below (HTML
+//     under the map), radiusKm: () => km, onChange(state) });
+//   w.state()   -> { point, province, district, label, busy }
+//   w.problem() -> what is missing, or ""
+//   w.picker, w.map, w.paintRadius({ fit })
+async function trWhere(holder, opts = {}) {
+  const provinces = typeof ZAMBIA_PROVINCES !== "undefined" ? ZAMBIA_PROVINCES : Object.keys((window.ZambiaDistricts && ZambiaDistricts.DISTRICTS) || {});
+  holder.innerHTML = `
+    <div class="sp">
+      <div class="sp-search"><span class="sp-search-icon" aria-hidden="true">${uiIcon("search")}</span><input type="search" class="field-input sp-input" data-sp-search placeholder="${escapeHtml(opts.placeholder || "Search a place, e.g. Kabulonga, Lusaka")}" aria-label="${escapeHtml(opts.placeholder || "Search a place")}" enterkeyhint="search"></div>
+      ${opts.between || ""}
+      <div data-sp-map></div>
+      <p class="sp-area" data-sp-area hidden></p>
+      <div class="sp-pick" data-sp-pick hidden>
+        <p class="sp-pick-lead">We couldn't tell the district from the map. Please choose it.</p>
+        <div class="sp-pick-row">
+          <div><label class="field-label">Province</label><select class="field-input" data-sp-prov><option value="">Choose…</option>${provinces.map((p) => `<option>${escapeHtml(p)}</option>`).join("")}</select></div>
+          <div><label class="field-label">District</label><select class="field-input" data-sp-dist disabled><option value="">Choose…</option></select></div>
+        </div>
+      </div>
+      ${opts.below || ""}
+    </div>`;
+  const search = holder.querySelector("[data-sp-search]");
+  const areaLine = holder.querySelector("[data-sp-area]");
+  const pick = holder.querySelector("[data-sp-pick]");
+  const provSel = holder.querySelector("[data-sp-prov]");
+  const distSel = holder.querySelector("[data-sp-dist]");
+  const known = (p) => provinces.find((x) => x.toLowerCase() === String(p || "").replace(/\s*province$/i, "").trim().toLowerCase()) || "";
+  const s = {
+    point: opts.lat ? { lat: Number(opts.lat), lng: Number(opts.lng) } : null,
+    province: known(opts.province),
+    district: "",
+    label: opts.name || "",
+    name: opts.name || "", // the place searched; dropped when the pin moves on
+    busy: false,
+    manual: false,
+  };
+  if (s.province && opts.district && window.ZambiaDistricts) s.district = ZambiaDistricts.match(s.province, opts.district) || "";
+  let seq = 0;
+  let timer = null;
+  let circle = null;
+  const changed = () => { if (opts.onChange) opts.onChange(api.state()); };
+
+  const fillDistricts = () => {
+    const list = window.ZambiaDistricts && s.province ? ZambiaDistricts.list(s.province) : [];
+    distSel.innerHTML = `<option value="">Choose…</option>${list.map((d) => `<option${d === s.district ? " selected" : ""}>${escapeHtml(d)}</option>`).join("")}`;
+    distSel.disabled = !list.length;
+  };
+  const paintArea = () => {
+    const show = s.point && !s.busy;
+    if (show && (s.manual || !s.province || !s.district)) {
+      pick.hidden = false;
+      areaLine.hidden = true;
+      provSel.value = s.province;
+      fillDistricts();
+      return;
+    }
+    pick.hidden = true;
+    areaLine.hidden = !(show && s.district);
+    if (!areaLine.hidden) {
+      areaLine.innerHTML = `${uiIcon("location")}<span>${escapeHtml(s.district)}, ${escapeHtml(s.province)} Province</span><button type="button" data-sp-change>Change</button>`;
+      areaLine.querySelector("[data-sp-change]").addEventListener("click", () => { s.manual = true; paintArea(); provSel.focus(); });
+    }
+  };
+  provSel.addEventListener("change", () => { s.manual = true; s.province = provSel.value; s.district = ""; fillDistricts(); changed(); });
+  distSel.addEventListener("change", () => { s.manual = true; s.district = distSel.value; changed(); });
+
+  // What is under the pin: its province, district and a name for it.
+  const lookUp = (point) => {
+    clearTimeout(timer);
+    const mine = ++seq;
+    s.busy = true;
+    paintArea();
+    changed();
+    timer = setTimeout(async () => {
+      let place = null;
+      try { place = (await apiRequest(`/api/geocode/reverse?${new URLSearchParams({ lat: point.lat, lng: point.lng })}`)).data; } catch { place = null; }
+      if (mine !== seq) return;
+      s.busy = false;
+      if (!s.manual) {
+        const dist = place && place.district;
+        const prov = known(place && place.province) || (dist && window.ZambiaDistricts ? ZambiaDistricts.provinceOf(dist) || "" : "");
+        s.province = prov;
+        s.district = prov && dist && window.ZambiaDistricts ? ZambiaDistricts.match(prov, dist) || "" : "";
+      }
+      s.label = (s.name || (place && place.label) || `Pinned point ${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`).slice(0, 255);
+      paintArea();
+      changed();
+    }, 350);
+  };
+
+  let fromSearch = false;
+  const picker = await trPointPicker(holder.querySelector("[data-sp-map]"), {
+    kind: opts.kind || "dest",
+    label: opts.label,
+    lat: s.point ? s.point.lat : undefined,
+    lng: s.point ? s.point.lng : undefined,
+    onChange: (point) => {
+      const moved = !s.point || Math.abs(s.point.lat - point.lat) > 1e-6 || Math.abs(s.point.lng - point.lng) > 1e-6;
+      s.point = point;
+      if (!moved) return;
+      if (!fromSearch) s.name = "";
+      fromSearch = false;
+      s.manual = false;
+      paintRadius();
+      lookUp(point);
+    },
+  });
+  // A place picked from the suggestions: the pin goes there.
+  trAddressSuggest(search, {
+    near: () => s.point,
+    onPick: async (r) => {
+      let place = r;
+      if (place.lat === null || place.lat === undefined) {
+        try { place = ((await apiRequest(`/api/geocode?${new URLSearchParams({ q: r.name })}`)).data || [])[0] || null; } catch { place = null; }
+      }
+      if (!place || place.lat === null || place.lat === undefined) {
+        picker.note("We couldn't find that place on the map. Tap the map where it is.", true);
+        return;
+      }
+      search.blur(); // closes the phone keyboard
+      fromSearch = true;
+      s.name = r.name || place.name || place.label || "";
+      picker.set(place.lat, place.lng, { zoom: 17, source: "address" });
+      if (r.approx) picker.note(r.detail ? `The map doesn't know "${r.detail}", so the pin is ${r.found ? `at ${r.found}` : "on the street"}. Drag it to the exact spot.` : `This exact place isn't on the map, so the pin is at the closest match${r.found ? ` (${r.found})` : ""}. Drag it to the exact spot.`, true);
+    },
+  });
+  search.addEventListener("keydown", (e) => { if (e.key === "Enter") e.preventDefault(); });
+
+  // The distance a driver covers, drawn around the pin.
+  function paintRadius({ fit = false } = {}) {
+    const map = picker && picker.map;
+    const km = opts.radiusKm ? Number(opts.radiusKm()) || 0 : 0;
+    if (!map) return;
+    if (!s.point || km <= 0) {
+      if (circle) { circle.remove(); circle = null; }
+      return;
+    }
+    if (!circle) circle = L.circle([s.point.lat, s.point.lng], { radius: km * 1000, color: "#166534", weight: 2, fillColor: "#22c55e", fillOpacity: 0.1, interactive: false }).addTo(map);
+    else circle.setLatLng([s.point.lat, s.point.lng]).setRadius(km * 1000);
+    if (fit) map.fitBounds(circle.getBounds(), { padding: [20, 20], animate: true });
+  }
+
+  const api = {
+    picker,
+    map: picker.map,
+    paintRadius,
+    state: () => ({ point: s.point, province: s.province, district: s.district, label: s.label, busy: s.busy }),
+    problem() {
+      if (!s.point) return "Search the place or tap the map to place the pin.";
+      if (s.busy) return "One moment: finding the place on the map.";
+      if (!s.province) return "Please choose the province.";
+      if (!s.district) return "Please choose the district.";
+      return "";
+    },
+    focus: () => search.focus(),
+  };
+  if (s.point) {
+    if (s.province && s.district) { s.label = s.label || ""; paintArea(); } else lookUp(s.point);
+    paintRadius({ fit: Boolean(opts.radiusKm) });
+  }
+  return api;
+}

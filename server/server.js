@@ -270,8 +270,7 @@ app.use(
 // ---------------------------------------------------------------------------
 const RETIRED_PAGES = {
   "/marketplace": "/#listings",
-  "/login": "/seller/login",
-  "/register": "/seller/register",
+  "/login": "/sign-in",
   "/dashboard": "/seller/",
   "/messages": "/",
   "/profile": "/",
@@ -314,6 +313,18 @@ app.use("/images", express.static(path.join(PUBLIC_DIR, "images"), { maxAge: "7d
 // kept on the server, so /app would open that folder); /iphone is the short link shared with iPhone users.
 app.get("/iphone", (req, res) => res.redirect(302, "/get-app#iphone"));
 app.get("/android", (req, res) => res.redirect(302, "/get-app#android"));
+// One sign-in page and one sign-up page for customers, sellers and drivers
+// (as in the app). The old pages' links (emails, bookmarks, ?next=) still work.
+const ACCOUNT_PAGES = {
+  "/account/login": ["/sign-in", "buyer"], "/seller/login": ["/sign-in", "seller"], "/transport/login": ["/sign-in", "transport"],
+  "/account/register": ["/register", "buyer"], "/seller/register": ["/register", "seller"], "/transport/register": ["/register", "transport"],
+};
+app.get(Object.keys(ACCOUNT_PAGES), (req, res) => {
+  const [page, as] = ACCOUNT_PAGES[req.path];
+  const query = new URLSearchParams(req.query);
+  if (!query.has("as")) query.set("as", as);
+  res.redirect(302, `${page}?${query}`);
+});
 // Old links to /app (the page's first address).
 app.get(["/app", "/app/"], (req, res) => res.redirect(302, "/get-app"));
 app.use(express.static(PUBLIC_DIR, { extensions: ["html"] }));

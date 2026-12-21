@@ -130,12 +130,13 @@
           <div data-pickup-view></div>
           <form data-pickup-form novalidate hidden>
             <div data-alert class="hidden alert text-sm mb-4" role="alert"></div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div><label class="field-label" for="pk-district">District <span class="text-gray-400 font-normal" data-pk-prov></span></label><input id="pk-district" name="pickup_district" class="field-input" maxlength="80"><p class="field-error hidden" data-error-for="pickup_district"></p></div>
-              <div><label class="field-label" for="pk-address">Address or directions</label><input id="pk-address" name="pickup_address" class="field-input" maxlength="255"><p class="field-error hidden" data-error-for="pickup_address"></p></div>
-            </div>
-            <p class="field-label mt-4">The exact pickup point</p>
-            <div data-pickup-map></div>
+            <!-- As in the app: search or pin; the district comes from the pin. -->
+            <p class="field-label">Pickup point</p>
+            <div class="su-place" data-pickup-box></div>
+            <p class="text-sm text-gray-600 mt-2 mb-3">Search your farm, or tap the map at your farm gate.</p>
+            <div data-pickup-where></div>
+            <p class="field-error hidden" data-error-for="pickup_district"></p>
+            <p class="field-error hidden" data-error-for="pickup_address"></p>
             <p class="field-error hidden" data-error-for="pickup_point"></p>
             <div class="pf-actions">
               <button type="button" class="pf-btn pf-btn-outline" data-pickup-cancel>Cancel</button>
@@ -825,18 +826,29 @@
           : `<p class="tr-warn-box">No pickup point yet: customers can't choose transport for your listings.</p><button type="button" class="pf-btn pf-btn-primary mt-3" data-pickup-edit>Set Pickup Point</button>`;
         view.querySelector("[data-pickup-edit]").addEventListener("click", openPickupForm);
       }
-      let pickupPicker = null;
+      let pickupWhere = null;
+      const paintPickupBox = (label) => {
+        const box = document.querySelector("[data-pickup-box]");
+        box.classList.toggle("is-set", Boolean(label));
+        box.innerHTML = `${uiIcon("location")}<span>${label ? escapeHtml(label) : "Search below or tap the map"}</span>`;
+      };
       async function openPickupForm() {
         const form = document.querySelector("[data-pickup-form]");
         document.querySelector("[data-pickup-view]").hidden = true;
         form.hidden = false;
-        form.pickup_district.value = seller.pickup_district || "";
-        form.querySelector("[data-pk-prov]").textContent = seller.province ? `(${seller.province} Province, from your profile)` : "(set your province in Edit details first)";
-        form.pickup_address.value = seller.pickup_address || "";
-        trPlaceFields({ district: form.pickup_district, address: form.pickup_address, picker: () => pickupPicker, provinceValue: () => seller.province || "" });
-        pickupPicker = await trPointPicker(form.querySelector("[data-pickup-map]"), {
-          kind: "pickup", label: "Pickup point", lat: seller.pickup_lat, lng: seller.pickup_lng,
-          hint: "Tap the map where the goods are collected (farm gate, kraal or store), then drag the pin to the exact spot.",
+        showFieldErrors(form, {});
+        if (pickupWhere && pickupWhere !== "loading") {
+          if (pickupWhere.map) setTimeout(() => pickupWhere.map.invalidateSize(), 50);
+          return;
+        }
+        if (pickupWhere) return;
+        paintPickupBox(seller.pickup_address || "");
+        pickupWhere = "loading";
+        pickupWhere = await trWhere(form.querySelector("[data-pickup-where]"), {
+          kind: "pickup", label: "Pickup point", placeholder: "Search your farm or area",
+          lat: seller.pickup_lat, lng: seller.pickup_lng, name: seller.pickup_address || "",
+          province: seller.province, district: seller.pickup_district,
+          onChange: (st) => { paintPickupBox(st.busy ? "" : st.label); form.querySelector('[data-error-for="pickup_point"]').classList.add("hidden"); },
         });
       }
       (() => {
@@ -844,10 +856,14 @@
         form.querySelector("[data-pickup-cancel]").addEventListener("click", () => { form.hidden = true; document.querySelector("[data-pickup-view]").hidden = false; });
         form.addEventListener("submit", async (e) => {
           e.preventDefault();
-          const p = pickupPicker && pickupPicker.get();
+          const st = pickupWhere && pickupWhere.state ? pickupWhere.state() : null;
+          // The district may stay unknown: the server finds it from the pin.
+          const problem = !st ? "Search your farm or tap the map." : st.point && !st.busy ? "" : pickupWhere.problem();
+          if (problem) return showFieldErrors(form, { errors: { pickup_point: problem } });
+          const p = st.point;
           try {
             const res = await withBusy(form.querySelector("button[type=submit]"), "Saving…", () => sellerApi("/api/seller/me/pickup", {
-              method: "PUT", body: { pickup_district: form.pickup_district.value.trim(), pickup_address: form.pickup_address.value.trim(), pickup_lat: p ? p.lat : "", pickup_lng: p ? p.lng : "" },
+              method: "PUT", body: { pickup_district: st.district || "", pickup_address: st.label, pickup_lat: p.lat, pickup_lng: p.lng },
             }));
             seller = res.data;
             showNotification(res.message, "success");

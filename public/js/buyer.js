@@ -25,10 +25,10 @@ async function buyerApi(url, options = {}) {
     return await apiRequest(url, { ...options, headers: { ...BUYER_HEADER, ...options.headers } });
   } catch (error) {
     const formRequest = /\/auth\/(login|register|forgot|reset|verify)$/.test(url.split("?")[0]);
-    const formPage = /\/account\/(login|register|forgot|reset|verify)(\.html)?$/.test(location.pathname);
+    const formPage = /\/account\/(login|register|forgot|reset|verify)(\.html)?$/.test(location.pathname) || /^\/(sign-in|register)(\.html)?$/.test(location.pathname);
     if (error.status === 401 && !formRequest && !formPage) {
       setBuyerHint(false);
-      window.location.href = `/account/login?next=${encodeURIComponent(location.pathname + location.search)}`;
+      window.location.href = `/sign-in?as=buyer&next=${encodeURIComponent(location.pathname + location.search)}`;
       await new Promise(() => {});
     }
     throw error;

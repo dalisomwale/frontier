@@ -7167,7 +7167,7 @@ body:has(> #site-footer) > main.max-w-7xl, body:has(> #site-footer) > main[class
 
 /* Checkout: delivery choice and transport breakdown */
 .co-delivery .pm-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.co-delivery-panel { margin-top: 16px; display: grid; gap: 14px; }
+.co-delivery-panel { margin-top: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .co-journeys { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
 .co-journey { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; padding: 10px 12px; border: 1px solid #eef0ec; border-radius: 10px; background: #fff; }
 .co-journey small { display: block; color: #6b7280; font-size: 12.5px; }
@@ -8194,3 +8194,73 @@ body:has(#checkout-form) { background: #f7f6f0; }
 /* The confirm-email banner hides once the email is confirmed (its flex
    layout must not override [hidden]). */
 #verify-banner[hidden] { display: none !important; }
+
+/* ---------------------------------------------------------------- search and pin (trWhere; no "w-" in these class names: an older rule sizes icons in such spans) */
+.sp > * + * { margin-top: 10px; }
+.sp-search { position: relative; }
+.sp-search-icon { position: absolute; z-index: 2; left: 13px; top: 50%; transform: translateY(-50%); color: #6b7280; pointer-events: none; display: grid; }
+.sp-search-icon svg { width: 18px; height: 18px; }
+.sp-input.field-input { padding-left: 40px; border-radius: 14px; background: #f6f7f5; }
+.sp-area { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #374151; }
+.sp-area svg { width: 16px; height: 16px; flex: none; color: #166534; }
+.sp-area span { flex: 1; min-width: 0; }
+.sp-area button { font-weight: 600; color: #166534; font-size: 13.5px; }
+.sp-area button:hover { text-decoration: underline; }
+.sp-pick-lead { font-size: 13.5px; color: #92400e; margin-bottom: 8px; }
+.sp-pick-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+/* ---------------------------------------------------------------- sign-in and sign-up, as in the app */
+.su-card { padding: 26px 20px 22px; }
+.su-mark, .su-hero { display: grid; place-items: center; margin: 0 auto 14px; width: 92px; height: 92px; border-radius: 9999px; background: #f0f7ef; }
+.su-mark img, .su-hero img { width: 52px; height: 52px; border-radius: 14px; }
+.su-title { font-size: 24px; line-height: 1.2; font-weight: 800; color: #10231a; text-align: center; }
+.su-text { margin-top: 6px; font-size: 14.5px; line-height: 1.45; color: #6b7280; text-align: center; }
+.su-card > .su-text { margin-bottom: 20px; }
+.su-small { font-size: 13px; line-height: 1.5; color: #6b7280; }
+.su-small a { color: #166534; font-weight: 600; }
+.su-roles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.su-roles label { cursor: pointer; }
+.su-roles input, .su-choices input, .su-tiles input { position: absolute; opacity: 0; pointer-events: none; }
+.su-roles span { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px; border-radius: 14px; background: #f6f7f5; border: 2px solid transparent; font-size: 14px; font-weight: 700; color: #374151; }
+.su-roles i { display: grid; color: #166534; }
+.su-roles svg { width: 24px; height: 24px; }
+.su-roles input:checked + span, .su-choices input:checked + span, .su-tiles input:checked + span { border-color: #166534; background: #f0f7ef; color: #14532d; }
+.su-roles input:focus-visible + span, .su-choices input:focus-visible + span, .su-tiles input:focus-visible + span { outline: 2px solid #166534; outline-offset: 2px; }
+.su-progress { margin-bottom: 6px; }
+.su-progress p { font-size: 13px; font-weight: 600; color: #6b7280; margin-bottom: 6px; }
+.su-bar { height: 6px; border-radius: 9999px; background: #eef0ec; overflow: hidden; }
+.su-bar span { display: block; height: 100%; width: 0; border-radius: inherit; background: #166534; transition: width .3s ease; }
+.su-step { padding-top: 10px; }
+.su-step[hidden] { display: none !important; }
+.su-step > * + * { margin-top: 16px; }
+.su-step > .su-text { margin-top: 6px; }
+.su-step > .su-text + * { margin-top: 20px; }
+.su-art { display: grid; place-items: center; width: 84px; height: 84px; margin: 6px auto 14px; border-radius: 9999px; background: #f0f7ef; color: #166534; }
+.su-art svg { width: 34px; height: 34px; }
+.su-step > .su-art + .su-title { margin-top: 0; }
+.su-choices { display: grid; gap: 10px; }
+.su-choices label { cursor: pointer; }
+.su-choices span { display: grid; grid-template-columns: 44px 1fr; column-gap: 12px; align-items: center; padding: 14px; border-radius: 16px; background: #f6f7f5; border: 2px solid transparent; }
+.su-choices i { grid-row: span 2; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: #fff; color: #166534; }
+.su-choices i svg { width: 24px; height: 24px; }
+.su-choices b { font-size: 15.5px; color: #10231a; }
+.su-choices small { font-size: 13px; line-height: 1.35; color: #6b7280; }
+.su-big.field-input { font-size: 17px; padding-top: 14px; padding-bottom: 14px; border-radius: 14px; }
+.su-caps { text-transform: uppercase; }
+.su-caps::placeholder { text-transform: none; }
+.su-place { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 12px 16px; border-radius: 14px; background: #f6f7f5; color: #9ca3af; font-size: 15px; }
+.su-place svg { width: 18px; height: 18px; flex: none; }
+.su-place.is-set { color: #10231a; }
+.su-place.is-set svg { color: #166534; }
+.su-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.su-tiles label { cursor: pointer; }
+.su-tiles span { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 64px; border-radius: 14px; background: #f6f7f5; border: 2px solid transparent; }
+.su-tiles b { font-size: 18px; color: #10231a; }
+.su-tiles small { font-size: 12px; color: #6b7280; }
+.su-photo { display: grid; place-items: center; width: 220px; height: 220px; margin: 0 auto; border-radius: 22px; background: #f6f7f5; border: 2px dashed #cbd5c4; cursor: pointer; overflow: hidden; text-align: center; color: #374151; }
+.su-photo span { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px; }
+.su-photo i { display: grid; color: #166534; }
+.su-photo i svg { width: 38px; height: 38px; }
+.su-photo small { font-size: 12px; color: #6b7280; }
+.su-photo img { width: 100%; height: 100%; object-fit: cover; }
+.su-card .ob-nav { margin-top: 22px; }

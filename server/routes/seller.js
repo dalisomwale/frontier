@@ -933,7 +933,14 @@ router.post("/orders/:id/handover", requireSeller, async (req, res, next) => {
 // Where transport providers collect this seller's goods.
 router.put("/me/pickup", requireSeller, async (req, res, next) => {
   try {
-    const { errors, pickup } = readPickup(req.body, req.seller.province, { required: true });
+    // Just a pin (the app and the website): the district comes from the map
+    // when it is in the seller's province; it can stay unknown.
+    const pin = transportCore.point(req.body.pickup_lat, req.body.pickup_lng);
+    if (pin && !req.body.pickup_district) {
+      const place = await placeOf(pin);
+      if (place.district && (!req.seller.province || place.province === req.seller.province)) req.body.pickup_district = place.district;
+    }
+    const { errors, pickup } = readPickup(req.body, req.seller.province, { required: true, anyDistrict: Boolean(pin) });
     if (Object.keys(errors).length) throw validationError(errors);
     await pool.query("UPDATE sellers SET pickup_district = ?, pickup_address = ?, pickup_lat = ?, pickup_lng = ? WHERE id = ?", [pickup.district, pickup.address, pickup.lat, pickup.lng, req.seller.id]);
     res.json({ success: true, message: "Pickup point saved. Customers can now choose transport for your listings.", data: await loadSeller(req.seller.id) });

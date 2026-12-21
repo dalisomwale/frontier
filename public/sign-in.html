@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Sign In - Frontier Marketplace</title>
+    <link rel="icon" href="/images/logo-icon.jpg" />
+    <link rel="stylesheet" href="/css/tailwind.css" />
+    <link rel="stylesheet" href="/css/style.css" />
+    <script src="/js/main.js"></script>
+    <script src="/js/icons.js"></script>
+    <script src="/js/seller.js"></script>
+    <script src="/js/buyer.js"></script>
+    <script src="/js/transport.js"></script>
+  </head>
+  <body class="bg-gray-50 min-h-screen">
+    <div id="page-header"></div>
+
+    <!-- One sign-in for customers, sellers and drivers, as in the app: choose
+         who you are, then your phone number and password. Frontier's team
+         signs in at /admin/login. -->
+    <main class="max-w-md mx-auto px-4 py-8 sm:py-12">
+      <a href="/" class="auth-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>Back to home</span></a>
+      <div class="ob-card ob-auth su-card">
+        <div class="su-mark"><img src="/images/logo-icon.jpg" alt="" width="56" height="56"></div>
+        <h1 class="su-title">You're welcome</h1>
+        <p class="su-text">Sign in with your phone number and password.</p>
+        <form id="login-form" class="space-y-4" novalidate>
+          <div id="checkout-note" class="alert alert-info text-sm mb-0" hidden>Sign in to check out. Your cart is kept.</div>
+          <div id="form-alert" class="hidden alert text-sm mb-0" role="alert"></div>
+          <fieldset>
+            <legend class="field-label">I am a</legend>
+            <div class="su-roles" role="radiogroup" aria-label="I am a">
+              <label><input type="radio" name="who" value="buyer" checked><span><i data-icon="cart"></i>Customer</span></label>
+              <label><input type="radio" name="who" value="seller"><span><i data-icon="tag"></i>Seller</span></label>
+              <label><input type="radio" name="who" value="transport"><span><i data-icon="truck"></i>Driver</span></label>
+            </div>
+          </fieldset>
+          <div>
+            <label for="login" class="field-label">Phone number</label>
+            <input id="login" name="login" type="text" class="field-input" autocomplete="username" inputmode="tel" placeholder="0977 123 456" />
+            <p class="field-error hidden" data-error-for="login"></p>
+          </div>
+          <div>
+            <label for="password" class="field-label" data-password-label>Password</label>
+            <div class="relative">
+              <input id="password" name="password" type="password" class="field-input pr-12" autocomplete="current-password" placeholder="Password" />
+              <button type="button" data-toggle-password="password" class="absolute inset-y-0 right-0 px-3 text-gray-400 hover:text-gray-600" aria-label="Show password"></button>
+            </div>
+            <p class="field-error hidden" data-error-for="password"></p>
+            <p class="text-xs text-gray-500 mt-1" data-driver-hint hidden>A company's driver: the code your company gave you works too.</p>
+          </div>
+          <div class="ob-auth-row">
+            <label><input id="remember" name="remember" type="checkbox" checked /> Keep me signed in</label>
+            <a href="/account/forgot" data-forgot>Forgot password?</a>
+          </div>
+          <button id="submit-btn" type="submit" class="ob-btn w-full">Sign in</button>
+        </form>
+        <p class="ob-foot">New to Frontier? <a id="register-link" href="/register">Create an account</a></p>
+      </div>
+    </main>
+
+    <script>
+      document.getElementById("page-header").innerHTML = authPageHeader();
+      document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = uiIcon(el.dataset.icon)));
+      bindPasswordToggles();
+      const form = document.getElementById("login-form");
+      const alertBox = document.getElementById("form-alert");
+      const showAlert = (message, kind = "error") => { alertBox.className = `alert alert-${kind} text-sm mb-0`; alertBox.textContent = message; };
+      const q = getQueryParams();
+      const AS = { buyer: "buyer", customer: "buyer", seller: "seller", transport: "transport", driver: "transport" };
+      const ROLE = {
+        buyer: { me: "/api/buyer/auth/me", login: "/api/buyer/auth/login", forgot: "/account/forgot", call: buyerApi, done: () => { setBuyerHint(true); return buyerNext(); } },
+        seller: { me: "/api/seller/auth/me", login: "/api/seller/auth/login", forgot: "/seller/forgot", call: sellerApi, done: () => { setSellerHint(true); return /^\/seller\//.test(q.next || "") && !String(q.next).startsWith("//") ? q.next : "/seller/"; } },
+        transport: { me: "/api/transport/auth/me", login: "/api/transport/auth/login", forgot: "/transport/forgot", call: transportApi, done: () => transportNext() },
+      };
+      const who = () => form.who.value;
+      if (AS[q.as]) form.who.value = AS[q.as];
+      if (String(q.next || "").startsWith("/checkout")) document.getElementById("checkout-note").hidden = false;
+      if (q.reset) showAlert("Password updated. You can now sign in.", "success");
+
+      const paint = () => {
+        const role = ROLE[who()];
+        form.querySelector("[data-forgot]").href = role.forgot;
+        document.querySelector("[data-driver-hint]").hidden = who() !== "transport";
+        const params = new URLSearchParams(location.search);
+        params.set("as", who());
+        params.delete("reset");
+        document.getElementById("register-link").href = `/register?${params}`;
+      };
+      form.querySelectorAll('input[name="who"]').forEach((r) => r.addEventListener("change", () => { paint(); alertBox.className = "hidden"; showFieldErrors(form, {}); }));
+      paint();
+
+      // Already signed in as the account chosen: straight on.
+      const start = ROLE[who()];
+      start.call(start.me).then(() => (window.location.href = start.done())).catch(() => {});
+
+      const looksLikePhone = (v) => /^[+\d\s()-]{9,}$/.test(v) && v.replace(/\D/g, "").length >= 9;
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        alertBox.className = "hidden";
+        const login = form.login.value.trim();
+        const password = form.password.value;
+        const email = login.includes("@");
+        const errors = {};
+        if (!login) errors.login = "Enter your phone number.";
+        else if (!email && !looksLikePhone(login)) errors.login = "Enter your phone number, e.g. 0977 123 456.";
+        if (!password) errors.password = "Enter your password.";
+        showFieldErrors(form, { errors });
+        if (Object.keys(errors).length) return;
+        const role = ROLE[who()];
+        const body = { ...(email ? { email: login } : { phone: login }), password, remember: form.elements.remember.checked };
+        try {
+          await withBusy(document.getElementById("submit-btn"), "Signing in…", async () => {
+            try {
+              await role.call(role.login, { method: "POST", body });
+            } catch (error) {
+              // A company's driver signs in with the code their company gave them.
+              if (who() !== "transport" || email || error.status !== 401) throw error;
+              await transportApi("/api/transport/auth/driver-login", { method: "POST", body });
+            }
+          });
+          window.location.href = role.done();
+        } catch (error) {
+          showAlert(error.status === 401
+            ? `Incorrect ${email ? "email" : "phone number"} or password. Check you chose the right account (Customer, Seller or Driver).`
+            : error.message);
+          form.password.value = "";
+          form.password.focus();
+        }
+      });
+    </script>
+  </body>
+</html>

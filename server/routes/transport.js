@@ -13,6 +13,7 @@ const express = require("express");
 const bcrypt = require("bcrypt");
 const phoneLogin = require("../lib/phone-login");
 const pool = require("../db");
+const { placeOf } = require("../lib/transport/pickup");
 const { sendEmail, appUrl, recipients, resetEmailUnavailable, resetEmailFailed } = require("../services/mailer");
 const notifications = require("../services/notifications");
 const { positiveInt, text, isEmail, isPhone, badRequest, notFound, HttpError, PROVINCES } = require("../lib/validate");
@@ -286,6 +287,14 @@ router.post("/auth/register", uploadRegistration, async (req, res, next) => {
   let photos = [];
   try {
     const docs = (req.files && req.files.documents) || [];
+    // Signed up with just a pin (the website, like the app): the province
+    // and district come from the map.
+    const pin = core.point(req.body.base_lat, req.body.base_lng);
+    if (pin && (!req.body.province || !req.body.district)) {
+      const place = await placeOf(pin);
+      if (!req.body.province) req.body.province = place.province;
+      if (!req.body.district && place.district && req.body.province === place.province) req.body.district = place.district;
+    }
     const { errors, data } = registrationPayload(req.body);
     const password = typeof req.body.password === "string" ? req.body.password : "";
     const problem = passwordRules.problem(password, { email: data.email, phone: data.phone });

@@ -140,30 +140,15 @@
                 </div>
                 <p class="field-error hidden" data-error-for="delivery_option"></p>
                 <div class="co-delivery-panel" data-transport-panel hidden>
-                  <div class="grid grid-cols-2 gap-3 sm:gap-4">
-                    <div>
-                      <label for="co-dprov" class="field-label">Province</label>
-                      <select id="co-dprov" name="dest_province" class="field-input">
-                        <option value="">Choose…</option>${ZAMBIA_PROVINCES.map((p) => `<option>${p}</option>`).join("")}
-                      </select>
-                      <p class="field-error hidden" data-error-for="dest_province"></p>
-                    </div>
-                    <div>
-                      <label for="co-ddist" class="field-label">District</label>
-                      <input id="co-ddist" name="dest_district" class="field-input" maxlength="80">
-                      <p class="field-error hidden" data-error-for="dest_district"></p>
-                    </div>
-                    <div class="col-span-2">
-                      <label for="co-daddr" class="field-label">Address</label>
-                      <input id="co-daddr" name="dest_address" class="field-input" maxlength="255">
-                      <p class="field-error hidden" data-error-for="dest_address"></p>
-                      <p class="field-error hidden" data-error-for="contact_name"></p>
-                      <p class="field-error hidden" data-error-for="contact_phone"></p>
-                    </div>
-                    <!-- The receiver is the buyer (from their account); not shown. -->
-                    <input type="hidden" name="contact_name">
-                    <input type="hidden" name="contact_phone">
-                  </div>
+                  <!-- As in the app: search the place or put the pin on the map; the
+                       province and district come from the pin (asked for only when
+                       the map can't tell). -->
+                  <input type="hidden" name="dest_province">
+                  <input type="hidden" name="dest_district">
+                  <input type="hidden" name="dest_address">
+                  <!-- The receiver is the buyer (from their account); not shown. -->
+                  <input type="hidden" name="contact_name">
+                  <input type="hidden" name="contact_phone">
                   <div>
                     <div data-dest-map></div>
                     <div class="co-map-foot">
@@ -171,6 +156,11 @@
                       <p class="co-estimate" data-estimate hidden></p>
                     </div>
                     <p class="field-error hidden" data-error-for="dest_point"></p>
+                    <p class="field-error hidden" data-error-for="dest_province"></p>
+                    <p class="field-error hidden" data-error-for="dest_district"></p>
+                    <p class="field-error hidden" data-error-for="dest_address"></p>
+                    <p class="field-error hidden" data-error-for="contact_name"></p>
+                    <p class="field-error hidden" data-error-for="contact_phone"></p>
                   </div>
                   <div data-journeys></div>
                 </div>
@@ -314,8 +304,6 @@
           clearTimeout(settleTimer);
           settleTimer = setTimeout(announceProviders, 500);
         };
-        form.elements.dest_address.addEventListener("input", (e) => { if (e.isTrusted) addressSettled = false; });
-        form.elements.dest_address.addEventListener("blur", () => { if (form.elements.dest_address.value.trim().length >= 3) settleAddress(); });
         const announceProviders = () => {
           const tq = tstate.quote;
           if (!addressSettled || !tq || !tq.available || tstate.sig !== destSig(form) || typeof slideCard !== "function") return;
@@ -401,22 +389,32 @@
           const on = delivery() === "transport";
           panel.hidden = !on;
           if (on && !tstate.picker) {
-            trPlaceFields({ province: form.elements.dest_province, district: form.elements.dest_district, address: form.elements.dest_address, picker: () => tstate.picker });
             form.elements.contact_name.value = buyer.full_name || "";
             form.elements.contact_phone.value = buyer.phone || "";
             paintJourneys();
-            tstate.picker = await trPointPicker(form.querySelector("[data-dest-map]"), {
-              kind: "dest", label: "Delivery point",
-              hint: "Drag the pin to the exact spot.",
-              onChange: (pt) => { form.querySelector('[data-error-for="dest_point"]').classList.add("hidden"); requote(); if (tstate.fleet) tstate.fleet.refresh(pt); settleAddress(); },
+            tstate.picker = "loading";
+            tstate.where = await trWhere(form.querySelector("[data-dest-map]"), {
+              kind: "dest", label: "Delivery point", placeholder: "Search the delivery place",
+              onChange: (st) => {
+                const was = destSig(form);
+                form.elements.dest_province.value = st.province || "";
+                form.elements.dest_district.value = st.district || "";
+                form.elements.dest_address.value = st.label || "";
+                ["dest_point", "dest_province", "dest_district", "dest_address"].forEach((n) => form.querySelector(`[data-error-for="${n}"]`).classList.add("hidden"));
+                if (st.busy || destSig(form) === was) return;
+                requote();
+                if (tstate.fleet && st.point) tstate.fleet.refresh(st.point);
+                if (!st.busy && st.point) settleAddress();
+              },
             });
+            tstate.picker = tstate.where.picker;
             // Transporters available near the delivery point, on the map (no wording).
             if (tstate.picker.map) {
               tstate.fleet = trNearbyFleet(tstate.picker.map);
               if (tstate.picker.get()) tstate.fleet.refresh(tstate.picker.get());
             }
           }
-          if (on && tstate.picker && tstate.picker.map) setTimeout(() => tstate.picker.map.invalidateSize(), 50);
+          if (on && tstate.picker && tstate.picker !== "loading" && tstate.picker.map) setTimeout(() => tstate.picker.map.invalidateSize(), 50);
           requote();
         };
         tstate.requote = requote;
@@ -435,7 +433,6 @@
         form.querySelectorAll('input[name="delivery_option"]').forEach((r) => r.addEventListener("change", showDelivery));
         // Book Delivery is chosen when the page opens (if it's available).
         if (delivery() === "transport") showDelivery();
-        ["dest_province", "dest_district", "dest_address"].forEach((n) => form.elements[n].addEventListener(n === "dest_province" ? "change" : "input", requote));
         // Show the fields for the chosen way to pay.
         // The number shows once a network is picked; card shows nothing until the order is placed.
         const showPanel = () => {
@@ -492,7 +489,7 @@
       }
 
       function destValues(form, st) {
-        const p = st && st.picker ? st.picker.get() : null;
+        const p = st && st.picker && st.picker.get ? st.picker.get() : null;
         return {
           dest_province: form.elements.dest_province.value,
           dest_district: form.elements.dest_district.value.trim(),
@@ -555,12 +552,11 @@
         Object.assign(values, { delivery_option: deliveryOption }, deliveryOption === "transport" ? destValues(form, tstate) : {});
         const errors = check(values);
         if (deliveryOption === "transport") {
-          if (!values.dest_province) errors.dest_province = "Please choose the province.";
-          if (values.dest_district.length < 2) errors.dest_district = "Please enter the district.";
-          if (values.dest_address.length < 3) errors.dest_address = "Please enter the delivery address or directions.";
+          const where = tstate.where && tstate.where.problem();
+          if (where) errors.dest_point = where;
           if (values.contact_name.length < 2) errors.contact_name = "Please enter who is receiving it.";
           if (values.contact_phone.replace(/\D/g, "").length < 9) errors.contact_phone = "Please enter their phone number.";
-          if (!values.dest_lat) errors.dest_point = "Please mark the delivery point on the map.";
+          if (!values.dest_lat) errors.dest_point = "Search the delivery place or tap the map to place the pin.";
           if (!errors.dest_point && !(tstate.quote && tstate.quote.available)) errors.dest_point = "Transport isn't available for this delivery point. Choose self-collection, or try another point.";
         }
         showErrors(form, errors);

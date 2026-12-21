@@ -152,7 +152,10 @@
           document.getElementById("available-label").textContent = d.is_available ? "Online" : "Offline";
           return;
         }
-        if (me.status === "pending") html = `<div class="tr-warn-box"><b>Waiting for approval.</b> We're checking your details.</div>`;
+        // A company signs up without drivers: it adds them while it waits.
+        if (me.status === "pending") html = me.kind === "company"
+          ? `<div class="tr-warn-box"><b>Waiting for approval.</b> We're checking your company. This usually takes a day. Meanwhile, add your drivers and their vehicles. <a href="?tab=drivers" data-tab-link="drivers" class="font-semibold underline">Add your drivers</a></div>`
+          : `<div class="tr-warn-box"><b>Waiting for approval.</b> We're checking your details.</div>`;
         else if (me.status === "rejected") html = `<div class="tr-warn-box"><b>Not approved.</b>${me.admin_note ? ` ${escapeHtml(me.admin_note)}` : ""} Please contact Frontier.</div>`;
         else if (me.status === "suspended") html = `<div class="tr-warn-box"><b>Account suspended.</b>${me.admin_note ? ` ${escapeHtml(me.admin_note)}` : ""} Please contact Frontier.</div>`;
         else if (!me.is_active) html = `<div class="tr-warn-box"><b>Account switched off.</b> Please contact Frontier.</div>`;
