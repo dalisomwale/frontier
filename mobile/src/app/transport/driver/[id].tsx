@@ -15,7 +15,7 @@ import Select from "@/ui/Select";
 import { C, F, S } from "@/ui/theme";
 
 export default function Driver() {
-  const { id, code: firstCode } = useLocalSearchParams<{ id: string; code?: string }>();
+  const { id, code: firstCode, papers: firstPapers } = useLocalSearchParams<{ id: string; code?: string; papers?: string }>();
   const isNew = id === "new";
   const { accounts } = useSession();
   const companyKm = accounts.transport?.coverage_km;
@@ -26,7 +26,7 @@ export default function Driver() {
   const [docs, setDocs] = useState<Doc[]>([]);
   const [code, setCode] = useState(firstCode || "");
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(firstPapers || "");
   const [busy, setBusy] = useState(false);
 
   async function load() {
@@ -51,13 +51,21 @@ export default function Driver() {
       const body = { ...f, vehicle_id: f.vehicle_id ? Number(f.vehicle_id) : "" };
       const res = isNew ? await api("transport", "/api/transport/drivers", { body }) : await api("transport", `/api/transport/drivers/${id}`, { method: "PUT", body });
       const driverId = isNew ? res.data?.id : id;
+      // The driver is saved: papers that don't get through must not lose
+      // their sign-in code (shown only once) or look like nothing was saved.
+      let papers = "";
       if (docs.length && driverId) {
-        const form = new FormData();
-        for (const doc of docs) { await appendFile(form, "documents", doc); form.append("doc_types", doc.type); }
-        await api("transport", `/api/transport/drivers/${driverId}/documents`, { body: form, form: true });
+        try {
+          const form = new FormData();
+          for (const doc of docs) { await appendFile(form, "documents", doc); form.append("doc_types", doc.type); }
+          await api("transport", `/api/transport/drivers/${driverId}/documents`, { body: form, form: true });
+        } catch (e) {
+          const err = e as ApiError;
+          papers = `The driver is saved, but not their papers: ${Object.values(err.errors || {})[0] || err.message} Add them again below.`;
+        }
       }
-      if (isNew && driverId) router.replace({ pathname: "/transport/driver/[id]", params: { id: String(driverId), code: res.code || "" } });
-      else { setDocs([]); await load(); setMessage(""); }
+      if (isNew && driverId) router.replace({ pathname: "/transport/driver/[id]", params: { id: String(driverId), code: res.code || "", papers } });
+      else { if (!papers) setDocs([]); await load(); setMessage(papers); }
     } catch (e) {
       const err = e as ApiError;
       setErrors(err.errors || {});

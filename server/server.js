@@ -7,6 +7,7 @@ require("dns").setDefaultResultOrder("ipv4first");
 
 const path = require("path");
 const express = require("express");
+require("./lib/async-errors");
 const session = require("express-session");
 const MySQLStore = require("express-mysql-session")(session);
 const helmet = require("helmet");
@@ -89,8 +90,11 @@ const limitHandler = (req, res) =>
     success: false,
     message: "Too many requests. Please wait a few minutes and try again.",
   });
-const limiter = (max, windowMinutes = 15) =>
+// Phones on mobile data share their network's internet address with many
+// other customers, so these limits are for a whole crowd, not one person.
+const limiter = (max, windowMinutes = 15, options = {}) =>
   rateLimit({
+    ...options,
     windowMs: windowMinutes * 60 * 1000,
     max,
     handler: limitHandler,
@@ -99,25 +103,28 @@ const limiter = (max, windowMinutes = 15) =>
     skip: () => !isProduction,
   });
 
+// Sign-ins that work don't count, only wrong passwords.
+const FAILED_ONLY = { skipSuccessfulRequests: true };
+
 // GPS positions from a provider's phone have their own, higher limit.
 const isLocation = (req) => /^\/api\/transport\/bookings\/\d+\/location$/.test(req.originalUrl.split("?")[0]);
-app.use("/api", rateLimit({ windowMs: 15 * 60 * 1000, max: 300, handler: limitHandler, standardHeaders: true, legacyHeaders: false, skip: (req) => !isProduction || isLocation(req) }));
-app.use("/api/transport/bookings", rateLimit({ windowMs: 15 * 60 * 1000, max: 600, handler: limitHandler, standardHeaders: true, legacyHeaders: false, skip: (req) => !isProduction || !isLocation(req) }));
-app.use("/api/transport/auth/login", limiter(10));
-app.use("/api/transport/auth/driver-login", limiter(10));
-app.use("/api/transport/auth/register", limiter(5, 60));
+app.use("/api", rateLimit({ windowMs: 15 * 60 * 1000, max: 1500, handler: limitHandler, standardHeaders: true, legacyHeaders: false, skip: (req) => !isProduction || isLocation(req) }));
+app.use("/api/transport/bookings", rateLimit({ windowMs: 15 * 60 * 1000, max: 3000, handler: limitHandler, standardHeaders: true, legacyHeaders: false, skip: (req) => !isProduction || !isLocation(req) }));
+app.use("/api/transport/auth/login", limiter(20, 15, FAILED_ONLY));
+app.use("/api/transport/auth/driver-login", limiter(20, 15, FAILED_ONLY));
+app.use("/api/transport/auth/register", limiter(60, 60));
 app.use("/api/transport/auth/forgot", limiter(5, 60));
 app.use("/api/transport/auth/reset", limiter(10, 60));
 app.use("/api/checkout/transport-quote", limiter(60));
 app.use("/api/checkout/geocode", limiter(60));
 app.use("/api/checkout/transporters", limiter(120));
-app.use("/api/admin/auth/login", limiter(10));
-app.use("/api/seller/auth/login", limiter(10));
-app.use("/api/seller/auth/register", limiter(5, 60));
+app.use("/api/admin/auth/login", limiter(10, 15, FAILED_ONLY));
+app.use("/api/seller/auth/login", limiter(20, 15, FAILED_ONLY));
+app.use("/api/seller/auth/register", limiter(60, 60));
 app.use("/api/seller/auth/forgot", limiter(5, 60));
 app.use("/api/seller/auth/reset", limiter(10, 60));
-app.use("/api/buyer/auth/login", limiter(10));
-app.use("/api/buyer/auth/register", limiter(5, 60));
+app.use("/api/buyer/auth/login", limiter(20, 15, FAILED_ONLY));
+app.use("/api/buyer/auth/register", limiter(60, 60));
 app.use("/api/buyer/auth/forgot", limiter(5, 60));
 app.use("/api/buyer/auth/reset", limiter(10, 60));
 app.use("/api/buyer/auth/resend", limiter(3, 60));
@@ -438,6 +445,13 @@ app.use((err, req, res, next) => {
           : err.message;
     return res.status(400).json({ success: false, message });
   }
+  if (err.type === "entity.too.large") {
+    return res.status(413).json({ success: false, message: "That is too much to send at once. Please shorten it and try again." });
+  }
+  // The upload stopped partway or was damaged: nothing was saved.
+  if (/^(Unexpected end of (form|multipart data)|Malformed part header|Multipart: Boundary not found|Request aborted)/i.test(err.message || "")) {
+    return res.status(400).json({ success: false, message: "Your photos didn't arrive completely. Please try again." });
+  }
   if (err.type === "entity.parse.failed") {
     return res.status(400).json({ success: false, message: "Invalid request body." });
   }
@@ -638,6 +652,9 @@ async function ensureLateTables() {
 }
 
 if (require.main === module) {
+  // Something in the background failed (an email, a notification): noted, but
+  // never a reason to stop the site and drop everyone's requests.
+  process.on("unhandledRejection", (error) => console.error("Background task failed:", error));
   ensureLateTables();
   // Payment reminders and the team's morning summary.
   require("./services/scheduler").start();

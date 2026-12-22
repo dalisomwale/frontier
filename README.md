@@ -385,6 +385,7 @@ scripts/
   test-email.js         npm run test-email
 test/
   transport-e2e.js      npm run test:transport - providers, vehicles, sizes, checkout with transport, a delivery to the buyer's rating
+  uploads-e2e.js        npm run test:uploads - the app's own upload code with a phone's files, many sign-ups at once, failures that must still be answered
   platform-e2e.js       npm run test:platform - listings and review, inquiries, a paid self-collection order to the seller's payout, newsletter, password resets, profiles
                         Both run against a test database (DB_NAME ending in "_test", after npm run db:setup); payments, maps and email are stood in for.
 server/

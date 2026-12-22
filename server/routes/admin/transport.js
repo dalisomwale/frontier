@@ -371,7 +371,7 @@ const driverDocs = async (conn, d, req) => {
 };
 
 router.post("/providers/:id/drivers", uploadDocuments, async (req, res, next) => {
-  const conn = await pool.getConnection();
+  const conn = pool.transaction();
   let saved = [];
   try {
     const p = await companyOf(positiveInt(req.params.id));
@@ -396,7 +396,7 @@ router.post("/providers/:id/drivers", uploadDocuments, async (req, res, next) =>
 });
 
 router.put("/drivers/:id", uploadDocuments, async (req, res, next) => {
-  const conn = await pool.getConnection();
+  const conn = pool.transaction();
   let saved = [];
   try {
     const d = await driverOf(positiveInt(req.params.id));
@@ -595,7 +595,7 @@ async function sendSetupEmail(p, link, { first = true } = {}) {
 }
 
 router.post("/providers", uploadRegistration, async (req, res, next) => {
-  const conn = await pool.getConnection();
+  const conn = pool.transaction();
   let saved = [];
   try {
     const { errors, data } = providerSide.registrationPayload(req.body);
@@ -681,7 +681,7 @@ router.put("/providers/:id/details", async (req, res, next) => {
 
 // Papers added by the admin (NRC, licence, permit ...).
 router.post("/providers/:id/documents", uploadDocuments, async (req, res, next) => {
-  const conn = await pool.getConnection();
+  const conn = pool.transaction();
   let saved = [];
   try {
     const id = positiveInt(req.params.id) || 0;
@@ -703,7 +703,7 @@ router.post("/providers/:id/documents", uploadDocuments, async (req, res, next) 
 
 // Vehicles: the admin adds or changes them for the provider (photos optional here).
 router.post("/providers/:id/vehicles", uploadVehicleFiles, async (req, res, next) => {
-  const conn = await pool.getConnection();
+  const conn = pool.transaction();
   try {
     const id = positiveInt(req.params.id) || 0;
     const [[p]] = await pool.query("SELECT id FROM transport_providers WHERE id = ?", [id]);
@@ -730,7 +730,7 @@ router.post("/providers/:id/vehicles", uploadVehicleFiles, async (req, res, next
 });
 
 router.put("/vehicles/:id", uploadVehicleFiles, async (req, res, next) => {
-  const conn = await pool.getConnection();
+  const conn = pool.transaction();
   try {
     const [[v]] = await pool.query("SELECT * FROM transport_vehicles WHERE id = ?", [positiveInt(req.params.id) || 0]);
     if (!v) throw notFound("Vehicle not found.");

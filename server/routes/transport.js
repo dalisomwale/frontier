@@ -282,7 +282,7 @@ async function saveFleet(conn, providerId, fleet) {
 }
 
 router.post("/auth/register", uploadRegistration, async (req, res, next) => {
-  const conn = await pool.getConnection();
+  const conn = pool.transaction();
   let saved = [];
   let photos = [];
   try {
@@ -629,7 +629,7 @@ router.get("/me/documents", requireProvider, ownerOnly, async (req, res, next) =
 });
 
 router.post("/me/documents", requireProvider, ownerOnly, uploadDocuments, async (req, res, next) => {
-  const conn = await pool.getConnection();
+  const conn = pool.transaction();
   try {
     if (!(req.files || []).length) throw validationError({ documents: "Please choose a file." });
     await conn.beginTransaction();
@@ -741,7 +741,7 @@ router.get("/vehicles", requireProvider, async (req, res, next) => {
 });
 
 router.post("/vehicles", requireProvider, ownerOnly, uploadVehicleFiles, async (req, res, next) => {
-  const conn = await pool.getConnection();
+  const conn = pool.transaction();
   try {
     const { errors, data, cargo } = await vehiclePayload(req.body, req.provider.id);
     if (!((req.files && req.files.photos) || []).length) errors.photos = "Please add at least one photo of the vehicle.";
@@ -788,7 +788,7 @@ async function vehicleBusy(id) {
 }
 
 router.put("/vehicles/:id", requireProvider, ownerOnly, uploadVehicleFiles, async (req, res, next) => {
-  const conn = await pool.getConnection();
+  const conn = pool.transaction();
   try {
     const v = await ownVehicle(req.provider.id, positiveInt(req.params.id));
     const { errors, data, cargo } = await vehiclePayload(req.body, req.provider.id, v.id);
@@ -824,7 +824,7 @@ router.patch("/vehicles/:id/status", requireProvider, ownerOnly, async (req, res
 // Deleting a vehicle: straight away, no approval. One used on past deliveries
 // is kept out of sight for those records; otherwise it's removed with its files.
 router.delete("/vehicles/:id", requireProvider, ownerOnly, async (req, res, next) => {
-  const conn = await pool.getConnection();
+  const conn = pool.transaction();
   try {
     const v = await ownVehicle(req.provider.id, positiveInt(req.params.id));
     if (await vehicleBusy(v.id)) throw new HttpError(409, "This vehicle is on a delivery. You can delete it once the delivery is done.");
@@ -940,7 +940,7 @@ router.put("/drivers/:id", requireProvider, ownerOnly, companyOnly, async (req, 
 
 // The driver's papers (NRC, driver's licence, passport), added by the company.
 router.post("/drivers/:id/documents", requireProvider, ownerOnly, companyOnly, uploadDocuments, async (req, res, next) => {
-  const conn = await pool.getConnection();
+  const conn = pool.transaction();
   try {
     const d = await ownDriver(req.provider.id, positiveInt(req.params.id));
     if (!(req.files || []).length) throw validationError({ documents: "Please choose a file." });

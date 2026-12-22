@@ -63,6 +63,16 @@ function replay(req, res, answer) {
   res.end(answer.body);
 }
 
+// The repeat comes from the same person: the same cookies as before, or the
+// ones this very answer gave them. (Signing up or in, the start of the answer
+// can arrive, with its cookie, before the connection drops.)
+function samePerson(entry, answer, cookie) {
+  if (entry.cookie === cookie) return true;
+  const given = [].concat(answer.headers["Set-Cookie"] || []).map((c) => c.split(";")[0]);
+  const has = cookie.split(/;\s*/);
+  return given.length > 0 && given.every((c) => has.includes(c));
+}
+
 // Keeps a copy of the answer as it is sent.
 function record(req, res, key, entry) {
   const chunks = [];
@@ -101,13 +111,15 @@ function record(req, res, key, entry) {
 
 async function handle(req, res, next, id) {
   const key = hash(id);
-  const print = hash(req.method, req.originalUrl, req.headers.cookie || "", req.body || null);
+  const print = hash(req.method, req.originalUrl, req.body || null);
+  const cookie = req.headers.cookie || "";
   for (let entry = kept.get(key); entry; entry = kept.get(key)) {
     if (entry.print !== print) return unsure(res);
     const answer = await entry.done;
-    if (answer) return replay(req, res, answer);
+    if (!answer) continue;
+    return samePerson(entry, answer, cookie) ? replay(req, res, answer) : unsure(res);
   }
-  const entry = { print, at: Date.now() };
+  const entry = { print, cookie, at: Date.now() };
   entry.done = new Promise((resolve) => { entry.finish = resolve; });
   kept.set(key, entry);
   trim();

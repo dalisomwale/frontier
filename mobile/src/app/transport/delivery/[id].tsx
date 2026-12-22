@@ -14,6 +14,7 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { Check, ChevronLeft, Clock, Flag, MapPin, MessageCircle, Package, PackageMinus, Phone, Store, TriangleAlert, Truck } from "lucide-react-native";
 import { api, ApiError, appendFile } from "@/lib/api";
 import { kwacha } from "@/lib/format";
+import { currentPosition } from "@/lib/position";
 import { duration, headline, useProvider } from "@/lib/transport";
 import { Button, CodeBoxes, ErrorNote, Field, H1, H2, HeroIcon, Label, Loading, Note, Options, Small, Stat, StepBar, Txt, Wash } from "@/ui/kit";
 import PhotoSlots, { Photo } from "@/ui/PhotoSlots";
@@ -116,12 +117,8 @@ export default function Delivery() {
   }, [canShare, id]);
 
   async function here() {
-    try {
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-      return { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy, recorded_at: new Date(pos.timestamp).toISOString() };
-    } catch {
-      return {};
-    }
+    const pos = await currentPosition();
+    return pos ? { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy, recorded_at: new Date(pos.timestamp).toISOString() } : {};
   }
 
   async function step(path: string, body: any, form = false) {
@@ -146,6 +143,7 @@ export default function Delivery() {
   }
 
   async function deliver() {
+    setBusy(true); // finding the position can take a few seconds
     const form = new FormData();
     form.append("code", code.trim());
     form.append("comment", comment);

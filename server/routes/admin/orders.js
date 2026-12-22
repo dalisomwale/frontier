@@ -172,7 +172,7 @@ router.get("/:id", async (req, res, next) => {
 
 // Update the status and/or send the buyer a message.
 router.patch("/:id", async (req, res, next) => {
-  const conn = await pool.getConnection();
+  const conn = pool.transaction();
   try {
     const id = positiveInt(req.params.id);
     const status = req.body.status === undefined ? undefined : oneOf(req.body.status, ORDER_STATUSES);

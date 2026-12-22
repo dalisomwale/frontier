@@ -138,7 +138,7 @@ async function createCampaign(body, admin) {
   const c = readCampaign(body);
   const mail = emailConfig();
   if (!mail.configured) throw new HttpError(409, `Email isn't set up on the server (${mail.problems.join("; ")}), so nothing was sent.`);
-  const conn = await pool.getConnection();
+  const conn = pool.transaction();
   let id;
   let recipients;
   try {
