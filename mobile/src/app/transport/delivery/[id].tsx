@@ -11,7 +11,7 @@ import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Location from "expo-location";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
-import { Check, ChevronLeft, Clock, Flag, MapPin, MessageCircle, Package, PackageMinus, Phone, Store, TriangleAlert, Truck } from "lucide-react-native";
+import { Check, ChevronLeft, Clock, Flag, MapPin, Navigation, MessageCircle, Package, PackageMinus, Phone, Store, TriangleAlert, Truck } from "lucide-react-native";
 import { api, ApiError, appendFile } from "@/lib/api";
 import { kwacha } from "@/lib/format";
 import { duration, headline, useProvider } from "@/lib/transport";
@@ -160,6 +160,9 @@ export default function Delivery() {
 
   const beforeStart = ["provider_accepted", "vehicle_selected", "awaiting_collection", "collection_submitted", "collection_confirmed"].includes(d.status);
   const target = beforeStart ? d.pickup : d.destination;
+  // Turn-by-turn in Google Maps (the app if installed) from where they are.
+  const directions = (p: { lat: number; lng: number }) =>
+    Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}&travelmode=driving&dir_action=navigate`).catch(() => null);
   const call = (phone?: string) => phone && Linking.openURL(`tel:${phone.replace(/[^\d+]/g, "")}`).catch(() => null);
   const route = `${d.pickup?.district || d.from_area || ""} → ${d.destination?.district || d.to_area || ""}`;
 
@@ -191,9 +194,11 @@ export default function Delivery() {
   return (
     <View style={{ flex: 1, backgroundColor: C.page }}>
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + S.xxl }} keyboardShouldPersistTaps="handled">
+        {/* The whole trip, pickup to customer (green), and the live way to
+            the next stop (blue). */}
         <RouteMap from={d.pickup?.lat ? d.pickup : null} to={d.destination?.lat ? d.destination : null}
-          route={live?.geometry || d.tracking?.route} live={Boolean(live?.geometry)} traffic me={me || d.tracking?.last}
-          vehicle={d.vehicle?.art} focus={target?.lat ? target : null} height={Math.max(360, Math.round(screenH * 0.58))} />
+          journey={d.tracking?.route || null} route={live?.geometry || null} live={Boolean(live?.geometry)} traffic me={me || d.tracking?.last}
+          vehicle={d.vehicle?.art} height={Math.max(360, Math.round(screenH * 0.58))} />
         <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace("/transport/deliveries"))} accessibilityRole="button" accessibilityLabel="Back"
           style={[st.round, { top: insets.top + 8, left: S.gutter }]}>
           <ChevronLeft size={22} color={C.ink} />
@@ -212,6 +217,11 @@ export default function Delivery() {
             {beforeStart ? `Pickup: ${d.pickup?.district || d.pickup?.address || ""}` : `${d.destination?.district || d.destination?.address || ""}${d.duration_min ? ` · ${duration(d.duration_min)}` : ""}`}
           </Small>
           <View style={{ marginTop: S.md, marginBottom: S.xs }}><StepBar steps={STEPS} current={stepOf(d.status, Boolean(d.can?.collect))} /></View>
+
+          {target?.lat ? (
+            <Button title={beforeStart ? "Directions to the pickup" : "Directions to the customer"} variant="outline" icon={<Navigation size={18} color={C.green} />}
+              style={{ marginTop: S.sm }} onPress={() => directions(target)} />
+          ) : null}
 
           {error ? <ErrorNote message={error} /> : null}
           {d.on_hold ? <Note tone="warn">Frontier has put this delivery on hold. Wait for their call.</Note> : null}

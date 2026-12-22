@@ -1,5 +1,9 @@
 // A delivery on the map: the pickup (a shop), the destination (a finish
 // flag), the vehicle where it is now (its vehicle type) and the road between.
+// With journey (the driver's screen), the whole trip is always drawn: the
+// road from the pickup to the customer (green), the live way to the next
+// stop on top (blue), and the camera frames the pickup, the customer and the
+// vehicle together.
 // With a live route (live) the line is solid: the fastest way from the
 // vehicle to where it's going next, with traffic shown on the roads
 // (traffic). The camera keeps the vehicle and where it's going in view until
@@ -17,6 +21,8 @@ type Props = {
   from?: LatLng | null;
   to?: LatLng | null;
   route?: [number, number][] | null;
+  // The road from the pickup to the destination, always shown.
+  journey?: [number, number][] | null;
   me?: LatLng | null;
   height?: number;
   // The vehicle's drawing (small, medium, large, extra_large, bike).
@@ -30,11 +36,16 @@ type Props = {
 
 const ll = (p: LatLng) => ({ latitude: p.lat, longitude: p.lng });
 
-export default function RouteMap({ from, to, route, me, height = 300, vehicle, live, traffic, focus }: Props) {
+export default function RouteMap({ from, to, route, journey, me, height = 300, vehicle, live, traffic, focus }: Props) {
   const map = useRef<MapView>(null);
   const [follow, setFollow] = useState(true);
-  const line = (route && route.length > 1 ? route : [from, to].filter(Boolean).map((p) => [p!.lat, p!.lng])) as [number, number][];
-  const view = (focus ? [me, focus] : [from, to, me]).filter(Boolean) as LatLng[];
+  const straight = [from, to].filter(Boolean).map((p) => [p!.lat, p!.lng]) as [number, number][];
+  const whole = journey !== undefined;
+  // The trip from the pickup to the destination: by road, or straight while
+  // the road isn't known.
+  const trip = whole ? (journey && journey.length > 1 ? journey : straight) : null;
+  const line = (route && route.length > 1 ? route : whole ? [] : straight) as [number, number][];
+  const view = (whole ? [from, to, me] : focus ? [me, focus] : [from, to, me]).filter(Boolean) as LatLng[];
   const key = view.map((p) => `${p.lat.toFixed(3)},${p.lng.toFixed(3)}`).join("|");
 
   function fit(animated = true) {
@@ -43,11 +54,13 @@ export default function RouteMap({ from, to, route, me, height = 300, vehicle, l
       map.current?.animateToRegion({ ...ll(view[0]), latitudeDelta: 0.02, longitudeDelta: 0.02 }, animated ? 600 : 0);
       return;
     }
-    map.current?.fitToCoordinates(view.map(ll), { edgePadding: { top: 110, right: 60, bottom: 60, left: 60 }, animated });
+    // The road can bend outside the three points: every tenth point of it too.
+    const road = (trip || []).filter((_, i) => i % 10 === 0).map(([lat, lng]) => ({ latitude: lat, longitude: lng }));
+    map.current?.fitToCoordinates([...view.map(ll), ...road], { edgePadding: { top: 110, right: 60, bottom: 60, left: 60 }, animated });
   }
   useEffect(() => {
     if (follow) fit();
-  }, [key, follow]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, follow, trip?.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const start = view[0] || { lat: -15.4167, lng: 28.2833 };
   return (
@@ -61,6 +74,10 @@ export default function RouteMap({ from, to, route, me, height = 300, vehicle, l
         initialRegion={{ latitude: start.lat, longitude: start.lng, latitudeDelta: 0.6, longitudeDelta: 0.6 }}
         onPanDrag={() => follow && setFollow(false)}
       >
+        {trip && trip.length > 1 ? (
+          <Polyline coordinates={trip.map(([lat, lng]) => ({ latitude: lat, longitude: lng }))} strokeColor={C.green}
+            strokeWidth={5} lineDashPattern={journey && journey.length > 1 ? undefined : [2, 8]} lineCap="round" lineJoin="round" />
+        ) : null}
         {line.length > 1 ? (
           <Polyline coordinates={line.map(([lat, lng]) => ({ latitude: lat, longitude: lng }))} strokeColor={live ? "#1D6FE0" : C.green}
             strokeWidth={live ? 6 : 4} lineDashPattern={live ? undefined : [2, 8]} lineCap="round" lineJoin="round" />
