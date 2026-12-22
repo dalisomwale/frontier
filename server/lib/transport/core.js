@@ -545,7 +545,7 @@ async function transition(conn, booking, to, { event, actor = "system", actorNam
 
 // Runs fn(conn, booking) in a transaction with the booking row locked.
 async function withBooking(bookingId, fn) {
-  const conn = await pool.getConnection();
+  const conn = pool.transaction();
   try {
     await conn.beginTransaction();
     const [[booking]] = await conn.query("SELECT * FROM transport_bookings WHERE id = ? FOR UPDATE", [bookingId]);

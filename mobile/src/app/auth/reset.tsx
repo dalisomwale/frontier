@@ -60,7 +60,9 @@ export default function Reset() {
     }
     const errs = results.map((r) => (r as PromiseRejectedResult).reason as ApiError);
     const pwErr = errs.find((x) => x?.errors?.password);
+    const lost = errs.find((x) => x?.status === 0 || x?.status >= 500);
     if (pwErr) setErrors({ password: pwErr.errors.password });
+    else if (lost) setMessage(lost.message); // no answer: the code may be fine
     else setMessage(errs.find((x) => /many/i.test(x?.message))?.message || "That code is wrong or has expired.");
   }
 

@@ -218,7 +218,7 @@ async function create(lines, buyer, ip, pay = null, delivery = null) {
     }
   }
   const token = newToken();
-  const conn = await pool.getConnection();
+  const conn = pool.transaction();
   const created = [];
   let checkoutId;
   let total = 0;
@@ -551,7 +551,7 @@ async function syncOrders(checkout) {
 // only held them). Returns { soldOut: [...], short: [...] }: short lists any
 // order whose items were sold to someone else in the meantime.
 async function takeStock(checkoutId) {
-  const conn = await pool.getConnection();
+  const conn = pool.transaction();
   const soldOut = [];
   const short = [];
   try {
@@ -755,7 +755,7 @@ async function applyCollection(checkout, data) {
 // Before another payment attempt: hold the items again for HOLD_MINUTES,
 // unless someone else has bought them or is paying for them right now.
 async function holdItems(checkout) {
-  const conn = await pool.getConnection();
+  const conn = pool.transaction();
   try {
     await conn.beginTransaction();
     const [orders] = await conn.query(

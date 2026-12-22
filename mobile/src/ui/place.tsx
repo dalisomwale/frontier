@@ -5,6 +5,7 @@ import { ActivityIndicator, Keyboard, Pressable, TextInput, TextInputInstance, V
 import * as Location from "expo-location";
 import { MapPin, Search, X } from "lucide-react-native";
 import { api } from "@/lib/api";
+import { currentPosition } from "@/lib/position";
 import { Field, Small, Txt } from "./kit";
 import { C, F } from "./theme";
 
@@ -15,7 +16,8 @@ export const LUSAKA: Point = { lat: -15.4167, lng: 28.2833 };
 export async function myPosition(): Promise<Point> {
   const { status } = await Location.requestForegroundPermissionsAsync();
   if (status !== "granted") throw new Error("Allow location access to use your position.");
-  const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+  const pos = await currentPosition(20_000);
+  if (!pos) throw new Error("Your phone couldn't work out where it is. Turn on location, or place the pin on the map.");
   return { lat: pos.coords.latitude, lng: pos.coords.longitude };
 }
 

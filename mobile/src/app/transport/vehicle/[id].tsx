@@ -66,6 +66,18 @@ export default function Vehicle() {
     }
   }
 
+  // A saved photo's cross: removed from the vehicle straight away.
+  async function removePhoto(left: (Photo & { id?: number })[]) {
+    const gone = v.photos.find((p: any) => !left.some((x) => x.id === p.id));
+    if (!gone) return;
+    setMessage("");
+    try {
+      setV((await api("transport", `/api/transport/vehicles/${id}/files/${gone.id}`, { method: "DELETE" })).data);
+    } catch (e: any) {
+      setMessage(e.message);
+    }
+  }
+
   function remove() {
     Alert.alert("Delete this vehicle?", "It's kept on past deliveries' records.", [
       { text: "Cancel", style: "cancel" },
@@ -98,7 +110,7 @@ export default function Vehicle() {
       </>}>
       {message ? <ErrorNote message={message} /> : null}
       {v?.busy_booking ? <Note>On delivery {v.busy_booking.reference || ""} now.</Note> : null}
-      {v?.photos?.length ? <PhotoSlots photos={v.photos.map((p: any) => ({ uri: fileUrl(p.thumb_path || p.image_path) as string, remote: true }))} onChange={() => null} max={v.photos.length} size={70} /> : null}
+      {v?.photos?.length ? <PhotoSlots photos={v.photos.map((p: any) => ({ uri: fileUrl(p.thumb_path || p.image_path) as string, remote: true, id: p.id }))} onChange={removePhoto} max={v.photos.length} size={70} /> : null}
       <View style={{ height: v?.photos?.length ? 8 : 0 }} />
       <PhotoSlots photos={photos} onChange={setPhotos} error={errors.photos} />
       <View style={{ height: S.lg }} />

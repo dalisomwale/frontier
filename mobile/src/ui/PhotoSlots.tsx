@@ -2,9 +2,9 @@
 // to add another (take one, or choose from the phone).
 import { Alert, Platform, Pressable, StyleSheet, View } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { Image } from "expo-image";
 import { Camera, Plus, X } from "lucide-react-native";
+import { shrinkPhoto } from "@/lib/photo";
 import { Small } from "./kit";
 import { C, R } from "./theme";
 
@@ -14,26 +14,16 @@ export type Photo = { uri: string; name?: string | null; mimeType?: string | nul
 // build, which has no camera, still chooses a file).
 type Props = { photos: Photo[]; onChange: (p: Photo[]) => void; max?: number; size?: number; plus?: boolean; cameraOnly?: boolean; error?: string };
 
-// Phone photos are several megabytes: every photo is saved again as a JPEG
-// of at most 1600 px on the long side (the largest the server keeps), so it
-// sends quickly on slow mobile data and is always a type the server takes
-// (an iPhone's HEIC too). If that fails, the photo is sent as it is.
-const LONG_SIDE = 1600;
-async function shrink(a: ImagePicker.ImagePickerAsset): Promise<Photo> {
-  const original: Photo = { uri: a.uri, name: a.fileName, mimeType: a.mimeType || "image/jpeg" };
-  if (Platform.OS === "web") return original;
-  try {
-    const ctx = ImageManipulator.manipulate(a.uri);
-    if (a.width && a.height && Math.max(a.width, a.height) > LONG_SIDE) ctx.resize(a.width >= a.height ? { width: LONG_SIDE } : { height: LONG_SIDE });
-    const out = await (await ctx.renderAsync()).saveAsync({ compress: 0.7, format: SaveFormat.JPEG });
-    return { uri: out.uri, name: `photo-${Date.now()}.jpg`, mimeType: "image/jpeg" };
-  } catch {
-    return original;
-  }
-}
-
 export default function PhotoSlots({ photos, onChange, max = 4, size = 92, plus = false, cameraOnly = false, error }: Props) {
   async function pick(camera: boolean) {
+    try {
+      await choose(camera);
+    } catch {
+      Alert.alert(camera ? "The camera didn't open" : "We couldn't open that photo", "Please try again.");
+    }
+  }
+
+  async function choose(camera: boolean) {
     const perm = camera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!perm.granted) {
       Alert.alert("Permission needed", camera ? "Allow camera access to take a photo." : "Allow photo access to choose a photo.");
@@ -42,7 +32,7 @@ export default function PhotoSlots({ photos, onChange, max = 4, size = 92, plus 
     const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 0.7, allowsMultipleSelection: !camera, selectionLimit: max - photos.length, exif: false };
     const res = camera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
     if (res.canceled) return;
-    const added = await Promise.all(res.assets.map(shrink));
+    const added = await Promise.all(res.assets.map((a) => shrinkPhoto({ uri: a.uri, name: a.fileName, mimeType: a.mimeType, width: a.width, height: a.height })));
     onChange([...photos, ...added].slice(0, max));
   }
 

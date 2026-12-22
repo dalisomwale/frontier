@@ -11,6 +11,7 @@
     "test-email": "node scripts/test-email.js",
     "test:transport": "node test/transport-e2e.js",
     "test:once": "node test/once-e2e.js",
+    "test:uploads": "node test/uploads-e2e.js",
     "test:platform": "node test/platform-e2e.js",
     "maps:check": "node scripts/place-search-check.js",
     "lipila:status": "node scripts/lipila-status.js",

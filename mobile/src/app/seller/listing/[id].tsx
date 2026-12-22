@@ -17,10 +17,18 @@ import Select from "@/ui/Select";
 import { C, F, S } from "@/ui/theme";
 import { listingState } from "../(tabs)/listings";
 
-type Tax = { animals: { id: number; name: string; kind: string }[]; purposes: { id: number; name: string; animal_id: number }[]; breeds: { id: number; name: string; category_id: number }[] };
+type Tax = { animals: { id: number; name: string; kind: string }[]; purposes: { id: number; name: string; animal_id: number }[]; breeds: { id: number; name: string; category_id: number; animal_id: number; category_name?: string }[] };
 const UNITS: [string, string][] = [["head", "Each"], ["lot", "Whole lot"]];
-const SUPPLY_UNITS: [string, string][] = [["item", "Item"], ["bale", "Bale"], ["tonne", "Tonne"], ["load", "Load"]];
-const PER: Record<string, string> = { head: "each", lot: "for the whole lot", item: "per item", bale: "per bale", tonne: "per tonne", load: "per load" };
+// Farm supplies: what each kind is sold by (the server's list, server/lib/orders.js; "head" is a bag).
+const SUPPLY_UNITS: Record<string, [string, string][]> = {
+  feed: [["head", "Bag"], ["bale", "Bale"], ["tonne", "Tonne"]],
+  manure: [["head", "Bag"], ["tonne", "Tonne"], ["load", "Truck load"]],
+  equipment: [["item", "Each"]],
+};
+const PER: Record<string, string> = { head: "each", lot: "for the whole lot", item: "each", bale: "per bale", tonne: "per tonne", load: "per load" };
+
+// A listing's saved weight as the server's range: "300-500", "0-0.5", "800-".
+const weightOf = (l: any) => (l.weight_min == null ? "" : `${Number(l.weight_min)}-${l.weight_max == null ? "" : Number(l.weight_max)}`);
 
 // A section of the form: a round icon and a short heading.
 function Part({ icon, title, first }: { icon: React.ReactNode; title: string; first?: boolean }) {
@@ -56,7 +64,7 @@ export default function ListingEditor() {
       setF({
         title: data.title || "", animal_id: String(data.animal_id || ""), category_id: String(data.category_id || ""), breed_id: data.breed_id ? String(data.breed_id) : "",
         location: data.location || "", quantity: String(data.quantity ?? ""), price: data.price ? String(Number(data.price)) : "", price_unit: data.price_unit || "head",
-        age_months: data.age_months != null ? String(data.age_months) : "", weight_range: data.weight_min ? `${Math.round(data.weight_min)}-${data.weight_max ? Math.round(data.weight_max) : ""}` : "",
+        age_months: data.age_months != null ? String(data.age_months) : "", weight_range: weightOf(data),
         description: data.description || "", item_condition: data.item_condition || "",
       });
       setPhotos((data.images || []).map((im: any) => ({ uri: fileUrl(im.thumb_path || im.image_path) as string, id: im.id, remote: true })));
@@ -66,9 +74,17 @@ export default function ListingEditor() {
   const animal = tax?.animals.find((a) => String(a.id) === f.animal_id);
   const livestock = !animal || animal.kind === "livestock";
   const purposes = useMemo(() => (tax?.purposes || []).filter((p) => String(p.animal_id) === f.animal_id), [tax, f.animal_id]);
-  const breeds = useMemo(() => (tax?.breeds || []).filter((b) => String(b.category_id) === f.category_id), [tax, f.category_id]);
+  // Dual-purpose animals can be any breed of their kind (as on the website).
+  const purpose = purposes.find((p) => String(p.id) === f.category_id);
+  const anyBreed = Boolean(purpose && purpose.name.toLowerCase().replace(/[^a-z]/g, "") === "dualpurpose");
+  const breeds = useMemo(() => (tax?.breeds || []).filter((b) => (anyBreed ? String(b.animal_id) === f.animal_id : String(b.category_id) === f.category_id)), [tax, anyBreed, f.animal_id, f.category_id]);
+  const units = livestock ? UNITS : SUPPLY_UNITS[animal?.kind || ""] || SUPPLY_UNITS.feed;
   const weightClass = weights && f.animal_id ? weights.animals[f.animal_id] : null;
-  const weightOptions = weightClass && weights.ranges[weightClass] ? weights.ranges[weightClass] : [];
+  // A bale or truck load has its own weights; a tonne is a tonne.
+  const ranges: { value: string; label: string }[] = f.price_unit === "tonne" || !weightClass ? [] : weights.ranges[`${weightClass}:${f.price_unit}`] || weights.ranges[weightClass] || [];
+  // A range Frontier has changed since stays selectable for this listing.
+  const saved = before && String(before.animal_id) === f.animal_id ? weightOf(before) : "";
+  const weightOptions = saved && ranges.length && !ranges.some((w) => w.value === saved) ? [...ranges, { value: saved, label: `${saved.replace(/-$/, " and over").replace("-", " – ")} kg` }] : ranges;
 
   function changePhotos(next: (Photo & { id?: number })[]) {
     const gone = photos.filter((p) => p.id && !next.includes(p)).map((p) => p.id as number);
@@ -96,7 +112,10 @@ export default function ListingEditor() {
     } catch (e) {
       const err = e as ApiError;
       setErrors(err.errors || {});
-      setMessage(Object.keys(err.errors || {}).length ? "Please check the highlighted fields." : err.message);
+      // Anything without a box on this form is said at the top.
+      const boxes = ["title", "animal_id", "category_id", "breed_id", "location", "quantity", "price", "price_unit", "age_months", "weight_range", "item_condition", "description", "images"];
+      const hidden = Object.entries(err.errors || {}).filter(([k]) => !boxes.includes(k) || (k === "breed_id" && !breeds.length) || (k === "weight_range" && !weightOptions.length)).map(([, v]) => v);
+      setMessage(hidden.length ? hidden.join(" ") : Object.keys(err.errors || {}).length ? "Please check the highlighted fields." : err.message);
     } finally {
       setBusy(false);
     }
@@ -154,15 +173,18 @@ export default function ListingEditor() {
       <Label style={st.lbl}>Type</Label>
       <Select placeholder="Choose" title="Type" value={f.animal_id} error={errors.animal_id}
         options={tax.animals.map((a) => ({ value: String(a.id), label: a.name, hint: a.kind === "livestock" ? undefined : "Farm supplies" }))}
-        onChange={(v) => setF((x) => ({ ...x, animal_id: v, category_id: "", breed_id: "", weight_range: "" }))} />
+        onChange={(v) => {
+          const kind = tax.animals.find((a) => String(a.id) === v)?.kind || "livestock";
+          setF((x) => ({ ...x, animal_id: v, category_id: "", breed_id: "", weight_range: "", item_condition: "", price_unit: (kind === "livestock" ? UNITS : SUPPLY_UNITS[kind] || SUPPLY_UNITS.feed)[0][0] }));
+        }} />
       <Label style={st.lbl}>{livestock ? "Purpose" : "Kind"}</Label>
       <Select placeholder={f.animal_id ? "Choose" : "Choose the type first"} title={livestock ? "Purpose" : "Kind"} value={f.category_id} disabled={!f.animal_id} error={errors.category_id}
         options={purposes.map((p) => ({ value: String(p.id), label: p.name }))} onChange={(v) => setF((x) => ({ ...x, category_id: v, breed_id: "" }))} />
       {livestock && breeds.length ? (
         <>
           <Label style={st.lbl}>Breed</Label>
-          <Select placeholder="Not sure / mixed" title="Breed" value={f.breed_id} error={errors.breed_id}
-            options={[{ value: "", label: "Not sure / mixed" }, ...breeds.map((b) => ({ value: String(b.id), label: b.name }))]} onChange={set("breed_id")} />
+          <Select placeholder="Choose" title="Breed" value={f.breed_id} error={errors.breed_id}
+            options={breeds.map((b) => ({ value: String(b.id), label: b.name, hint: anyBreed ? b.category_name : undefined }))} onChange={set("breed_id")} />
         </>
       ) : null}
       <Field label="Name customers see" placeholder="e.g. Large White Weaners" value={f.title} onChangeText={set("title")} error={errors.title} />
@@ -173,12 +195,12 @@ export default function ListingEditor() {
         <Field label="Price (K)" placeholder="0" value={f.price} onChangeText={set("price")} keyboardType="decimal-pad" error={errors.price} box={{ flex: 1 }} />
       </View>
       <Label style={{ marginBottom: 6 }}>Price is for</Label>
-      <Options options={livestock ? UNITS : SUPPLY_UNITS} value={f.price_unit} onChange={set("price_unit")} />
+      <Options options={units} value={f.price_unit} onChange={(v) => setF((x) => ({ ...x, price_unit: v, ...(livestock ? {} : { weight_range: "" }) }))} />
       {errors.price_unit ? <Small style={{ color: C.redText }}>{errors.price_unit}</Small> : null}
       {Number(f.price) > 0 ? (
         <View style={st.preview}>
           <Small>Customers will see</Small>
-          <Text style={st.previewPrice}>{kwacha(Number(f.price))} <Text style={st.previewUnit}>{PER[f.price_unit] || ""}</Text></Text>
+          <Text style={st.previewPrice}>{kwacha(Number(f.price))} <Text style={st.previewUnit}>{!livestock && f.price_unit === "head" ? "per bag" : PER[f.price_unit] || ""}</Text></Text>
           {Number(f.quantity) > 0 ? <Small>{f.quantity} available</Small> : null}
         </View>
       ) : null}
@@ -186,24 +208,25 @@ export default function ListingEditor() {
       <Part icon={<MapPin size={18} color={C.green} />} title="Where is it?" />
       <Select placeholder="Province" title="Province" value={f.location} error={errors.location} options={PROVINCES.map((p) => ({ value: p, label: p }))} onChange={set("location")} />
 
-      <Part icon={<NotebookPen size={18} color={C.green} />} title="More details (optional)" />
+      <Part icon={<NotebookPen size={18} color={C.green} />} title="More details" />
       {livestock ? (
         <Field label="Age in months" placeholder="e.g. 6" value={f.age_months} onChangeText={set("age_months")} keyboardType="number-pad" error={errors.age_months} />
-      ) : (
+      ) : animal?.kind !== "equipment" ? null : (
         <>
           <Label style={{ marginBottom: 6 }}>Condition</Label>
           <Options options={[["new", "New"], ["used", "Used"]]} value={f.item_condition || null} onChange={set("item_condition")} />
+          {errors.item_condition ? <Small style={{ color: C.redText, marginTop: 4 }}>{errors.item_condition}</Small> : null}
           <View style={{ height: S.md }} />
         </>
       )}
       {weightOptions.length ? (
         <>
-          <Label style={st.lbl}>Weight of each</Label>
-          <Select placeholder="Choose (helps transport)" title="Weight of each" value={f.weight_range} error={errors.weight_range}
+          <Label style={st.lbl}>{f.price_unit === "load" ? "Size of a load" : "Weight of each"}</Label>
+          <Select placeholder="Choose" title="Weight of each" value={f.weight_range} error={errors.weight_range}
             options={weightOptions.map((w: any) => ({ value: w.value, label: w.label }))} onChange={set("weight_range")} />
         </>
       ) : null}
-      <Field label="Description" placeholder="Health, feeding, anything customers should know" value={f.description} onChangeText={set("description")} multiline error={errors.description} />
+      <Field label="Description (optional, up to 50 words)" placeholder="Health, feeding, anything customers should know" value={f.description} onChangeText={set("description")} multiline error={errors.description} />
     </Screen>
   );
 }

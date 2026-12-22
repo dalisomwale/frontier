@@ -2,9 +2,9 @@
 // Each order counts as handed over in full ("Fewer handed over" says if not).
 import { useEffect, useState } from "react";
 import { View } from "react-native";
-import * as Location from "expo-location";
 import { router, useLocalSearchParams } from "expo-router";
 import { api, ApiError, appendFile } from "@/lib/api";
+import { currentPosition } from "@/lib/position";
 import { Check, MessageCircle, PackageMinus, TriangleAlert } from "lucide-react-native";
 import { Button, ErrorNote, Field, Label, Loading, Options, Screen, Small } from "@/ui/kit";
 import PhotoSlots, { Photo } from "@/ui/PhotoSlots";
@@ -31,10 +31,18 @@ export default function Collection() {
     api("transport", `/api/transport/bookings/${id}`).then(({ data }) => setD(data)).catch((e) => setMessage(e.message));
   }, [id]);
 
+  // Back to the delivery (also when this page was opened from a link).
+  const leave = () => (router.canGoBack() ? router.back() : router.replace(`/transport/delivery/${id}`));
+
   async function submit() {
-    setBusy(true);
-    setErrors({});
+    // Said now, before anything is sent.
+    const missing: Record<string, string> = {};
+    if (!photos.length) missing.images = "Please add at least one photo of the goods.";
+    if (comment !== "ok" && !details.trim()) missing.details = "Please add a few words about what isn't right.";
+    setErrors(missing);
     setMessage("");
+    if (Object.keys(missing).length) return;
+    setBusy(true);
     try {
       const form = new FormData();
       for (const o of (d.orders || []).filter((x: any) => !x.cancelled)) {
@@ -42,20 +50,21 @@ export default function Collection() {
       }
       form.append("comment", comment);
       if (comment !== "ok") form.append("details", details.trim());
-      try {
-        const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
+      // The record works without the point.
+      const pos = await currentPosition();
+      if (pos) {
         form.append("lat", String(pos.coords.latitude));
         form.append("lng", String(pos.coords.longitude));
-      } catch { /* the record works without the point */ }
+      }
       for (const p of photos) await appendFile(form, "images", p);
       await api("transport", `/api/transport/bookings/${id}/collection`, { body: form, form: true });
-      router.back();
+      leave();
     } catch (e) {
       const err = e as ApiError;
       // The connection dropped: the record may still have arrived.
       if (err.status === 0) {
         const now = await api("transport", `/api/transport/bookings/${id}`).then((r) => r.data).catch(() => null);
-        if (now && now.status !== d.status) { router.back(); return; }
+        if (now && now.status !== d.status) { leave(); return; }
       }
       setErrors(err.errors || {});
       setMessage(Object.keys(err.errors || {}).length ? "Please check the highlighted fields." : err.message);

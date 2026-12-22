@@ -133,7 +133,7 @@ async function savePhotos(method, files, who) {
 
 // Runs the order update and photo inserts together; removes the files if it fails.
 async function storeStep(saved, party, orderId, sql, params, conflict) {
-  const conn = await pool.getConnection();
+  const conn = pool.transaction();
   try {
     await conn.beginTransaction();
     const [result] = await conn.query(sql, params);
@@ -309,7 +309,7 @@ async function payOrders(sellerId, orderIds, admin, files, reference, ip = null)
   const saved = await saveProof(files);
   const cleanRef = reference ? String(reference).trim().slice(0, 150) : null;
   const by = `Frontier (${admin.name})`.slice(0, 150);
-  const conn = await pool.getConnection();
+  const conn = pool.transaction();
   try {
     await conn.beginTransaction();
     for (const order of orders) {

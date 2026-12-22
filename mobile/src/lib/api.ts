@@ -60,6 +60,14 @@ const UPLOAD_WAIT_MS = 300_000;
 // The server restarting (an update): the web server answers for it.
 const RESTARTING = [502, 503, 504];
 const NO_ANSWER = "We didn't get an answer from Frontier. Please try again.";
+// Answers from the web server in front of Frontier's app, which have no message.
+const PLAIN: Record<number, string> = {
+  413: "Your photos or documents are too large to send. Please use fewer or smaller files.",
+  429: "Too many tries. Please wait a few minutes.",
+  502: "Frontier is restarting. Please try again in a minute.",
+  503: "Frontier is restarting. Please try again in a minute.",
+  504: "Frontier is taking too long to answer. Please try again in a minute.",
+};
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 const newId = () => `${Date.now().toString(36)}-${[1, 2, 3].map(() => Math.random().toString(36).slice(2, 12).padEnd(10, "0")).join("")}`;
@@ -70,8 +78,44 @@ const UNANSWERED_MS = 5 * 60_000;
 const unanswered = new Map<string, { what: string; id: string; at: number }>();
 
 type Answer = { status: number; ok: boolean; text: string };
+type Init = Omit<RequestInit, "headers"> & { headers: Record<string, string> };
+type Raw = Answer & { ours: boolean };
 
-async function request(url: string, init: RequestInit & { headers: Record<string, string> }, opts: { signal?: AbortSignal; upload?: boolean; json?: boolean } = {}): Promise<Answer> {
+// Photos and documents go with XMLHttpRequest, never fetch: the app's fetch is
+// Expo's own (expo/fetch), which can't send a file given by its address
+// ({ uri, name, type }): it fails before anything leaves the phone, which
+// looked like "no answer from Frontier" on every form with a photo.
+// XMLHttpRequest reads the file from the phone itself and shares the same
+// cookies.
+function upload(url: string, method: string, headers: Record<string, string>, body: any, signal: AbortSignal): Promise<Raw> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const stop = () => xhr.abort();
+    const failed = () => { signal.removeEventListener("abort", stop); reject(new Error("The upload didn't get through.")); };
+    xhr.open(method, url);
+    xhr.withCredentials = true;
+    Object.entries(headers).forEach(([k, v]) => xhr.setRequestHeader(k, v));
+    xhr.onload = () => {
+      signal.removeEventListener("abort", stop);
+      resolve({ status: xhr.status, ok: xhr.status >= 200 && xhr.status < 300, text: xhr.responseText || "", ours: Boolean(xhr.getResponseHeader(ONCE)) });
+    };
+    xhr.onerror = failed;
+    xhr.onabort = failed;
+    xhr.ontimeout = failed;
+    if (signal.aborted) return failed();
+    signal.addEventListener("abort", stop);
+    xhr.send(body);
+  });
+}
+
+async function send(url: string, init: Init, headers: Record<string, string>, signal: AbortSignal, form?: boolean): Promise<Raw> {
+  if (form) return upload(url, init.method || "POST", headers, init.body, signal);
+  const res = await fetch(url, { ...init, headers, signal });
+  // The connection can also drop halfway through the answer.
+  return { status: res.status, ok: res.ok, ours: Boolean(res.headers.get(ONCE)), text: await res.text() };
+}
+
+async function request(url: string, init: Init, opts: { signal?: AbortSignal; upload?: boolean; json?: boolean } = {}): Promise<Answer> {
   const reading = !init.method || init.method === "GET";
   const what = !reading && !opts.upload ? `${init.method} ${init.body || ""}` : "";
   let id = "";
@@ -80,7 +124,7 @@ async function request(url: string, init: RequestInit & { headers: Record<string
     unanswered.delete(url);
     id = what && before && before.what === what && Date.now() - before.at < UNANSWERED_MS ? before.id : newId();
   }
-  const headers = id ? { ...init.headers, "X-Frontier-Request": id } : init.headers;
+  const headers: Record<string, string> = id ? { ...init.headers, "X-Frontier-Request": id } : init.headers;
   const started = Date.now();
   for (let attempt = 0; ; attempt++) {
     const timer = new AbortController();
@@ -89,11 +133,9 @@ async function request(url: string, init: RequestInit & { headers: Record<string
     const t = setTimeout(stop, opts.upload ? UPLOAD_WAIT_MS : reading ? READ_WAIT_MS : serverOnce ? SEND_WAIT_MS : SEND_ONCE_WAIT_MS);
     const more = () => (reading || serverOnce) && attempt < RETRY_AFTER_MS.length && Date.now() - started < (opts.upload ? UPLOAD_WAIT_MS : GIVE_UP_MS);
     try {
-      const res = await fetch(url, { ...init, headers, signal: timer.signal });
-      const ours = Boolean(res.headers.get(ONCE));
+      const res = await send(url, init, headers, timer.signal, opts.upload);
+      const { ours, text } = res;
       if (ours) serverOnce = true;
-      // The connection can also drop halfway through the answer.
-      const text = await res.text();
       const cut = opts.json && res.ok && text !== "" && !isJson(text);
       if (!cut && (ours || !RESTARTING.includes(res.status) || !more())) return { status: res.status, ok: res.ok, text };
       if (cut && !more()) throw new Error("not the server's answer");
@@ -136,7 +178,7 @@ export async function api<T = any>(role: Role | null, path: string, opts: Option
   const json: any = isJson(res.text) ? JSON.parse(res.text) : null;
   if (!res.ok || (json && json.success === false)) {
     throw new ApiError(
-      (json && json.message) || (res.status === 429 ? "Too many tries. Please wait a few minutes." : "Something went wrong. Please try again."),
+      (json && json.message) || PLAIN[res.status] || "Something went wrong. Please try again.",
       res.status,
       (json && json.errors) || {},
       json && json.code,

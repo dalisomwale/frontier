@@ -612,7 +612,7 @@ function listingNotice(seller, listing, edited, listingId) {
 }
 
 router.post("/listings", requireSeller, requireApproved, uploadImages, async (req, res, next) => {
-  const conn = await pool.getConnection();
+  const conn = pool.transaction();
   try {
     const p = await helpers.payload(listingBody(req.body), { required: true });
     if (!req.files || !req.files.length) {
@@ -643,7 +643,7 @@ router.post("/listings", requireSeller, requireApproved, uploadImages, async (re
 // Edits to an approved listing save straight away (it stays live or hidden as it
 // was); a listing in review stays in review; one sent back goes back for review.
 router.put("/listings/:id", requireSeller, requireApproved, uploadImages, async (req, res, next) => {
-  const conn = await pool.getConnection();
+  const conn = pool.transaction();
   try {
     const id = positiveInt(req.params.id);
     const before = await ownListing(conn, id, req.seller.id);

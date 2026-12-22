@@ -101,9 +101,68 @@ async function fetchAgain(url, init) {
   }
 }
 
+// Files are taken into memory before sending, and large photos made smaller
+// (a phone's photo is several megabytes: slow on mobile data, and the web
+// server turns away uploads over its limit). Reading them first also matters
+// on Android, where a photo picked from the gallery or Drive can stop being
+// readable while it is being sent, which looks like a dropped connection.
+const PHOTO_SIDE = 2000;
+const PHOTO_BYTES = 1024 * 1024;
+async function smallerPhoto(file) {
+  if (file.size <= PHOTO_BYTES || !/^image\/(jpeg|png|webp)$/.test(file.type) || !window.createImageBitmap) return null;
+  try {
+    const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const scale = Math.min(1, PHOTO_SIDE / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff"; // a see-through PNG would turn black as a JPEG
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.8));
+    return blob && blob.size < file.size ? blob : null;
+  } catch {
+    return null;
+  }
+}
+async function readyForm(form) {
+  const out = new FormData();
+  for (const [name, value] of form.entries()) {
+    if (typeof value === "string") {
+      out.append(name, value);
+      continue;
+    }
+    if (!value.name && !value.size) continue; // a file box left empty
+    let blob = await smallerPhoto(value);
+    if (!blob) {
+      try {
+        blob = new Blob([await value.arrayBuffer()], { type: value.type });
+      } catch {
+        const error = new Error(`We couldn't read "${value.name || "a file"}" from your device. Please choose it again.`);
+        error.status = -1;
+        throw error;
+      }
+    }
+    const jpeg = blob.type === "image/jpeg" && value.type !== "image/jpeg";
+    out.append(name, blob, jpeg ? `${value.name.replace(/\.\w+$/, "")}.jpg` : value.name || "file");
+  }
+  return out;
+}
+
+// What to say when the answer isn't from Frontier's app but from the web
+// server in front of it.
+function plainAnswer(status) {
+  if (status === 413) return "Your photos or documents are too large to send. Please use fewer or smaller files.";
+  if ([502, 503, 504].includes(status)) return "Frontier is restarting. Please try again in a minute.";
+  if (status === 429) return "Too many requests. Please wait a few minutes and try again.";
+  return "The server returned an unexpected response. Please try again.";
+}
+
 async function apiRequest(url, options = {}) {
   const headers = { ...options.headers };
   let body = options.body;
+  if (body instanceof FormData) body = await readyForm(body);
   if (body !== undefined && !(body instanceof FormData) && typeof body !== "string") {
     body = JSON.stringify(body);
   }
@@ -121,9 +180,17 @@ async function apiRequest(url, options = {}) {
   }
 
   const contentType = response.headers.get("content-type") || "";
-  const data = contentType.includes("application/json")
-    ? await response.json()
-    : { success: false, message: "The server returned an unexpected response." };
+  let data = { success: false, message: plainAnswer(response.status) };
+  if (contentType.includes("application/json")) {
+    try {
+      data = await response.json();
+    } catch {
+      // The connection dropped partway through the answer.
+      const error = new Error("We didn't get an answer from Frontier. Please try again.");
+      error.status = 0;
+      throw error;
+    }
+  }
 
   if (!response.ok || data.success === false) {
     const error = new Error(data.message || "Request failed");

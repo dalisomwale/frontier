@@ -1,19 +1,37 @@
 // Papers (NRC, licence, permits): a PDF or a photo from the phone, with its
 // type chosen from the list the server gives.
-import { Pressable, StyleSheet, View } from "react-native";
+import { Alert, Pressable, StyleSheet, View } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import { FileText, X } from "lucide-react-native";
+import { shrinkPhoto } from "@/lib/photo";
 import { Small, Txt } from "./kit";
 import Select from "./Select";
 import { C, F, R } from "./theme";
 
 export type Doc = { uri: string; name: string; mimeType: string; type: string };
 
-export async function pickFile(): Promise<{ uri: string; name: string; mimeType: string } | null> {
+const MAX_BYTES = 12 * 1024 * 1024;
+type Picked = { uri: string; name: string; mimeType: string };
+export async function pickFile(): Promise<Picked | null> {
+  try {
+    return await chooseFile();
+  } catch {
+    Alert.alert("We couldn't open that file", "Please try again, or choose another one.");
+    return null;
+  }
+}
+async function chooseFile(): Promise<Picked | null> {
   const res = await DocumentPicker.getDocumentAsync({ type: ["application/pdf", "image/jpeg", "image/png", "image/webp"], copyToCacheDirectory: true });
   if (res.canceled || !res.assets?.length) return null;
   const a = res.assets[0];
-  return { uri: a.uri, name: a.name || "document", mimeType: a.mimeType || (a.name?.toLowerCase().endsWith(".pdf") ? "application/pdf" : "image/jpeg") };
+  const mimeType = a.name?.toLowerCase().endsWith(".pdf") ? "application/pdf" : a.mimeType || "image/jpeg";
+  const file = mimeType.startsWith("image/") ? await shrinkPhoto({ uri: a.uri, name: a.name, mimeType }) : { uri: a.uri, name: a.name || "document.pdf", mimeType };
+  // The server takes files up to 12 MB: said now, not after a long upload.
+  if (file.mimeType === "application/pdf" && (a.size || 0) > MAX_BYTES) {
+    Alert.alert("This file is too large", "Please choose a file under 12 MB, or take a photo of the document.");
+    return null;
+  }
+  return file;
 }
 
 type Props = { docs: Doc[]; onChange: (d: Doc[]) => void; types: Record<string, string>; defaultType?: string; error?: string; max?: number };

@@ -117,6 +117,10 @@ process.env.SESSION_SECRET = process.env.SESSION_SECRET || "test-only-session-se
     const cookie = (reg.headers.get("set-cookie") || "").split(";")[0];
     ok([200, 201].includes(reg.status) && Number(count.n) === 1, "an account whose answer was lost: the repeat says it worked (not \"already registered\")", { status: reg.status, body: reg.body, n: count.n });
     const me = await fetch(`http://127.0.0.1:${p2}/api/buyer/auth/me`, { headers: { Cookie: cookie, "X-Frontier-Buyer": "1" } });
+    const cut = await send(p2, "/api/buyer/auth/register", id, buyer, { "X-Frontier-Buyer": "1", Cookie: cookie });
+    ok(cut.status === 201, "the repeat works when only the answer's cookie had arrived", { status: cut.status, body: cut.body });
+    const other2 = await send(p2, "/api/buyer/auth/register", id, buyer, { "X-Frontier-Buyer": "1", Cookie: "frontier.buyer=someone-else" });
+    ok(other2.status === 409, "but not for someone signed in as another person", { status: other2.status });
     ok(Boolean(cookie) && me.status === 200, "and the repeat signs them in", { cookie: Boolean(cookie), status: me.status });
     ok(me.headers.get("x-frontier-once") === "1", "answers say that repeating is safe");
     const [rows] = await pool.query("SELECT * FROM request_once ORDER BY created_at DESC LIMIT 1");

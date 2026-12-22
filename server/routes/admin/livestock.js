@@ -390,7 +390,7 @@ router.get("/:id", async (req, res, next) => {
 });
 
 router.post("/", uploadImages, async (req, res, next) => {
-  const conn = await pool.getConnection();
+  const conn = pool.transaction();
   try {
     const p = await payload(req.body, { required: true });
     await conn.beginTransaction();
@@ -418,7 +418,7 @@ router.post("/", uploadImages, async (req, res, next) => {
 // ("remove_image_ids", JSON array) and a new photo order ("image_order",
 // JSON array of image ids - the first becomes the cover photo).
 router.put("/:id", uploadImages, async (req, res, next) => {
-  const conn = await pool.getConnection();
+  const conn = pool.transaction();
   const filesToDelete = [];
   try {
     const id = positiveInt(req.params.id);
