@@ -70,8 +70,45 @@ const UNANSWERED_MS = 5 * 60_000;
 const unanswered = new Map<string, { what: string; id: string; at: number }>();
 
 type Answer = { status: number; ok: boolean; text: string };
+type Sent = Answer & { ours: boolean };
+type Init = Omit<RequestInit, "headers"> & { headers: Record<string, string> };
 
-async function request(url: string, init: RequestInit & { headers: Record<string, string> }, opts: { signal?: AbortSignal; upload?: boolean; json?: boolean } = {}): Promise<Answer> {
+// Photos and documents are added to a form by their address on the phone
+// ({ uri, name, type }, see appendFile). Expo's fetch, which replaces the
+// global one since SDK 52, can't send those: it fails on the phone before
+// anything goes out (expo/src/winter/fetch/convertFormData.ts), which looked
+// like "no answer". React Native's own XMLHttpRequest sends them, with the
+// same sign-in cookies (both use the phone's shared cookie store).
+function sendForm(url: string, init: Init, signal: AbortSignal): Promise<Sent> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const abort = () => xhr.abort();
+    const done = () => signal.removeEventListener("abort", abort);
+    xhr.open(init.method || "POST", url);
+    xhr.withCredentials = true;
+    for (const [name, value] of Object.entries(init.headers)) xhr.setRequestHeader(name, value);
+    xhr.onload = () => {
+      done();
+      resolve({ status: xhr.status, ok: xhr.status >= 200 && xhr.status < 300, text: xhr.responseText || "", ours: Boolean(xhr.getResponseHeader(ONCE)) });
+    };
+    xhr.onerror = () => { done(); reject(new TypeError("Network request failed")); };
+    xhr.onabort = () => { done(); reject(new Error("Aborted")); };
+    xhr.ontimeout = () => { done(); reject(new Error("Timed out")); };
+    if (signal.aborted) return xhr.abort();
+    signal.addEventListener("abort", abort);
+    xhr.send(init.body as any);
+  });
+}
+
+async function send(url: string, init: Init, signal: AbortSignal, form: boolean): Promise<Sent> {
+  if (form && Platform.OS !== "web") return sendForm(url, init, signal);
+  const res = await fetch(url, { ...init, signal });
+  // The connection can also drop halfway through the answer.
+  const text = await res.text();
+  return { status: res.status, ok: res.ok, text, ours: Boolean(res.headers.get(ONCE)) };
+}
+
+async function request(url: string, init: Init, opts: { signal?: AbortSignal; upload?: boolean; json?: boolean } = {}): Promise<Answer> {
   const reading = !init.method || init.method === "GET";
   const what = !reading && !opts.upload ? `${init.method} ${init.body || ""}` : "";
   let id = "";
@@ -80,7 +117,7 @@ async function request(url: string, init: RequestInit & { headers: Record<string
     unanswered.delete(url);
     id = what && before && before.what === what && Date.now() - before.at < UNANSWERED_MS ? before.id : newId();
   }
-  const headers = id ? { ...init.headers, "X-Frontier-Request": id } : init.headers;
+  const headers: Record<string, string> = id ? { ...init.headers, "X-Frontier-Request": id } : init.headers;
   const started = Date.now();
   for (let attempt = 0; ; attempt++) {
     const timer = new AbortController();
@@ -89,16 +126,15 @@ async function request(url: string, init: RequestInit & { headers: Record<string
     const t = setTimeout(stop, opts.upload ? UPLOAD_WAIT_MS : reading ? READ_WAIT_MS : serverOnce ? SEND_WAIT_MS : SEND_ONCE_WAIT_MS);
     const more = () => (reading || serverOnce) && attempt < RETRY_AFTER_MS.length && Date.now() - started < (opts.upload ? UPLOAD_WAIT_MS : GIVE_UP_MS);
     try {
-      const res = await fetch(url, { ...init, headers, signal: timer.signal });
-      const ours = Boolean(res.headers.get(ONCE));
+      const res = await send(url, { ...init, headers }, timer.signal, init.body instanceof FormData);
+      const { ours, text } = res;
       if (ours) serverOnce = true;
-      // The connection can also drop halfway through the answer.
-      const text = await res.text();
       const cut = opts.json && res.ok && text !== "" && !isJson(text);
       if (!cut && (ours || !RESTARTING.includes(res.status) || !more())) return { status: res.status, ok: res.ok, text };
       if (cut && !more()) throw new Error("not the server's answer");
     } catch (e) {
       if (opts.signal?.aborted) throw e;
+      if (__DEV__) console.warn(`No answer from ${init.method || "GET"} ${url}:`, e);
       if (!more()) {
         if (what) unanswered.set(url, { what, id, at: Date.now() });
         throw new ApiError(NO_ANSWER, 0);

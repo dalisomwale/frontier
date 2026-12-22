@@ -110,16 +110,26 @@ async function saveImage(buffer) {
     throw badRequest("One of the files is not a valid image.");
   }
 
-  await image
-    .clone()
-    .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
-    .webp({ quality: 78 })
-    .toFile(path.join(UPLOAD_DIR, largeName));
-  await image
-    .clone()
-    .resize({ width: 640, height: 480, fit: "cover", position: "attention" })
-    .webp({ quality: 72 })
-    .toFile(path.join(UPLOAD_DIR, thumbName));
+  // The header can be fine while the rest of the photo is cut off (a send
+  // that broke off on the phone): that is the photo's fault, not the
+  // server's, so say which instead of "something went wrong". A disk
+  // problem (it has a code, e.g. ENOSPC) stays a server error.
+  try {
+    await image
+      .clone()
+      .resize({ width: 1600, height: 1600, fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 78 })
+      .toFile(path.join(UPLOAD_DIR, largeName));
+    await image
+      .clone()
+      .resize({ width: 640, height: 480, fit: "cover", position: "attention" })
+      .webp({ quality: 72 })
+      .toFile(path.join(UPLOAD_DIR, thumbName));
+  } catch (error) {
+    for (const name of [largeName, thumbName]) fs.unlink(path.join(UPLOAD_DIR, name), () => {});
+    if (error && error.code) throw error;
+    throw badRequest("One of the photos couldn't be read. Please take or choose it again.");
+  }
 
   return {
     image_path: `${PUBLIC_PREFIX}/${largeName}`,

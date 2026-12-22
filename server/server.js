@@ -441,6 +441,12 @@ app.use((err, req, res, next) => {
   if (err.type === "entity.parse.failed") {
     return res.status(400).json({ success: false, message: "Invalid request body." });
   }
+  // A request the server can't read, without a message of its own (a broken
+  // address such as /%c0): the visitor's mistake, not a server error.
+  const clientStatus = err.status || err.statusCode;
+  if (!err.expose && clientStatus >= 400 && clientStatus < 500 && clientStatus !== 404) {
+    return res.status(clientStatus).json({ success: false, message: "That request couldn't be read." });
+  }
   // 503: a service (e.g. email) is down; the message says what to do.
   if (err.expose && err.status && (err.status < 500 || err.status === 503)) {
     return res.status(err.status).json({

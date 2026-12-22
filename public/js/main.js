@@ -84,8 +84,10 @@ let serverOnce = false;
 async function fetchAgain(url, init) {
   const reading = !init.method || /^(GET|HEAD)$/i.test(init.method);
   if (!reading) {
-    const random = crypto.getRandomValues(new Uint32Array(4));
-    init.headers["X-Frontier-Request"] = [...random].map((n) => n.toString(16).padStart(8, "0")).join("");
+    // Older phone browsers have no crypto.getRandomValues: without this
+    // fallback every send failed there before it went out.
+    const random = window.crypto && crypto.getRandomValues ? [...crypto.getRandomValues(new Uint32Array(4))] : [0, 1, 2, 3].map(() => Math.floor(Math.random() * 0x100000000));
+    init.headers["X-Frontier-Request"] = random.map((n) => n.toString(16).padStart(8, "0")).join("");
   }
   for (const wait of [500, 2000, 4000, 0]) {
     const more = () => wait && (reading || serverOnce);
@@ -121,9 +123,9 @@ async function apiRequest(url, options = {}) {
   }
 
   const contentType = response.headers.get("content-type") || "";
-  const data = contentType.includes("application/json")
-    ? await response.json()
-    : { success: false, message: "The server returned an unexpected response." };
+  // An answer cut off halfway isn't JSON: say so plainly.
+  const data = (contentType.includes("application/json") ? await response.json().catch(() => null) : null)
+    || { success: false, message: response.ok ? "The answer from Frontier was cut off. Please check, then try again." : "The server returned an unexpected response." };
 
   if (!response.ok || data.success === false) {
     const error = new Error(data.message || "Request failed");
