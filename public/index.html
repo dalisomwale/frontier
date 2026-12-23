@@ -211,13 +211,18 @@
         { name: "Citizens Economic Empowerment Commission", logo: "/images/partners/ceec.png" },
         { name: "Dairy Association of Zambia", logo: "/images/partners/daz.png" },
         { name: "Cattle for Africa", logo: "/images/partners/cattle-for-africa.png" },
+        { name: "Ministry of Fisheries and Livestock", logo: "/images/partners/mfl.png" },
+        { name: "Public Service Microfinance Company", logo: "/images/partners/psmfc.png" },
+        { name: "Micro Finance Zambia Limited", logo: "/images/partners/mfz.png" },
+        { name: "Simpa Capital Limited", logo: "/images/partners/simpa-capital.png" },
       ];
       function renderPartners() {
         const box = document.querySelector("[data-partners]");
         document.getElementById("partners").hidden = !PARTNERS.length;
         box.innerHTML = PARTNERS.map((p) => {
-          // Square-ish logos get more height than wide ones, so they look the same size.
-          const img = `<img src="${escapeHtml(p.logo)}" alt="${escapeHtml(p.name)}" loading="lazy" decoding="async" onload="this.parentElement.classList.toggle('is-square', this.naturalWidth < this.naturalHeight * 1.4)">`;
+          // Square-ish logos get more height than wide ones, and very wide
+          // ones (a long name) more width, so they all look the same size.
+          const img = `<img src="${escapeHtml(p.logo)}" alt="${escapeHtml(p.name)}" loading="lazy" decoding="async" onload="const r = this.naturalWidth / this.naturalHeight; this.parentElement.classList.toggle('is-square', r < 1.4); this.parentElement.classList.toggle('is-wide', r > 4)">`;
           return p.url
             ? `<a class="sf-partner" href="${escapeHtml(p.url)}" target="_blank" rel="noopener" title="${escapeHtml(p.name)}">${img}</a>`
             : `<span class="sf-partner" title="${escapeHtml(p.name)}">${img}</span>`;

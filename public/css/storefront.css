@@ -252,12 +252,15 @@ body.sf .site-footer-bottom, body.sf .site-footer-bottom p { font-size: 14px; }
 .sf-partner:hover { transform: translateY(-2px); }
 .sf-partner img { max-height: 56px; max-width: 130px; width: auto; height: auto; object-fit: contain; }
 .sf-partner.is-square, .sf-partner.is-square img { height: 70px; max-height: 70px; }
+.sf-partner.is-wide img { max-width: 240px; }
 @media (max-width: 640px) {
   .sf-partners { padding-top: 32px; }
   .sf-partner-row { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 16px; justify-items: center; }
   .sf-partner { height: 44px; }
   .sf-partner img { max-height: 44px; max-width: 110px; }
   .sf-partner.is-square, .sf-partner.is-square img { height: 56px; max-height: 56px; }
+  .sf-partner.is-wide { grid-column: 1 / -1; }
+  .sf-partner.is-wide img { max-width: 230px; }
 }
 
 /* Header with five tabs: the search box gives way first, then the name
