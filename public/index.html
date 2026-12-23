@@ -207,14 +207,14 @@
       // /images/partners/ (PNG or SVG, transparent background is best).
       //   { name: "Partner name", logo: "/images/partners/name.png", url: "https://..." },
       const PARTNERS = [
-        { name: "Indo Zambia Bank", logo: "/images/partners/izb.png" },
-        { name: "Citizens Economic Empowerment Commission", logo: "/images/partners/ceec.png" },
+        { name: "Indo Zambia Bank", logo: "/images/partners/izb.png", url: "https://www.izb.co.zm/" },
+        { name: "Citizens Economic Empowerment Commission", logo: "/images/partners/ceec.png", url: "https://www.ceec.org.zm/" },
+        // No website of its own found (Dec 2026): shown without a link.
         { name: "Dairy Association of Zambia", logo: "/images/partners/daz.png" },
-        { name: "Cattle for Africa", logo: "/images/partners/cattle-for-africa.png" },
-        { name: "Ministry of Fisheries and Livestock", logo: "/images/partners/mfl.png" },
-        { name: "Public Service Microfinance Company", logo: "/images/partners/psmfc.png" },
-        { name: "Micro Finance Zambia Limited", logo: "/images/partners/mfz.png" },
-        { name: "Simpa Capital Limited", logo: "/images/partners/simpa-capital.png" },
+        { name: "Ministry of Fisheries and Livestock", logo: "/images/partners/mfl.png", url: "https://www.mfl.gov.zm/" },
+        { name: "Public Service Microfinance Company", logo: "/images/partners/psmfc.png", url: "https://www.psmfc.co.zm/" },
+        { name: "Micro Finance Zambia Limited", logo: "/images/partners/mfz.png", url: "https://www.mfz.co.zm/" },
+        { name: "Simpa Capital Limited", logo: "/images/partners/simpa-capital.png", url: "https://simpa.co.zm/" },
       ];
       function renderPartners() {
         const box = document.querySelector("[data-partners]");
