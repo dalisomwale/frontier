@@ -193,7 +193,7 @@ body.sf .lv-prov-btn { border-radius: 999px !important; background: #fff !import
 body.sf .lv-types::after { display: none !important; }
 body.sf .pager-btn.is-current { background: var(--sf-grad) !important; color: #10231a !important; border-color: transparent !important; }
 
-/* ---------- newsletter: a green card across the page and the footer ---------- */
+/* ---------- the app card (home): a green card across the page and the footer ---------- */
 /* The band is white above and the footer's first colour (#10241a) below, so
    the card sits half on the page and half on the footer. */
 body.sf .news-band { margin-top: 40px; padding: 0 24px !important; background: linear-gradient(180deg, #fff 0 50%, #10241a 50% 100%) !important; }
@@ -239,6 +239,20 @@ body.sf .site-footer-col a:hover, body.sf .site-footer-top:hover { color: #fde04
   body.sf .news-band-inner { padding: 36px 18px 38px !important; border-radius: 20px !important; }
   body.sf .news-band-inner::before { width: 180px; height: 180px; top: -80px; right: -60px; }
   body.sf .news-band-inner::after { width: 170px; height: 170px; bottom: -110px; left: -70px; border-width: 26px; }
+}
+
+/* Inside the card: the text on the left, the phone rising from the bottom
+   edge on the right. */
+body.sf .getapp-card { display: grid; grid-template-columns: 1.3fr 1fr; align-items: center; gap: 24px; padding: 0 48px !important; text-align: left; }
+body.sf .getapp-card > div:first-child { padding: 48px 0; }
+body.sf .getapp-card h2 { margin-top: 8px; font-size: clamp(26px, 3vw, 36px); }
+body.sf .getapp-card h2::after { margin: 16px 0 0; }
+body.sf .getapp-card .news-band-sub { max-width: 34rem; margin: 16px 0 0; }
+body.sf .getapp-card .getapp-phone { margin-top: 40px; }
+@media (max-width: 760px) {
+  body.sf .getapp-card { grid-template-columns: 1fr; gap: 0; padding: 0 20px !important; }
+  body.sf .getapp-card > div:first-child { padding: 36px 0 8px; }
+  body.sf .getapp-card .getapp-phone { width: 220px; height: 300px; margin-top: 24px; }
 }
 
 /* Older shared pieces on the public pages, a size up to match. */
