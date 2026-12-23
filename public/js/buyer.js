@@ -55,11 +55,11 @@ async function buyerLogout() {
   }
 }
 
-// The account button for a signed-in buyer, in any header.
+// The account button for a signed-in buyer, in any header: the profile
+// icon only (no name on the header).
 function buyerChip(buyer) {
-  return `<a href="/account/" class="buyer-chip" aria-label="My account">
-    <span class="buyer-chip-av">${escapeHtml(buyerInitials(buyer.full_name))}</span>
-    <span class="buyer-chip-name">${escapeHtml(buyerFirst(buyer.full_name))}</span></a>`;
+  return `<a href="/account/" class="buyer-chip" aria-label="My account" title="${escapeHtml(buyer.full_name || "My account")}">
+    <span class="buyer-chip-av"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg></span></a>`;
 }
 
 // Header for the account pages (and the sign-in forms when buyer is null).

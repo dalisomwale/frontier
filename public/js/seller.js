@@ -370,7 +370,6 @@ function portalInitials(name) {
 
 function renderPortalShell({ topbar, main, name, sub, nav, href, home, profileKey, extra = "", logoutAttr }) {
   document.body.classList.add("portal-page");
-  const first = String(name || "").trim().split(/\s+/)[0] || "";
   topbar.innerHTML = `
     <nav id="page-topnav" class="site-topnav has-site-nav portal-topnav">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center gap-3">
@@ -379,8 +378,8 @@ function renderPortalShell({ topbar, main, name, sub, nav, href, home, profileKe
           <span class="font-bold site-topnav-name">Frontier Marketplace</span>
         </a>
         <div class="ml-auto flex items-center gap-2">
-          <a href="${href(profileKey)}" data-tab-link="${profileKey}" class="buyer-chip" aria-label="Profile">
-            <span class="buyer-chip-av">${escapeHtml(portalInitials(name))}</span><span class="buyer-chip-name">${escapeHtml(first)}</span></a>
+          <a href="${href(profileKey)}" data-tab-link="${profileKey}" class="buyer-chip" aria-label="Profile" title="${escapeHtml(name || "Profile")}">
+            <span class="buyer-chip-av"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg></span></a>
         </div>
       </div>
     </nav>`;
