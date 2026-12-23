@@ -243,29 +243,29 @@ body.sf .site-footer-col a:hover, body.sf .site-footer-top:hover { color: #fde04
 
 /* Inside the card: the text on the left, the phone rising from the bottom
    edge on the right. */
-body.sf .getapp-card { display: grid; grid-template-columns: 1.4fr 1fr; align-items: center; gap: 16px; max-width: 980px !important; padding: 0 40px !important; text-align: left; }
-body.sf .getapp-card > div:first-child { padding: 34px 0; }
-body.sf .getapp-card .getapp-band-kicker { font-size: 11px; }
-body.sf .getapp-card h2 { margin-top: 6px; font-size: clamp(22px, 2.4vw, 28px); }
-body.sf .getapp-card h2::after { width: 44px; margin: 12px 0 0; }
-body.sf .getapp-card .news-band-sub { max-width: 30rem; margin: 12px 0 0; font-size: 15px; }
-body.sf .getapp-card .getapp-band-btns { gap: 10px; margin-top: 18px; }
-body.sf .getapp-card .getapp-badge { min-width: 0; padding: 7px 16px 7px 12px; border-radius: 12px; }
-body.sf .getapp-card .getapp-badge svg { width: 22px; height: 22px; }
-body.sf .getapp-card .getapp-badge span { font-size: 16px; }
-body.sf .getapp-card .getapp-badge small { font-size: 10px; }
+body.sf .appcard { display: grid; grid-template-columns: 1.4fr 1fr; align-items: center; gap: 16px; max-width: 980px !important; padding: 0 40px !important; text-align: left; }
+body.sf .appcard > div:first-child { padding: 34px 0; }
+body.sf .appcard .getapp-band-kicker { font-size: 11px; }
+body.sf .appcard h2 { margin-top: 6px; font-size: clamp(22px, 2.4vw, 28px); }
+body.sf .appcard h2::after { width: 44px; margin: 12px 0 0; }
+body.sf .appcard .news-band-sub { max-width: 30rem; margin: 12px 0 0; font-size: 15px; }
+body.sf .appcard .getapp-band-btns { gap: 10px; margin-top: 18px; }
+body.sf .appcard .getapp-badge { min-width: 0; padding: 7px 16px 7px 12px; border-radius: 12px; }
+body.sf .appcard .getapp-badge svg { width: 22px; height: 22px; }
+body.sf .appcard .getapp-badge span { font-size: 16px; }
+body.sf .appcard .getapp-badge small { font-size: 10px; }
 /* A smaller phone (the side buttons move with its width). */
-body.sf .getapp-card .getapp-phone { width: 190px; height: 270px; margin-top: 26px; padding: 8px 8px 0; border-radius: 34px 34px 0 0; }
-body.sf .getapp-card .getapp-phone::before { top: 15px; width: 58px; height: 17px; margin-left: -29px; }
-body.sf .getapp-card .getapp-phone::after { top: 74px; height: 44px; box-shadow: -194px -16px 0 0 #2b332d, -194px 38px 0 0 #2b332d; }
-body.sf .getapp-card .getapp-phone-screen { border-radius: 27px 27px 0 0; }
-body.sf .getapp-card .getapp-phone-status { height: 32px; padding: 3px 18px 0 22px; font-size: 10px; }
+body.sf .appcard .getapp-phone { width: 190px; height: 270px; margin-top: 26px; padding: 8px 8px 0; border-radius: 34px 34px 0 0; }
+body.sf .appcard .getapp-phone::before { top: 15px; width: 58px; height: 17px; margin-left: -29px; }
+body.sf .appcard .getapp-phone::after { top: 74px; height: 44px; box-shadow: -194px -16px 0 0 #2b332d, -194px 38px 0 0 #2b332d; }
+body.sf .appcard .getapp-phone-screen { border-radius: 27px 27px 0 0; }
+body.sf .appcard .getapp-phone-status { height: 32px; padding: 3px 18px 0 22px; font-size: 10px; }
 @media (max-width: 760px) {
-  body.sf .getapp-card { grid-template-columns: 1fr; gap: 0; padding: 0 20px !important; }
-  body.sf .getapp-card > div:first-child { padding: 28px 0 4px; }
-  body.sf .getapp-card .getapp-badge { flex: 1; }
-  body.sf .getapp-card .getapp-phone { width: 170px; height: 190px; margin-top: 18px; }
-  body.sf .getapp-card .getapp-phone::after { box-shadow: none; }
+  body.sf .appcard { grid-template-columns: 1fr; gap: 0; padding: 0 20px !important; }
+  body.sf .appcard > div:first-child { padding: 28px 0 4px; }
+  body.sf .appcard .getapp-badge { flex: 1; }
+  body.sf .appcard .getapp-phone { width: 170px; height: 190px; margin-top: 18px; }
+  body.sf .appcard .getapp-phone::after { box-shadow: none; }
 }
 
 /* Older shared pieces on the public pages, a size up to match. */
@@ -483,8 +483,48 @@ body.sf .hero-x .hero-accent { text-shadow: none; filter: drop-shadow(0 2px 10px
 }
 
 /* The app is still being tested: say so, at the foot of /get-app. */
+
 .getapp-disclaimer { margin-top: 28px; font-size: 14px; line-height: 1.5; color: var(--sf-muted); text-align: center; }
 .getapp-disclaimer strong { color: #92400e; }
+
+/* /get-app cards: a coloured head (iPhone dark, Android green) with the
+   phone's logo, two joined steps, the QR code in a frame, then help. */
+.getapp .getapp-grid { gap: 24px; align-items: start; }
+.getapp .getapp-card { padding: 0; overflow: hidden; border-radius: 22px; box-shadow: 0 18px 40px -28px rgba(14, 32, 22, .45); }
+.getapp .getapp-card-head { position: relative; isolation: isolate; overflow: hidden; padding: 20px 24px; color: #fff; }
+.getapp #iphone .getapp-card-head { background: linear-gradient(135deg, #1f2a24 0%, #0b100d 100%); }
+.getapp #android .getapp-card-head { background: var(--sf-grad-green); }
+.getapp .getapp-card-head::after { content: ""; position: absolute; z-index: -1; width: 180px; height: 180px; top: -90px; right: -50px; border-radius: 50%; background: rgba(190, 242, 100, .14); }
+.getapp .getapp-card-head h2 { color: #fff; font-size: 22px; }
+.getapp .getapp-os { width: 48px; height: 48px; background: #fff; box-shadow: 0 6px 16px -8px rgba(0, 0, 0, .5); }
+.getapp .getapp-os-apple { color: #111; }
+.getapp-yours { margin-left: auto; padding: 4px 11px; border-radius: 999px; background: var(--sf-grad-bright); color: #10231a; font-size: 12px; font-weight: 700; letter-spacing: .02em; }
+.getapp .getapp-card.is-yours { border-color: rgba(22, 101, 52, .45); box-shadow: 0 0 0 3px rgba(22, 101, 52, .1), 0 18px 40px -28px rgba(14, 32, 22, .45); }
+.getapp .getapp-flow { gap: 22px; margin: 0; padding: 24px; }
+.getapp .getapp-steps2 { gap: 16px; }
+.getapp .getapp-steps2 li { position: relative; }
+.getapp .getapp-steps2 li:first-child::after { content: ""; position: absolute; left: 14px; top: 38px; height: 24px; width: 2px; border-radius: 2px; background: linear-gradient(180deg, var(--sf-green), #bef264); }
+.getapp .getapp-num { box-shadow: 0 0 0 4px #ecf5e3; }
+.getapp .getapp-btn { min-height: 48px; padding: 12px 18px; font-size: 15px; }
+.getapp .getapp-btn-light { background: #fff; border: 1.5px solid var(--sf-line); }
+.getapp .getapp-btn-light:hover { border-color: var(--sf-green); filter: none; }
+.getapp .getapp-btn-green { box-shadow: 0 10px 22px -12px rgba(22, 101, 52, .7); }
+.getapp .getapp-qrbox { flex: none; padding: 12px 12px 10px; border-radius: 16px; background: #f6f9f3; border: 1px solid var(--sf-line); }
+.getapp .getapp-qrbox .getapp-qr { width: 132px; height: 132px; padding: 8px; background: #fff; border-radius: 10px; }
+.getapp .getapp-qrbox figcaption { margin-top: 8px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.getapp .getapp-help { margin: 0; padding: 0 24px 20px; }
+.getapp .getapp-help summary { list-style: none; display: flex; align-items: center; justify-content: space-between; padding: 14px 16px; border-radius: 14px; background: #f6f9f3; }
+.getapp .getapp-help summary::-webkit-details-marker { display: none; }
+.getapp .getapp-help summary::after { content: ""; width: 8px; height: 8px; margin-right: 4px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-2px); transition: transform .2s; }
+.getapp .getapp-help[open] summary::after { transform: rotate(225deg) translateY(-2px); }
+.getapp .getapp-help ul { margin: 12px 4px 0; padding-left: 20px; gap: 8px; line-height: 1.5; }
+.getapp .getapp-disclaimer { max-width: 640px; margin: 32px auto 0; padding: 12px 18px; border-radius: 14px; background: #fffbeb; border: 1px solid #fde68a; color: #78350f; }
+@media (max-width: 760px) {
+  .getapp .getapp-card-head { padding: 18px 20px; }
+  .getapp .getapp-flow { padding: 20px; }
+  .getapp .getapp-help { padding: 0 20px 18px; }
+}
+
 
 /* The app cards (/get-app hero and the home page band): a pasture photo
    under a dark green fade, a lime glow behind the phone, and a dotted

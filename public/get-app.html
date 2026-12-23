@@ -110,6 +110,10 @@
         if (!first) return;
         var card = document.getElementById(first);
         card.classList.add("is-yours");
+        var tag = document.createElement("span");
+        tag.className = "getapp-yours";
+        tag.textContent = "Your phone";
+        card.querySelector(".getapp-card-head").appendChild(tag);
         card.parentNode.insertBefore(card, card.parentNode.firstChild);
       })();
     </script>
