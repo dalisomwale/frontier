@@ -202,23 +202,28 @@ body.sf .news-band-inner {
   position: relative; overflow: hidden; isolation: isolate;
   max-width: 1200px !important; margin: 0 auto; padding: 44px 32px 48px !important;
   border-radius: 24px !important; text-align: center; border-bottom: 0;
+  /* The brand's forest green (--sf-grad-green) over a faint herd photo. */
   background:
-    linear-gradient(115deg, rgba(56, 112, 24, .95) 0%, rgba(82, 145, 38, .9) 55%, rgba(118, 176, 58, .9) 100%),
+    radial-gradient(420px 220px at 8% 0%, rgba(190, 242, 100, .16), transparent 70%),
+    linear-gradient(115deg, rgba(22, 101, 52, .94) 0%, rgba(26, 107, 52, .9) 50%, rgba(77, 124, 15, .9) 100%),
     url("/images/hero/slide-jersey-herd.webp") center / cover no-repeat !important;
-  box-shadow: 0 24px 50px -24px rgba(6, 20, 12, .55) !important;
+  border: 1px solid rgba(190, 242, 100, .22);
+  box-shadow: 0 24px 50px -24px rgba(6, 20, 12, .6) !important;
 }
 /* A soft circle top right and a ring bottom left. */
 body.sf .news-band-inner::before, body.sf .news-band-inner::after { content: ""; display: block !important; position: absolute; z-index: -1; border-radius: 50%; pointer-events: none; }
-body.sf .news-band-inner::before { width: 260px; height: 260px; top: -110px; right: -60px; background: rgba(255, 255, 255, .14); }
-body.sf .news-band-inner::after { width: 240px; height: 240px; bottom: -150px; left: -70px; border: 34px solid rgba(16, 36, 26, .22); }
+body.sf .news-band-inner::before { width: 260px; height: 260px; top: -110px; right: -60px; background: rgba(190, 242, 100, .14); }
+body.sf .news-band-inner::after { width: 240px; height: 240px; bottom: -150px; left: -70px; border: 34px solid rgba(253, 224, 71, .12); }
 body.sf .news-band h2 { color: #fff !important; font-weight: 700; }
-body.sf .news-band h2::after { content: ""; display: block; width: 56px; height: 3px; margin: 16px auto 0; border-radius: 2px; background: #fff; }
+body.sf .news-band h2::after { content: ""; display: block; width: 56px; height: 3px; margin: 16px auto 0; border-radius: 2px; background: var(--sf-grad-bright); }
+/* "Newsletter" in the yellow-to-lime, as the hero headlines. */
+body.sf .news-accent { background: var(--sf-grad-bright); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: #bef264; }
 body.sf .news-band-sub { color: rgba(255, 255, 255, .92) !important; margin-top: 18px; }
 body.sf .news-band-form { margin-top: 24px; }
 body.sf .news-band-row { border-radius: 999px; box-shadow: 0 10px 24px -14px rgba(6, 20, 12, .6); }
-body.sf .news-band-row:focus-within { box-shadow: 0 0 0 4px rgba(255, 255, 255, .35); }
-body.sf .news-band-form button { border-radius: 999px !important; background: #10241a !important; color: #fff !important; }
-body.sf .news-band-msg { color: #fff; }
+body.sf .news-band-row:focus-within { box-shadow: 0 0 0 4px rgba(190, 242, 100, .45); }
+body.sf .news-band-form button { border-radius: 999px !important; background: var(--sf-grad) !important; color: #10231a !important; }
+body.sf .news-band-msg { color: #d9f99d; }
 body.sf .news-band-msg.is-error { color: #fff; background: rgba(127, 29, 29, .45); display: inline-block; padding: 6px 12px; border-radius: 8px; }
 body.sf main:has(+ .news-band) { margin-bottom: 0 !important; }
 body.sf .news-band + .site-footer::before,

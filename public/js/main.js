@@ -412,7 +412,7 @@ function renderSiteFooter() {
     band.setAttribute("aria-labelledby", "news-title");
     band.innerHTML = `
       <div class="news-band-inner">
-        <h2 id="news-title">Subscribe To Our Newsletter</h2>
+        <h2 id="news-title">Subscribe To Our <span class="news-accent">Newsletter</span></h2>
         <p class="news-band-sub">News, promotions and fresh livestock and feed, straight to your inbox.</p>
         <form class="news-band-form" data-news-form novalidate>
           <div class="news-band-row">
