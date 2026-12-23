@@ -42,7 +42,11 @@ function buyerNext(fallback = "/account/") {
   return allowed ? next : fallback;
 }
 
-const buyerInitials = (name) => String(name || "?").trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+// First letters of the first and last name, e.g. "Grace M. Banda" -> "GB".
+const buyerInitials = (name) => {
+  const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+  return ((parts[0] || "?")[0] + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
+};
 const buyerFirst = (name) => String(name || "").trim().split(/\s+/)[0] || "Account";
 
 async function buyerLogout() {
@@ -55,11 +59,11 @@ async function buyerLogout() {
   }
 }
 
-// The account button for a signed-in buyer, in any header: the profile
-// icon only (no name on the header).
+// The account button for a signed-in buyer, in any header: a round badge
+// with their initials only (no name on the header).
 function buyerChip(buyer) {
   return `<a href="/account/" class="buyer-chip" aria-label="My account" title="${escapeHtml(buyer.full_name || "My account")}">
-    <span class="buyer-chip-av"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg></span></a>`;
+    <span class="buyer-chip-av">${escapeHtml(buyerInitials(buyer.full_name))}</span></a>`;
 }
 
 // Header for the account pages (and the sign-in forms when buyer is null).

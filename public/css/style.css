@@ -6290,9 +6290,9 @@ main.has-view > .admin-view:not(:last-child) { display: none; }
 .buyer-chip:hover { background: rgba(255, 255, 255, .1); }
 .buyer-chip-av, .acc-av { flex-shrink: 0; width: 32px; height: 32px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; background: #e6f2e1; color: #14532d; font-weight: 800; font-size: 12px; }
 @media (max-width: 639px) { .buyer-chip-name { display: none; } .buyer-chip { padding: 3px; } }
-/* The header shows the profile icon only, no name. */
+/* The header shows the initials badge only, no name. */
 .buyer-chip { padding: 3px; }
-.buyer-chip-av svg { width: 18px; height: 18px; }
+.buyer-chip-av { width: 34px; height: 34px; font-size: 13px; letter-spacing: .02em; }
 
 /* Account layout: menu on the left, page on the right; tabs on phones */
 .acc-layout { max-width: 1120px; margin: 0 auto; padding: 24px 16px 96px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }

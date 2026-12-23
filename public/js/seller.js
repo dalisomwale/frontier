@@ -379,7 +379,7 @@ function renderPortalShell({ topbar, main, name, sub, nav, href, home, profileKe
         </a>
         <div class="ml-auto flex items-center gap-2">
           <a href="${href(profileKey)}" data-tab-link="${profileKey}" class="buyer-chip" aria-label="Profile" title="${escapeHtml(name || "Profile")}">
-            <span class="buyer-chip-av"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg></span></a>
+            <span class="buyer-chip-av">${escapeHtml(portalInitials(name))}</span></a>
         </div>
       </div>
     </nav>`;
