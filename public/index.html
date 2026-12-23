@@ -107,20 +107,17 @@
       </section>
 
       <div class="sf-wrap">
-        <section class="sf-section" aria-labelledby="cats-heading">
-          <div id="cats-head"></div>
-          <div id="home-cats" class="sf-cats"></div>
-        </section>
-
         <section id="listings" class="sf-section anchor-section" aria-labelledby="livestock-heading">
           <div class="sf-head">
             <div class="sf-head-text">
-              <h2 id="livestock-heading" class="sf-h2">Livestock</h2>
+              <h2 id="livestock-heading" class="sf-h2">Browse Livestock</h2>
             </div>
             <a class="sf-head-link" id="livestock-all" href="/#listings">View all</a>
           </div>
+          <!-- As in Farm Supplies: the types as tiles, then the filters and the listings. -->
+          <div id="home-cats" class="sf-cats"></div>
 
-          <div class="lv-bar">
+          <div class="lv-bar mt-8">
             <div id="type-filters" class="lv-types" role="group" aria-label="Livestock type"></div>
             <div class="lv-prov" id="province-filter">
               <button type="button" id="province-btn" class="lv-prov-btn" aria-haspopup="true" aria-expanded="false" aria-label="Filter by province">
@@ -427,14 +424,12 @@
         }
       }
 
+      // Browse Livestock: the livestock types as tiles, as Farm Supplies shows
+      // its types (the supplies have their own section below).
       function renderCategoryTiles() {
-        document.getElementById("cats-head").innerHTML = sfHead({ title: "Browse by Category", sub: "Shop by animal or farm supply.", id: "cats-heading", arrows: "home-cats" });
         const current = els.animal.value || "";
-        const supplyDepts = ["feed", "manure", "equipment"].filter((k) => feedTypes.some((t) => t.kind === k));
         document.getElementById("home-cats").innerHTML =
-          animals.map((a) => sfCatTile({ href: `/?animal_id=${a.id}#listings`, name: a.name, photo: a.image_path || a.cover_image, count: a.livestock_count, title: a.description, attrs: `data-cat-animal="${a.id}"`, on: String(a.id) === current })).join("")
-          + supplyDepts.map((k) => sfCatTile({ href: `/feed?dept=${k}`, name: KIND_NAMES[k], count: feedTypes.filter((t) => t.kind === k).reduce((n, t) => n + Number(t.livestock_count || 0), 0) })).join("");
-        sfBindScrollArrows(document.getElementById("cats-head"));
+          animals.map((a) => sfCatTile({ href: `/?animal_id=${a.id}#listings`, name: a.name, photo: a.image_path || a.cover_image, count: a.livestock_count, title: a.description, attrs: `data-cat-animal="${a.id}"`, on: String(a.id) === current })).join("");
       }
       // View all: every filter off, all livestock.
       document.getElementById("livestock-all").addEventListener("click", async (e) => {
