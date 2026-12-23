@@ -193,14 +193,33 @@ body.sf .lv-prov-btn { border-radius: 999px !important; background: #fff !import
 body.sf .lv-types::after { display: none !important; }
 body.sf .pager-btn.is-current { background: var(--sf-grad) !important; color: #10231a !important; border-color: transparent !important; }
 
-/* ---------- newsletter and footer: the header's forest, as one block ---------- */
-body.sf .news-band { background: var(--sf-night) !important; padding: 0 !important; }
-body.sf .news-band-inner { max-width: 80rem !important; margin: 0 auto; border-radius: 0 !important; background: transparent !important; padding: 56px 24px 40px !important; box-shadow: none !important; border-bottom: 1px solid rgba(255, 255, 255, .1); }
-body.sf .news-band-inner::before, body.sf .news-band-inner::after { display: none !important; }
+/* ---------- newsletter: a green card across the page and the footer ---------- */
+/* The band is white above and the footer's first colour (#10241a) below, so
+   the card sits half on the page and half on the footer. */
+body.sf .news-band { margin-top: 40px; padding: 0 24px !important; background: linear-gradient(180deg, #fff 0 50%, #10241a 50% 100%) !important; }
+body.sf .news-band::before { display: none !important; }
+body.sf .news-band-inner {
+  position: relative; overflow: hidden; isolation: isolate;
+  max-width: 1200px !important; margin: 0 auto; padding: 44px 32px 48px !important;
+  border-radius: 24px !important; text-align: center; border-bottom: 0;
+  background:
+    linear-gradient(115deg, rgba(56, 112, 24, .95) 0%, rgba(82, 145, 38, .9) 55%, rgba(118, 176, 58, .9) 100%),
+    url("/images/hero/slide-jersey-herd.webp") center / cover no-repeat !important;
+  box-shadow: 0 24px 50px -24px rgba(6, 20, 12, .55) !important;
+}
+/* A soft circle top right and a ring bottom left. */
+body.sf .news-band-inner::before, body.sf .news-band-inner::after { content: ""; display: block !important; position: absolute; z-index: -1; border-radius: 50%; pointer-events: none; }
+body.sf .news-band-inner::before { width: 260px; height: 260px; top: -110px; right: -60px; background: rgba(255, 255, 255, .14); }
+body.sf .news-band-inner::after { width: 240px; height: 240px; bottom: -150px; left: -70px; border: 34px solid rgba(16, 36, 26, .22); }
 body.sf .news-band h2 { color: #fff !important; font-weight: 700; }
-body.sf .news-band-sub { color: rgba(255, 255, 255, .72) !important; }
-body.sf .news-band-row { border-radius: 999px; box-shadow: none; }
-body.sf .news-band-form button { border-radius: 999px !important; background: var(--sf-grad) !important; color: #10231a !important; }
+body.sf .news-band h2::after { content: ""; display: block; width: 56px; height: 3px; margin: 16px auto 0; border-radius: 2px; background: #fff; }
+body.sf .news-band-sub { color: rgba(255, 255, 255, .92) !important; margin-top: 18px; }
+body.sf .news-band-form { margin-top: 24px; }
+body.sf .news-band-row { border-radius: 999px; box-shadow: 0 10px 24px -14px rgba(6, 20, 12, .6); }
+body.sf .news-band-row:focus-within { box-shadow: 0 0 0 4px rgba(255, 255, 255, .35); }
+body.sf .news-band-form button { border-radius: 999px !important; background: #10241a !important; color: #fff !important; }
+body.sf .news-band-msg { color: #fff; }
+body.sf .news-band-msg.is-error { color: #fff; background: rgba(127, 29, 29, .45); display: inline-block; padding: 6px 12px; border-radius: 8px; }
 body.sf main:has(+ .news-band) { margin-bottom: 0 !important; }
 body.sf .news-band + .site-footer::before,
 body.sf .news-band + #site-footer::before { display: none; }
@@ -210,9 +229,12 @@ body.sf .site-footer-col h2 {
   background: var(--sf-grad-bright); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: #bef264 !important;
 }
 body.sf .site-footer-col a:hover, body.sf .site-footer-top:hover { color: #fde047 !important; }
-body.sf .news-band { margin-top: 64px; }
-body.sf .news-band::before { content: ""; display: block; height: 3px; background: var(--sf-grad-bright); opacity: .85; }
-@media (max-width: 640px) { body.sf .news-band-inner { padding: 44px 16px 32px !important; } body.sf .news-band { margin-top: 44px; } }
+@media (max-width: 640px) {
+  body.sf .news-band { margin-top: 28px; padding: 0 16px !important; }
+  body.sf .news-band-inner { padding: 36px 18px 38px !important; border-radius: 20px !important; }
+  body.sf .news-band-inner::before { width: 180px; height: 180px; top: -80px; right: -60px; }
+  body.sf .news-band-inner::after { width: 170px; height: 170px; bottom: -110px; left: -70px; border-width: 26px; }
+}
 
 /* Older shared pieces on the public pages, a size up to match. */
 body.sf .lv-type, body.sf .lv-prov-btn, body.sf .lv-prov-text { font-size: 14.5px !important; }
