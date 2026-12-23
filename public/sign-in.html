@@ -8,14 +8,39 @@
     <link rel="icon" href="/images/logo-icon.jpg" />
     <link rel="stylesheet" href="/css/tailwind.css" />
     <link rel="stylesheet" href="/css/style.css" />
+    <link rel="stylesheet" href="/css/storefront.css" />
     <script src="/js/main.js"></script>
+    <script src="/js/site-nav.js"></script>
     <script src="/js/icons.js"></script>
+    <script src="/js/cart.js"></script>
     <script src="/js/seller.js"></script>
     <script src="/js/buyer.js"></script>
     <script src="/js/transport.js"></script>
   </head>
   <body class="bg-gray-50 min-h-screen">
-    <div id="page-header"></div>
+    <nav id="page-topnav" class="site-topnav sticky top-0 z-50">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex justify-between items-center h-16">
+          <a href="/" class="flex items-center gap-3" aria-label="Frontier Marketplace home">
+            <div class="brand-mark-full">
+              <img src="/images/logo-full.jpg" alt="Frontier Farms &amp; Consult" />
+            </div>
+            <span class="hidden sm:block font-bold site-topnav-name">Frontier Marketplace</span>
+          </a>
+          <div class="site-nav ml-4 mr-auto" data-site-nav aria-label="Categories"></div>
+          <div class="header-auth">
+            <a id="login-link" href="/sign-in" class="header-login-link">Sign In</a>
+            <a id="seller-link" href="/register" class="header-seller-link">Create Account</a>
+          </div>
+        </div>
+      </div>
+    </nav>
+    <!-- The site's header and title band, as on the other public pages. -->
+    <header class="page-band">
+      <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+        <p class="page-band-title">Sign <span class="page-hero-accent">In</span></p>
+      </div>
+    </header>
 
     <!-- One sign-in for customers, sellers and drivers, as in the app: choose
          who you are, then your phone number and password. Frontier's team
@@ -60,9 +85,9 @@
         <p class="ob-foot">New to Frontier? <a id="register-link" href="/register">Create an account</a></p>
       </div>
     </main>
+    <footer id="site-footer" class="mt-10"></footer>
 
     <script>
-      document.getElementById("page-header").innerHTML = authPageHeader();
       document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = uiIcon(el.dataset.icon)));
       bindPasswordToggles();
       const form = document.getElementById("login-form");

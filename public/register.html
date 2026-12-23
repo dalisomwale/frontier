@@ -8,8 +8,11 @@
     <link rel="icon" href="/images/logo-icon.jpg" />
     <link rel="stylesheet" href="/css/tailwind.css" />
     <link rel="stylesheet" href="/css/style.css" />
+    <link rel="stylesheet" href="/css/storefront.css" />
     <script src="/js/main.js"></script>
+    <script src="/js/site-nav.js"></script>
     <script src="/js/icons.js"></script>
+    <script src="/js/cart.js"></script>
     <script src="/js/seller.js"></script>
     <script src="/js/buyer.js"></script>
     <script src="/js/transport.js"></script>
@@ -20,7 +23,29 @@
     <script src="/js/transport-ui.js"></script>
   </head>
   <body class="bg-gray-50 min-h-screen">
-    <div id="page-header"></div>
+    <nav id="page-topnav" class="site-topnav sticky top-0 z-50">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex justify-between items-center h-16">
+          <a href="/" class="flex items-center gap-3" aria-label="Frontier Marketplace home">
+            <div class="brand-mark-full">
+              <img src="/images/logo-full.jpg" alt="Frontier Farms &amp; Consult" />
+            </div>
+            <span class="hidden sm:block font-bold site-topnav-name">Frontier Marketplace</span>
+          </a>
+          <div class="site-nav ml-4 mr-auto" data-site-nav aria-label="Categories"></div>
+          <div class="header-auth">
+            <a id="login-link" href="/sign-in" class="header-login-link">Sign In</a>
+            <a id="seller-link" href="/register" class="header-seller-link">Create Account</a>
+          </div>
+        </div>
+      </div>
+    </nav>
+    <!-- The site's header and title band, as on the other public pages. -->
+    <header class="page-band">
+      <div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
+        <p class="page-band-title">Create an <span class="page-hero-accent">Account</span></p>
+      </div>
+    </header>
 
     <!-- Creating an account, one question per screen, as in the app.
          Customer: name, phone, email, password.
@@ -179,9 +204,9 @@
         <p class="ob-foot">Already have an account? <a id="signin-link" href="/sign-in">Sign in</a></p>
       </div>
     </main>
+    <footer id="site-footer" class="mt-10"></footer>
 
     <script>
-      document.getElementById("page-header").innerHTML = authPageHeader();
       const form = document.getElementById("signup");
       const q = getQueryParams();
       const alertBox = document.getElementById("form-alert");
