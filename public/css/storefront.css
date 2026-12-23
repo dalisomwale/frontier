@@ -243,16 +243,29 @@ body.sf .site-footer-col a:hover, body.sf .site-footer-top:hover { color: #fde04
 
 /* Inside the card: the text on the left, the phone rising from the bottom
    edge on the right. */
-body.sf .getapp-card { display: grid; grid-template-columns: 1.3fr 1fr; align-items: center; gap: 24px; padding: 0 48px !important; text-align: left; }
-body.sf .getapp-card > div:first-child { padding: 48px 0; }
-body.sf .getapp-card h2 { margin-top: 8px; font-size: clamp(26px, 3vw, 36px); }
-body.sf .getapp-card h2::after { margin: 16px 0 0; }
-body.sf .getapp-card .news-band-sub { max-width: 34rem; margin: 16px 0 0; }
-body.sf .getapp-card .getapp-phone { margin-top: 40px; }
+body.sf .getapp-card { display: grid; grid-template-columns: 1.4fr 1fr; align-items: center; gap: 16px; max-width: 980px !important; padding: 0 40px !important; text-align: left; }
+body.sf .getapp-card > div:first-child { padding: 34px 0; }
+body.sf .getapp-card .getapp-band-kicker { font-size: 11px; }
+body.sf .getapp-card h2 { margin-top: 6px; font-size: clamp(22px, 2.4vw, 28px); }
+body.sf .getapp-card h2::after { width: 44px; margin: 12px 0 0; }
+body.sf .getapp-card .news-band-sub { max-width: 30rem; margin: 12px 0 0; font-size: 15px; }
+body.sf .getapp-card .getapp-band-btns { gap: 10px; margin-top: 18px; }
+body.sf .getapp-card .getapp-badge { min-width: 0; padding: 7px 16px 7px 12px; border-radius: 12px; }
+body.sf .getapp-card .getapp-badge svg { width: 22px; height: 22px; }
+body.sf .getapp-card .getapp-badge span { font-size: 16px; }
+body.sf .getapp-card .getapp-badge small { font-size: 10px; }
+/* A smaller phone (the side buttons move with its width). */
+body.sf .getapp-card .getapp-phone { width: 190px; height: 270px; margin-top: 26px; padding: 8px 8px 0; border-radius: 34px 34px 0 0; }
+body.sf .getapp-card .getapp-phone::before { top: 15px; width: 58px; height: 17px; margin-left: -29px; }
+body.sf .getapp-card .getapp-phone::after { top: 74px; height: 44px; box-shadow: -194px -16px 0 0 #2b332d, -194px 38px 0 0 #2b332d; }
+body.sf .getapp-card .getapp-phone-screen { border-radius: 27px 27px 0 0; }
+body.sf .getapp-card .getapp-phone-status { height: 32px; padding: 3px 18px 0 22px; font-size: 10px; }
 @media (max-width: 760px) {
   body.sf .getapp-card { grid-template-columns: 1fr; gap: 0; padding: 0 20px !important; }
-  body.sf .getapp-card > div:first-child { padding: 36px 0 8px; }
-  body.sf .getapp-card .getapp-phone { width: 220px; height: 300px; margin-top: 24px; }
+  body.sf .getapp-card > div:first-child { padding: 28px 0 4px; }
+  body.sf .getapp-card .getapp-badge { flex: 1; }
+  body.sf .getapp-card .getapp-phone { width: 170px; height: 190px; margin-top: 18px; }
+  body.sf .getapp-card .getapp-phone::after { box-shadow: none; }
 }
 
 /* Older shared pieces on the public pages, a size up to match. */
