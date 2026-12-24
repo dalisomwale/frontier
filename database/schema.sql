@@ -88,6 +88,25 @@ CREATE TABLE IF NOT EXISTS category_images (
   INDEX idx_category_images (category_id, sort_order)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- suppliers: the trusted suppliers on the home page (Browse by Suppliers)
+-- and in the Suppliers menu, managed on the admin Suppliers page. Listings
+-- are ticked for one by slug (livestock.supplier_slug), or come from a
+-- seller linked to one (sellers.supplier_slug). The slug never changes, so
+-- links keep working when the name does.
+CREATE TABLE IF NOT EXISTS suppliers (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  slug        VARCHAR(40) NOT NULL,
+  name        VARCHAR(150) NOT NULL,
+  logo_path   VARCHAR(255) NOT NULL,
+  url         VARCHAR(255) NULL,
+  status      ENUM('active', 'hidden') NOT NULL DEFAULT 'active',
+  sort_order  INT NOT NULL DEFAULT 0,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_suppliers_slug (slug),
+  INDEX idx_suppliers_order (status, sort_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- sellers: the farmers and suppliers whose livestock Frontier lists. Admin
 -- only - visitors never see sellers; every inquiry comes to Frontier, which
 -- then knows from the listing which seller it is for.

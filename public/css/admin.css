@@ -199,7 +199,7 @@ html.admin-ui .rt-table th[scope="row"] small { display: block; font-size: 11.5p
 
 /* Listing editor: tick the trusted supplier the listing is for. */
 .sup-pick { border: 0; padding: 0; margin: 0; min-width: 0; }
-.sup-pick-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.sup-pick-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .sup-pick-opt { position: relative; display: block; cursor: pointer; }
 .sup-pick-opt input { position: absolute; opacity: 0; pointer-events: none; }
 .sup-pick-card { position: relative; display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 10px; border-radius: 12px; border: 1.5px solid #e5e7eb; background: #f6f7f4; transition: border-color .15s, background .15s, box-shadow .15s; }
@@ -217,3 +217,29 @@ html.admin-ui .rt-table th[scope="row"] small { display: block; font-size: 11.5p
 /* In the listing table: which trusted supplier a listing is for. */
 .sup-tag { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: #ecf5e3; color: #166534; font-size: 11.5px; font-weight: 600; }
 .sup-tag svg { width: 12px; height: 12px; }
+
+/* Admin Suppliers page. */
+.adm-sups td { vertical-align: middle; }
+.sup-move svg { width: 16px; height: 16px; }
+.sup-up svg { transform: rotate(90deg); }
+.sup-down svg { transform: rotate(-90deg); }
+.sup-move:disabled { opacity: .3; cursor: default; }
+.sup-who { all: unset; display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.sup-who-logo { flex: none; display: grid; place-items: center; width: 84px; height: 52px; padding: 6px; border-radius: 10px; background: #f3f4f1; }
+.sup-who-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.sup-who b { display: block; font-weight: 700; color: #111827; }
+.sup-who:hover b { color: #166534; }
+.sup-who small { display: block; font-size: 12px; color: #6b7280; }
+.pill-select[data-value="active"] { background-color: #dcfce7; color: #166534; }
+.pill-select[data-value="hidden"] { background-color: #f3f4f6; color: #374151; }
+.sup-logo-drop { display: flex; align-items: center; gap: 16px; padding: 12px; border: 1.5px dashed #cfd8cb; border-radius: 14px; cursor: pointer; transition: border-color .15s, background .15s; }
+.sup-logo-drop:hover, .sup-logo-drop:focus-within { border-color: #166534; background: #f6faf4; }
+.sup-logo-preview { flex: none; display: grid; place-items: center; width: 160px; height: 96px; padding: 10px; border-radius: 10px; background: #f3f4f1; font-size: 13px; }
+.sup-logo-preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.sup-logo-text b { display: block; color: #166534; }
+.sup-logo-text small { display: block; margin-top: 2px; font-size: 12.5px; color: #6b7280; }
+@media (max-width: 640px) {
+  .sup-who-logo { width: 64px; height: 42px; }
+  .sup-logo-drop { flex-direction: column; align-items: stretch; }
+  .sup-logo-preview { width: auto; }
+}

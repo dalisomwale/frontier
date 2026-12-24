@@ -80,9 +80,9 @@
       document.getElementById("search").placeholder = FEED ? "Search title, kind, location" : "Search title, breed, location";
       const state = { status: "", animal: "", seller: "", q: "", page: 1 };
       let sellers = [];
-      // Trusted suppliers (home page), from the seller list: [{ slug, name }].
+      // Trusted suppliers (admin Suppliers page), from the seller list:
+      // [{ slug, name, logo, status }].
       let suppliers = [];
-      const SUPPLIER_LOGO = (slug) => `/images/suppliers/${slug}.png`;
       let animals = [];
       let purposes = [];
       let breeds = [];
@@ -458,10 +458,10 @@
           </label>`;
         return `
           <fieldset class="sup-pick">
-            <legend class="field-label">Trusted Supplier <span class="text-gray-400 font-normal">(optional: the listing shows on that supplier's page)</span></legend>
+            <legend class="field-label">Trusted Supplier <span class="text-gray-400 font-normal">(optional: the listing shows on that supplier's page; add suppliers on the <a href="/admin/suppliers" class="text-green-800 underline">Suppliers</a> page)</span></legend>
             <div class="sup-pick-row">
               ${opt("", `<span class="sup-pick-none">None</span><span class="sup-pick-name">Not a trusted supplier</span>`, "None")}
-              ${suppliers.map((x) => opt(x.slug, `<span class="sup-pick-logo"><img src="${SUPPLIER_LOGO(x.slug)}" alt=""></span><span class="sup-pick-name">${escapeHtml(x.name)}</span>`, x.name)).join("")}
+              ${suppliers.map((x) => opt(x.slug, `<span class="sup-pick-logo"><img src="${escapeHtml(x.logo)}" alt=""></span><span class="sup-pick-name">${escapeHtml(x.name)}${x.status === "hidden" ? ` <span class="text-gray-400 font-normal">(hidden)</span>` : ""}</span>`, x.name)).join("")}
             </div>
             <p class="field-error hidden" data-error-for="supplier_slug"></p>
           </fieldset>`;

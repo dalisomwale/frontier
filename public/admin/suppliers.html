@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Suppliers - Frontier Marketplace Admin</title>
+    <link rel="icon" href="/images/logo-icon.jpg" />
+    <link rel="stylesheet" href="/css/tailwind.css" />
+    <link rel="stylesheet" href="/css/style.css" />
+    <link rel="stylesheet" href="/css/admin.css" />
+    <script src="/js/main.js"></script>
+    <script src="/js/icons.js"></script>
+    <script src="/js/app-shell.js"></script>
+    <script src="/js/admin.js"></script>
+  </head>
+  <body class="bg-gray-50 admin-pending">
+    <div id="app-sidebar"></div>
+    <div id="admin-topbar"></div>
+
+    <!-- Trusted suppliers: the companies under "Browse by Suppliers" on the
+         home page and in the Suppliers menu, in this order. Listings are
+         ticked for one in the listing form (or come from a seller linked to
+         one on the Sellers page). -->
+    <main class="app-content-shifted tx-page-wide adm-main">
+      <div class="adm-head">
+        <h1>Suppliers</h1>
+        <div class="adm-head-actions">
+          <button type="button" class="btn-grad inline-flex items-center gap-2 px-4 py-2.5 rounded-lg font-semibold" id="add"><span class="w-5 h-5" data-icon="plus"></span> Add Supplier</button>
+        </div>
+      </div>
+      <p class="text-sm text-gray-600 -mt-2 mb-4">Shown on the home page under Browse by Suppliers and in the Suppliers menu, in this order. Tick a supplier on a listing (Livestock or Farm Supplies) to show it on that supplier's page.</p>
+      <section class="an-card">
+        <div class="an-table-wrap" id="list" style="border-top:0;margin-top:-20px"></div>
+      </section>
+    </main>
+
+    <div id="app-bottom-nav"></div>
+
+    <script>
+      document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = uiIcon(el.dataset.icon)));
+      let rows = [];
+      const STATUS_OPTIONS = [{ value: "active", label: "Shown" }, { value: "hidden", label: "Hidden" }];
+      const host = (url) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } };
+      const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+      async function load() {
+        const list = document.getElementById("list");
+        try {
+          rows = (await adminApi("/api/admin/suppliers")).data;
+        } catch (error) {
+          return renderEmptyState(list, { title: "Could not load the suppliers", message: error.message, icon: "alert" });
+        }
+        if (!rows.length) {
+          return renderEmptyState(list, { title: "No suppliers yet", message: "Add one to show Browse by Suppliers on the home page.", icon: "users",
+            action: `<button type="button" class="btn-primary mt-4" data-add-first>Add Supplier</button>` });
+        }
+        list.innerHTML = `<table class="an-table adm-sups">
+          <thead><tr><th class="w-px">Order</th><th>Supplier</th><th class="hidden md:table-cell">Website</th><th class="hidden sm:table-cell">Products</th><th>Website shows it</th><th></th></tr></thead>
+          <tbody>${rows.map((s, i) => `<tr>
+            <td class="whitespace-nowrap">
+              <button type="button" class="tbl-icon sup-move sup-up" data-move="up" data-id="${s.id}" title="Move up" aria-label="Move ${escapeHtml(s.name)} up" ${i === 0 ? "disabled" : ""}>${uiIcon("chevronLeft")}</button>
+              <button type="button" class="tbl-icon sup-move sup-down" data-move="down" data-id="${s.id}" title="Move down" aria-label="Move ${escapeHtml(s.name)} down" ${i === rows.length - 1 ? "disabled" : ""}>${uiIcon("chevronLeft")}</button>
+            </td>
+            <td>
+              <button type="button" class="sup-who" data-edit="${s.id}">
+                <span class="sup-who-logo"><img src="${escapeHtml(s.logo)}" alt=""></span>
+                <span class="min-w-0"><b>${escapeHtml(s.name)}</b><small>/supplier?s=${escapeHtml(s.slug)}</small></span>
+              </button>
+            </td>
+            <td class="hidden md:table-cell">${s.url ? `<a class="text-green-800 hover:underline" href="${escapeHtml(s.url)}" target="_blank" rel="noopener">${escapeHtml(host(s.url))}</a>` : `<span class="muted">None</span>`}</td>
+            <td class="hidden sm:table-cell"><b>${s.product_count}</b> <span class="muted">live</span>
+              ${s.ticked_count || s.seller_count ? `<small class="block muted">${[s.ticked_count ? plural(s.ticked_count, "listing") + " ticked" : "", s.seller_count ? plural(s.seller_count, "seller") + " linked" : ""].filter(Boolean).join(", ")}</small>` : ""}</td>
+            <td><select class="pill-select" data-status="${s.id}" data-value="${s.status}" aria-label="Show ${escapeHtml(s.name)} on the website">
+              ${STATUS_OPTIONS.map((o) => `<option value="${o.value}" ${o.value === s.status ? "selected" : ""}>${o.label}</option>`).join("")}</select></td>
+            <td class="text-right whitespace-nowrap">
+              ${s.status === "active" ? `<a class="tbl-icon" href="/supplier?s=${encodeURIComponent(s.slug)}" target="_blank" rel="noopener" title="View page" aria-label="View ${escapeHtml(s.name)}'s page">${uiIcon("external")}</a>` : ""}
+              <button type="button" class="tbl-icon" data-edit="${s.id}" title="Edit" aria-label="Edit ${escapeHtml(s.name)}">${uiIcon("edit")}</button>
+              <button type="button" class="tbl-icon tbl-icon-danger" data-del="${s.id}" title="Remove" aria-label="Remove ${escapeHtml(s.name)}">${uiIcon("trash")}</button>
+            </td></tr>`).join("")}</tbody></table>`;
+      }
+
+      const find = (id) => rows.find((s) => String(s.id) === String(id));
+
+      document.getElementById("list").addEventListener("click", async (e) => {
+        if (e.target.closest("[data-add-first]")) return edit(null);
+        const ed = e.target.closest("[data-edit]");
+        if (ed) return edit(find(ed.dataset.edit));
+        const del = e.target.closest("[data-del]");
+        if (del) return remove(find(del.dataset.del));
+        const mv = e.target.closest("[data-move]");
+        if (mv && !mv.disabled) {
+          mv.disabled = true;
+          try {
+            await adminApi(`/api/admin/suppliers/${mv.dataset.id}/move`, { method: "POST", body: { direction: mv.dataset.move } });
+          } catch (error) { showNotification(error.message, "error"); }
+          load();
+        }
+      });
+      document.getElementById("list").addEventListener("change", async (e) => {
+        const sel = e.target.closest("[data-status]");
+        if (!sel) return;
+        const s = find(sel.dataset.status);
+        sel.disabled = true;
+        try {
+          const res = await adminApi(`/api/admin/suppliers/${s.id}/status`, { method: "PATCH", body: { status: sel.value } });
+          showNotification(res.message, "success");
+        } catch (error) { showNotification(error.message, "error"); }
+        load();
+      });
+
+      // Add or edit: name, logo (with a preview), website, shown or hidden.
+      function edit(s) {
+        openFormModal({
+          title: s ? `Edit ${s.name}` : "Add Supplier",
+          crumb: s ? s.name : "Add Supplier",
+          submitText: s ? "Save" : "Add Supplier",
+          params: s ? { edit: s.id } : { new: 1 },
+          body: `
+            ${field({ name: "name", label: "Name", value: s ? s.name : "", required: true, attrs: 'maxlength="150" autocomplete="off" placeholder="e.g. Novatek Animal Feeds"' })}
+            <div>
+              <span class="field-label">Logo${s ? "" : ` <span class="text-red-500">*</span>`}</span>
+              <label class="sup-logo-drop">
+                <span class="sup-logo-preview" data-preview>${s ? `<img src="${escapeHtml(s.logo)}" alt="">` : `<span class="muted">No logo yet</span>`}</span>
+                <span class="sup-logo-text"><b>${s ? "Change logo" : "Choose logo"}</b><small>JPEG, PNG or WebP. A clear logo on a white or see-through background looks best.</small></span>
+                <input type="file" name="logo" accept="image/jpeg,image/png,image/webp" class="sr-only">
+              </label>
+              <p class="field-error hidden" data-error-for="logo"></p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              ${field({ name: "url", label: "Website (optional)", value: s && s.url ? s.url : "", attrs: 'maxlength="255" inputmode="url" placeholder="www.example.co.zm"' })}
+              ${field({ name: "status", label: "On the website", value: s ? s.status : "active", options: [{ value: "active", label: "Shown" }, { value: "hidden", label: "Hidden" }] })}
+            </div>`,
+          onOpen(form) {
+            form.logo.addEventListener("change", () => {
+              const file = form.logo.files[0];
+              if (!file) return;
+              const url = URL.createObjectURL(file);
+              form.querySelector("[data-preview]").innerHTML = `<img src="${url}" alt="">`;
+            });
+          },
+          onSubmit: async (form) => {
+            const errors = {};
+            if (form.name.value.trim().length < 2) errors.name = "Please enter the supplier's name.";
+            if (!s && !form.logo.files[0]) errors.logo = "Please choose the supplier's logo.";
+            if (Object.keys(errors).length) {
+              const err = new Error("Please correct the highlighted fields.");
+              err.errors = errors;
+              throw err;
+            }
+            const fd = new FormData();
+            fd.append("name", form.name.value.trim());
+            fd.append("url", form.url.value.trim());
+            fd.append("status", form.status.value);
+            if (form.logo.files[0]) fd.append("logo", form.logo.files[0]);
+            const res = await adminApi(s ? `/api/admin/suppliers/${s.id}` : "/api/admin/suppliers", { method: s ? "PUT" : "POST", body: fd });
+            showNotification(res.message, "success");
+            setTimeout(load, 50);
+          },
+        });
+      }
+
+      async function remove(s) {
+        const linked = s.ticked_count + s.seller_count;
+        const ok = await confirmAction({
+          title: `Remove ${s.name}?`,
+          message: `It goes from the home page and the Suppliers menu, and its page stops working.${linked ? ` ${[s.ticked_count ? plural(s.ticked_count, "listing") : "", s.seller_count ? plural(s.seller_count, "seller") : ""].filter(Boolean).join(" and ")} will no longer be linked to it (the listings stay for sale).` : ""} To keep it but take it off the website, choose Hidden instead.`,
+          confirmText: "Remove",
+          variant: "danger",
+        });
+        if (!ok) return;
+        try {
+          const res = await adminApi(`/api/admin/suppliers/${s.id}`, { method: "DELETE" });
+          showNotification(res.message, "success");
+          load();
+        } catch (error) { showNotification(error.message, "error"); }
+      }
+
+      document.getElementById("add").addEventListener("click", () => edit(null));
+
+      (async () => {
+        await initAdminPage("suppliers");
+        await load();
+        const q = getQueryParams();
+        if (q.new) edit(null);
+        else if (q.edit && find(q.edit)) edit(find(q.edit));
+      })();
+    </script>
+  </body>
+</html>

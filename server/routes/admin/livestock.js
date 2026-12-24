@@ -5,7 +5,7 @@ const { sendEmail, appUrl } = require("../../services/mailer");
 const emails = require("../../lib/emails");
 const { notifySeller } = require("../../services/notifications");
 const { positiveInt, text, oneOf, badRequest, notFound, PROVINCES, isAllBreedsPurpose } = require("../../lib/validate");
-const { SUPPLIER_SLUGS } = require("../../lib/suppliers");
+const { isSupplier } = require("../../lib/suppliers");
 
 const router = express.Router();
 const STATUSES = ["published", "unpublished"];
@@ -139,11 +139,11 @@ async function payload(body, { required = false, lockedPrice = false } = {}) {
   if (!perTonne && weightGiven && body.weight_range !== "" && !weight) errors.weight_range = "Please choose one of the weights.";
   else if (!perTonne && required && !weight) errors.weight_range = "Please choose the weight.";
 
-  // Trusted supplier (home page): one of SUPPLIER_SLUGS, or none (""); only
+  // Trusted supplier (admin Suppliers page), or none (""); only
   // when the form sends it.
   const supplierGiven = "supplier_slug" in body;
   const supplierSlug = supplierGiven && body.supplier_slug ? String(body.supplier_slug) : null;
-  if (supplierSlug && !SUPPLIER_SLUGS.includes(supplierSlug)) errors.supplier_slug = "Please choose one of the trusted suppliers.";
+  if (supplierSlug && !(await isSupplier(supplierSlug))) errors.supplier_slug = "Please choose one of the trusted suppliers.";
 
   if (sellerId && !errors.seller_id) {
     const [sellers] = await pool.query("SELECT id FROM sellers WHERE id = ?", [sellerId]);

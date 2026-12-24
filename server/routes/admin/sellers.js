@@ -8,7 +8,7 @@ const { sendEmail, appUrl } = require("../../services/mailer");
 const emails = require("../../lib/emails");
 const { notifySeller, disconnectSeller } = require("../../services/notifications");
 const { readPickup } = require("../../lib/transport/pickup");
-const { SUPPLIERS, SUPPLIER_SLUGS } = require("../../lib/suppliers");
+const { listSuppliers, isSupplier, isSlugShape } = require("../../lib/suppliers");
 
 const router = express.Router();
 const STATUSES = ["active", "inactive"];
@@ -35,9 +35,10 @@ function payload(body) {
   if (address === undefined) errors.address = "Address must be 255 characters or fewer.";
   if (notes === undefined) errors.notes = "Notes must be 2000 characters or fewer.";
   if (!status) errors.status = "Invalid status.";
-  // Trusted supplier on the home page: one of SUPPLIERS, or none ("").
+  // Trusted supplier (admin Suppliers page), or none (""); checked against
+  // the suppliers table by checkSupplier.
   const supplier = body.supplier_slug == null || body.supplier_slug === "" ? null : String(body.supplier_slug);
-  if (supplier && !SUPPLIER_SLUGS.includes(supplier)) errors.supplier_slug = "Please choose one of the trusted suppliers.";
+  if (supplier && !isSlugShape(supplier)) errors.supplier_slug = "Please choose one of the trusted suppliers.";
 
   if (Object.keys(errors).length) {
     const error = new HttpError(422, "Please correct the highlighted fields.");
@@ -45,6 +46,16 @@ function payload(body) {
     throw error;
   }
   return { name, business_name: businessName, phone, email, province, address, notes, status, supplier_slug: supplier };
+}
+
+// The supplier must be one on the admin Suppliers page.
+async function checkSupplier(p) {
+  if (p.supplier_slug && !(await isSupplier(p.supplier_slug))) {
+    const error = new HttpError(422, "Please correct the highlighted fields.");
+    error.errors = { supplier_slug: "Please choose one of the trusted suppliers." };
+    throw error;
+  }
+  return p;
 }
 
 // Never select password_hash.
@@ -98,8 +109,9 @@ router.get("/", async (req, res, next) => {
         inactive: Number(summary.inactive),
         pending: Number(summary.pending),
       },
-      // For the "Trusted supplier" choice in the seller form.
-      suppliers: SUPPLIERS.map(({ slug, name }) => ({ slug, name })),
+      // For the "Trusted supplier" choice in the seller form (and the
+      // listing form's tick cards).
+      suppliers: (await listSuppliers({ all: true })).map(({ slug, name, logo, status }) => ({ slug, name, logo, status })),
     });
   } catch (error) {
     next(error);
@@ -148,7 +160,7 @@ const pickupValues = (k) => (k ? [k.district, k.address, k.lat, k.lng] : [null, 
 
 router.post("/", async (req, res, next) => {
   try {
-    const p = payload(req.body);
+    const p = await checkSupplier(payload(req.body));
     const pickup = pickupOf(req.body, p.province);
     const [result] = await pool.query(
       `INSERT INTO sellers (name, business_name, phone, email, province, address, notes, status, supplier_slug,
@@ -169,7 +181,7 @@ router.post("/", async (req, res, next) => {
 router.put("/:id", async (req, res, next) => {
   try {
     const id = positiveInt(req.params.id);
-    const p = payload(req.body);
+    const p = await checkSupplier(payload(req.body));
     // Forms that don't send the pickup fields leave the pickup point as it is.
     const withPickup = ["pickup_district", "pickup_address", "pickup_lat", "pickup_lng"].some((k) => k in req.body);
     const pickup = withPickup ? pickupOf(req.body, p.province) : null;

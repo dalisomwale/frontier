@@ -35,6 +35,7 @@ function renderBottomNav(variant = "public") {
           { href: "/admin/livestock?kind=supplies", icon: "feed", label: "Supplies", match: ["/admin/livestock"], feed: true },
           { href: "/admin/categories", icon: "layers", label: "Categories", match: ["/admin/categories"] },
           { href: "/admin/breeds", icon: "tag", label: "Breeds", match: ["/admin/breeds"] },
+          { href: "/admin/suppliers", icon: "shield", label: "Suppliers", match: ["/admin/suppliers"] },
           { href: "/admin/orders", icon: "cart", label: "Orders", match: ["/admin/orders"], orderBadge: true },
           { href: "/admin/transactions", icon: "receipt", label: "Transactions", match: ["/admin/transactions"] },
           { href: "/admin/payouts", icon: "wallet", label: "Payouts", match: ["/admin/payouts"] },
@@ -99,6 +100,7 @@ function renderSidebar(active) {
       ],
     },
     { key: "breeds", href: "/admin/breeds", icon: "tag", label: "Breeds" },
+    { key: "suppliers", href: "/admin/suppliers", icon: "shield", label: "Suppliers" },
     // Money in and out.
     { section: "Sales" },
     { key: "orders", href: "/admin/orders", icon: "cart", label: "Orders", orderBadge: true },

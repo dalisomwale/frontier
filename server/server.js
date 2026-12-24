@@ -477,7 +477,7 @@ const LATE_TABLES = ["seller_password_resets", "seller_sessions", "seller_notifi
   "transport_vehicles", "transport_vehicle_types", "transport_vehicle_cargo", "transport_vehicle_files", "transport_drivers", "transport_driver_declines", "transport_price_bands", "transport_settings", "transport_bookings",
   "transport_booking_orders", "transport_offers", "transport_quantities", "transport_submissions", "transport_photos", "transport_disputes",
   "transport_events", "transport_locations", "transport_ratings", "platform_ratings",
-  "newsletter_subscribers", "newsletter_campaigns", "newsletter_sends", "seller_reviews", "push_devices", "request_once"];
+  "newsletter_subscribers", "newsletter_campaigns", "newsletter_sends", "seller_reviews", "push_devices", "request_once", "suppliers"];
 // Columns added by later updates, added at startup when missing.
 const LATE_COLUMNS = [
   ["livestock", "price", "DECIMAL(12,2) NULL AFTER quantity"],
@@ -577,6 +577,12 @@ async function ensureLateTables() {
     } catch (error) {
       console.error(`Could not add ${table}.${column}: ${error.message}. Run: npm run db:setup`);
     }
+  }
+  // Trusted suppliers: the first four when the table is new.
+  try {
+    await require("./lib/suppliers").seedSuppliers(pool);
+  } catch (error) {
+    console.error(`Could not add the trusted suppliers: ${error.message}. Run: npm run db:setup`);
   }
   // Farm supplies: more kinds of category and more selling units.
   for (const [table, column, type, has, def] of [

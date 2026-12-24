@@ -16,12 +16,15 @@ const UPLOAD_DIR = path.join(__dirname, "..", "..", "public", "uploads", "livest
 const PUBLIC_PREFIX = "/uploads/livestock";
 const TAXONOMY_DIR = path.join(__dirname, "..", "..", "public", "uploads", "taxonomy");
 const TAXONOMY_PREFIX = "/uploads/taxonomy";
+const SUPPLIER_DIR = path.join(__dirname, "..", "..", "public", "uploads", "suppliers");
+const SUPPLIER_PREFIX = "/uploads/suppliers";
 const MAX_FILES = 10;
 const MAX_BYTES = 12 * 1024 * 1024;
 const ALLOWED_MIMES = ["image/jpeg", "image/png", "image/webp"];
 
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 fs.mkdirSync(TAXONOMY_DIR, { recursive: true });
+fs.mkdirSync(SUPPLIER_DIR, { recursive: true });
 
 const uploadImages = multer({
   storage: multer.memoryStorage(),
@@ -90,6 +93,45 @@ async function saveTaxonomyImage(buffer, prefix) {
     .webp({ quality: 76 })
     .toFile(path.join(TAXONOMY_DIR, name));
   return `${TAXONOMY_PREFIX}/${name}`;
+}
+
+// A trusted supplier's logo (admin Suppliers page). Field name: "logo".
+// Kept whole (no cropping) with its transparency, as a PNG.
+const uploadSupplierLogo = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_BYTES, files: 1 },
+  fileFilter: (req, file, cb) => {
+    if (ALLOWED_MIMES.includes(file.mimetype)) return cb(null, true);
+    return cb(badRequest("The logo must be a JPEG, PNG or WebP image."));
+  },
+}).single("logo");
+
+async function saveSupplierLogo(buffer, slug) {
+  let image;
+  try {
+    image = sharp(buffer, { failOn: "error" }).rotate();
+    await image.metadata();
+  } catch {
+    throw badRequest("That file is not a valid image.");
+  }
+  const name = `${slug}-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.png`;
+  try {
+    await image
+      .resize({ width: 800, height: 400, fit: "inside", withoutEnlargement: true })
+      .png({ compressionLevel: 9 })
+      .toFile(path.join(SUPPLIER_DIR, name));
+  } catch (error) {
+    fs.unlink(path.join(SUPPLIER_DIR, name), () => {});
+    if (error && error.code) throw error;
+    throw badRequest("The logo couldn't be read. Please choose it again.");
+  }
+  return `${SUPPLIER_PREFIX}/${name}`;
+}
+
+// Only uploaded logos are deleted (not the ones that ship in /images).
+function deleteSupplierLogo(publicPath) {
+  if (!publicPath || !publicPath.startsWith(`${SUPPLIER_PREFIX}/`)) return;
+  fs.unlink(path.join(SUPPLIER_DIR, path.basename(publicPath)), () => {});
 }
 
 function deleteTaxonomyImage(publicPath) {
@@ -256,4 +298,7 @@ module.exports = {
   deleteTaxonomyImage,
   uploadPurposeImages,
   MAX_PURPOSE_PHOTOS,
+  uploadSupplierLogo,
+  saveSupplierLogo,
+  deleteSupplierLogo,
 };

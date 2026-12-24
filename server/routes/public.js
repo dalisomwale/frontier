@@ -10,7 +10,7 @@ const express = require("express");
 const pool = require("../db");
 const { positiveInt, text, notFound, PROVINCES, isAllBreedsPurpose } = require("../lib/validate");
 const analytics = require("../lib/analytics");
-const { SUPPLIERS, SUPPLIER_SLUGS, supplierBySlug } = require("../lib/suppliers");
+const { listSuppliers, supplierBySlug, publicShape, isSlugShape } = require("../lib/suppliers");
 
 const router = express.Router();
 const MAX_PAGE_SIZE = 48;
@@ -58,7 +58,8 @@ function readFilters(query) {
     location: text(query.location, 150) || null,
     q: text(query.q, 100) || null,
     condition: ["new", "used"].includes(query.condition) ? query.condition : null,
-    supplier: SUPPLIER_SLUGS.includes(query.supplier) ? query.supplier : null,
+    // A supplier's slug (one that isn't a supplier simply lists nothing).
+    supplier: isSlugShape(query.supplier) ? query.supplier : null,
   };
 }
 
@@ -121,10 +122,6 @@ function buildWhere(filters, upTo = "location") {
   return { sql: where.join(" AND "), params };
 }
 
-// Animal categories for the homepage tiles, chips and first dropdown, with
-// live counts. Tiles use the photo uploaded in the admin (image_path), else
-// a cover photo taken from a real listing (cover_image).
-// The outer table is aliased `an` because FROM/VISIBLE already use `a`.
 // Trusted suppliers (home page and /supplier): name, logo, website and how
 // many products they have live, in total and by kind.
 async function supplierCounts(slug = null) {
@@ -149,7 +146,7 @@ const withCounts = (supplier, rows) => {
 router.get("/suppliers", async (req, res, next) => {
   try {
     const rows = await supplierCounts();
-    res.json({ success: true, data: SUPPLIERS.map((s) => withCounts(s, rows)) });
+    res.json({ success: true, data: (await listSuppliers()).map((s) => withCounts(publicShape(s), rows)) });
   } catch (error) {
     next(error);
   }
@@ -157,14 +154,18 @@ router.get("/suppliers", async (req, res, next) => {
 
 router.get("/suppliers/:slug", async (req, res, next) => {
   try {
-    const supplier = supplierBySlug(req.params.slug);
+    const supplier = await supplierBySlug(req.params.slug);
     if (!supplier) throw notFound("Supplier not found.");
-    res.json({ success: true, data: withCounts(supplier, await supplierCounts(supplier.slug)) });
+    res.json({ success: true, data: withCounts(publicShape(supplier), await supplierCounts(supplier.slug)) });
   } catch (error) {
     next(error);
   }
 });
 
+// Animal categories for the homepage tiles, chips and first dropdown, with
+// live counts. Tiles use the photo uploaded in the admin (image_path), else
+// a cover photo taken from a real listing (cover_image).
+// The outer table is aliased `an` because FROM/VISIBLE already use `a`.
 router.get("/animals", async (req, res, next) => {
   try {
     const kind = readKind(req.query.kind, false);

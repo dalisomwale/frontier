@@ -341,6 +341,8 @@ async function main() {
   await addColumns("livestock", [
     ["supplier_slug", "VARCHAR(40) NULL AFTER seller_id, ADD INDEX idx_livestock_supplier (supplier_slug)"],
   ], "listings can be ticked for a trusted supplier");
+  // Trusted suppliers (table from schema.sql): the first four when it's new.
+  if (await require("../server/lib/suppliers").seedSuppliers(conn)) console.log("  + trusted suppliers added (Novatek, Farmers Barn, Farmfeed, Livestock Services)");
   await addColumns("orders", [
     ["transport_booking_id", "INT UNSIGNED NULL AFTER seller_paid_ref, ADD INDEX idx_orders_transport (transport_booking_id)"],
   ], "orders can be carried by a transport provider");
