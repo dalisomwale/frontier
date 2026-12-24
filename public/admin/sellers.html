@@ -386,7 +386,7 @@
         const status = field({ name: "status", label: "Status", value: s.status || "active", options: [{ value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }] });
         // Linked to a trusted supplier: their products show on that supplier's page.
         // (Left out until the list has loaded, so saving can't unlink them.)
-        const supplier = !suppliers.length ? "" : field({ name: "supplier_slug", label: "Trusted Supplier (optional)", value: s.supplier_slug || "", help: "Their products show on that supplier's page, from the Our Trusted Suppliers section on the home page.",
+        const supplier = !suppliers.length ? "" : field({ name: "supplier_slug", label: "Trusted Supplier (optional)", value: s.supplier_slug || "", help: "Their products show on that supplier's page, from Browse by Suppliers on the home page and Suppliers in the menu.",
           options: [{ value: "", label: "Not a trusted supplier" }, ...suppliers.map((x) => ({ value: x.slug, label: x.name }))] });
         openFormModal({
           title: s.id ? "Edit Seller" : "Add Seller",

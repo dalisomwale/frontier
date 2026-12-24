@@ -1,7 +1,7 @@
 // Top bar menus on the public pages: Livestock ▾, Feed & Fodder ▾,
-// Manure & Compost ▾ and Farm Equipment ▾ (big panels on desktop); on phones
-// a ☰ button opens a full-screen menu with the same four as tabs. Any header
-// with [data-site-nav] gets it.
+// Manure & Compost ▾ and Suppliers ▾ (big panels on desktop); on phones a ☰
+// button opens a full-screen menu with the same four as tabs. Any header
+// with [data-site-nav] gets it. (Farm equipment is on the Farm Supplies page.)
 //
 // Each panel lists its types (animals, or the department's supply types)
 // with their purposes / kinds underneath.
@@ -29,6 +29,11 @@
   // Farm supplies: feed & fodder, manure & compost, farm equipment.
   const feeds = () => once("feeds", () => getJson("/api/animals?kind=supplies"));
   const DEPTS = [["feed", "Feed & Fodder"], ["manure", "Manure & Compost"], ["equipment", "Farm Equipment"]];
+  // The departments with a tab of their own; Suppliers takes the last tab.
+  const TAB_DEPTS = DEPTS.filter(([k]) => k !== "equipment");
+  // Trusted suppliers: logo, name and their page (/supplier?s=...).
+  const suppliers = () => once("suppliers", () => getJson("/api/suppliers"));
+  const supplierHref = (slug) => `/supplier?s=${encodeURIComponent(slug)}`;
   const purposes = (id) => once(`p${id}`, () => getJson(`/api/categories?animal_id=${encodeURIComponent(id)}`));
 
   // On the home page the listings filter in place.
@@ -81,6 +86,18 @@
     </div>`;
   }
 
+  // Suppliers: a tile per trusted supplier, each opening its page.
+  async function suppliersPanel() {
+    const list = await suppliers();
+    if (!list.length) return `<p class="snav-empty">No suppliers yet.</p>`;
+    return `<div class="snav-sups">${list.map((x) => `
+      <a class="snav-sup" href="${supplierHref(x.slug)}">
+        <span class="snav-sup-logo"><img src="${esc(x.logo)}" alt="" loading="lazy"></span>
+        <b>${esc(x.name)}</b>
+      </a>`).join("")}
+    </div>`;
+  }
+
   async function showPanel(tab, activeIndex = 0) {
     openTab = tab;
     header.querySelectorAll("[data-nav-tab]").forEach((b) => {
@@ -92,7 +109,7 @@
     if (!panel.innerHTML || panel.dataset.tab !== tab) panel.innerHTML = `<div class="snav-loading">Loading…</div>`;
     panel.dataset.tab = tab;
     try {
-      const html = tab === "livestock" ? await livestockPanel() : await deptPanel(tab);
+      const html = tab === "livestock" ? await livestockPanel() : tab === "suppliers" ? await suppliersPanel() : await deptPanel(tab);
       if (openTab === tab) panel.innerHTML = html;
     } catch {
       if (openTab === tab) panel.innerHTML = `<p class="snav-empty">Could not load. Please try again.</p>`;
@@ -120,6 +137,15 @@
         </div>`;
         return;
       }
+      if (tab === "suppliers") {
+        const sups = await suppliers();
+        body.innerHTML = `<div class="snav-list">${sups.map((x) => `
+          <a class="snav-row" href="${supplierHref(x.slug)}">
+            <span class="snav-ph snav-ph-logo"><img src="${esc(x.logo)}" alt=""></span>
+            <b>${esc(x.name)}</b><span class="snav-chev" aria-hidden="true">›</span>
+          </a>`).join("") || `<p class="snav-empty">No suppliers yet.</p>`}</div>`;
+        return;
+      }
       const list = tab === "livestock" ? await animals() : (await feeds()).filter((f) => f.kind === tab);
       body.innerHTML = `<div class="snav-list">${list.map((x, i) => `
         <button type="button" class="snav-row" data-sheet-drill="${x.id}">
@@ -144,7 +170,7 @@
         <button type="button" class="snav-x" data-sheet-close aria-label="Close menu">✕</button>
       </div>
       <form class="snav-search" action="/" role="search"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><input name="q" type="search" placeholder="Search livestock, feed, provinces" aria-label="Search"></form>
-      <div class="snav-seg"><button type="button" data-sheet-tab="livestock" class="is-on">Livestock</button><button type="button" data-sheet-tab="feed">Feed</button><button type="button" data-sheet-tab="manure">Manure</button><button type="button" data-sheet-tab="equipment">Equipment</button></div>
+      <div class="snav-seg"><button type="button" data-sheet-tab="livestock" class="is-on">Livestock</button><button type="button" data-sheet-tab="feed">Feed</button><button type="button" data-sheet-tab="manure">Manure</button><button type="button" data-sheet-tab="suppliers">Suppliers</button></div>
       <div class="snav-sheet-body" data-sheet-body></div>
       <div class="snav-sheet-foot">
         <span data-sheet-auth></span>
@@ -197,7 +223,8 @@
     const hereDept = new URLSearchParams(location.search).get("dept") || "";
     slot.innerHTML = `
       <button type="button" class="snav-tab" data-nav-tab="livestock" aria-haspopup="true" aria-expanded="false">Livestock <span class="snav-caret" aria-hidden="true">▾</span></button>
-      ${DEPTS.map(([k, name]) => `<button type="button" class="snav-tab ${here.startsWith("/feed") && hereDept === k ? "is-here" : ""}" data-nav-tab="${k}" aria-haspopup="true" aria-expanded="false">${name} <span class="snav-caret" aria-hidden="true">▾</span></button>`).join("")}`;
+      ${TAB_DEPTS.map(([k, name]) => `<button type="button" class="snav-tab ${here.startsWith("/feed") && hereDept === k ? "is-here" : ""}" data-nav-tab="${k}" aria-haspopup="true" aria-expanded="false">${name} <span class="snav-caret" aria-hidden="true">▾</span></button>`).join("")}
+      <button type="button" class="snav-tab ${here.startsWith("/supplier") ? "is-here" : ""}" data-nav-tab="suppliers" aria-haspopup="true" aria-expanded="false">Suppliers <span class="snav-caret" aria-hidden="true">▾</span></button>`;
     panel = document.createElement("div");
     panel.className = "snav-panel";
     panel.hidden = true;

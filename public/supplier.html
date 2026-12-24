@@ -148,7 +148,7 @@
           document.getElementById("sup-title").innerHTML = heroTitleHtml("Trusted Supplier");
           return renderEmptyState(document.getElementById("sup-page"), {
             title: error.status === 404 ? "We couldn't find that supplier" : "This page could not be loaded",
-            message: error.status === 404 ? "Please choose one from Our Trusted Suppliers on the home page." : error.message,
+            message: error.status === 404 ? "Please choose one from Browse by Suppliers on the home page." : error.message,
             icon: "alert",
             action: `<a href="/#suppliers" class="btn-primary">See our suppliers</a>`,
           });
