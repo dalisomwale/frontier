@@ -64,14 +64,10 @@
             <div class="sf-head-text">
               <h2 id="prod-heading" class="sf-h2">Products</h2>
             </div>
-            <div class="sf-arrows">
-              <button type="button" class="sf-arrow" id="sf-prev" aria-label="Previous products"><span data-icon="chevronLeft"></span></button>
-              <button type="button" class="sf-arrow" id="sf-next" aria-label="More products"><span data-icon="chevronRight"></span></button>
-            </div>
           </div>
           <div id="sf-depts" class="mb-6"></div>
           <div id="sf-products" class="sf-products"></div>
-          <div class="sf-more-row"><button type="button" id="sf-more" class="sf-more" hidden>Load more</button></div>
+          <div id="sf-pages" class="mt-10"></div>
         </section>
       </div>
 
@@ -95,7 +91,6 @@
     <script>
       document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = uiIcon(el.dataset.icon)));
 
-      const PAGE_SIZE = 12;
       const state = { type: null, stage: "", province: "", page: 1, feedTypes: [] };
 
       function updateUrl() {
@@ -134,25 +129,34 @@
         });
       }
 
-      async function loadProducts(append = false) {
+      // The products, 5 rows a page, then Previous / Next.
+      async function loadProducts() {
         const box = document.getElementById("sf-products");
-        if (!append) box.innerHTML = sfSkeletons(8);
-        const params = new URLSearchParams({ kind: sx.dept || "supplies", page: sx.page, limit: 8 });
+        const pages = document.getElementById("sf-pages");
+        box.innerHTML = sfSkeletons(sfPageSize());
+        const params = new URLSearchParams({ kind: sx.dept || "supplies", page: sx.page, limit: sfPageSize() });
         if (sx.province) params.set("location", sx.province);
         try {
           const res = await apiRequest(`/api/livestock?${params}`);
           sx.pages = res.pagination.total;
           const html = res.data.map(sfProductCard).join("");
-          if (!res.data.length && !append) box.innerHTML = `<p class="sf-empty">${sx.province ? `Nothing listed in ${escapeHtml(sx.province)} yet.` : "Nothing is listed here yet. Please check back soon."}</p>`;
-          else if (append) box.insertAdjacentHTML("beforeend", html);
-          else box.innerHTML = html;
+          if (!res.data.length && sx.page > 1) { sx.page = 1; return loadProducts(); }
+          box.innerHTML = res.data.length ? html : `<p class="sf-empty">${sx.province ? `Nothing listed in ${escapeHtml(sx.province)} yet.` : "Nothing is listed here yet. Please check back soon."}</p>`;
           sfBindProducts(box, res.data);
-          document.getElementById("sf-prev").disabled = sx.page <= 1;
-          document.getElementById("sf-next").disabled = sx.page >= sx.pages;
-          document.getElementById("sf-more").hidden = sx.page >= sx.pages;
+          sfPager(pages, {
+            current: res.pagination.current,
+            total: res.pagination.total,
+            label: "Product pages",
+            onPage: (page) => {
+              sx.page = page;
+              document.getElementById("sf-shop").scrollIntoView({ behavior: "smooth" });
+              loadProducts();
+            },
+          });
           return res;
         } catch (error) {
           box.innerHTML = `<p class="sf-empty">The products could not be loaded. ${escapeHtml(error.message)}</p>`;
+          pages.innerHTML = "";
           return null;
         }
       }
@@ -184,9 +188,6 @@
         if (sx.dept) document.getElementById("feed-title").innerHTML = heroTitleHtml(KIND_NAMES[sx.dept]);
       }
 
-      document.getElementById("sf-prev").addEventListener("click", () => { if (sx.page > 1) { sx.page -= 1; loadProducts(); } });
-      document.getElementById("sf-next").addEventListener("click", () => { if (sx.page < sx.pages) { sx.page += 1; loadProducts(); } });
-      document.getElementById("sf-more").addEventListener("click", () => { if (sx.page < sx.pages) { sx.page += 1; loadProducts(true); } });
 
       async function loadStages() {
         const res = await apiRequest(`/api/livestock/filters?animal_id=${encodeURIComponent(state.type.id)}${state.stage ? `&category_id=${encodeURIComponent(state.stage)}` : ""}`);
@@ -237,13 +238,14 @@
         updateUrl();
         const container = document.getElementById("listings-container");
         const pagination = document.getElementById("pagination-container");
-        container.innerHTML = sfSkeletons(8);
-        const params = new URLSearchParams({ animal_id: state.type.id, page: state.page, limit: PAGE_SIZE });
+        container.innerHTML = sfSkeletons(sfPageSize());
+        const params = new URLSearchParams({ animal_id: state.type.id, page: state.page, limit: sfPageSize() });
         if (state.stage) params.set("category_id", state.stage);
         if (state.province) params.set("location", state.province);
         try {
           const res = await apiRequest(`/api/livestock?${params}`);
           pagination.innerHTML = "";
+          if (!res.data.length && state.page > 1) { state.page = 1; return loadListings(); }
           if (!res.data.length) {
             const filtered = state.stage || state.province;
             return renderEmptyState(container, {
@@ -254,13 +256,16 @@
           }
           container.innerHTML = res.data.map(sfProductCard).join("");
           sfBindProducts(container, res.data);
-          if (res.pagination.total > 1) {
-            pagination.appendChild(createPagination(res.pagination.current, res.pagination.total, (page) => {
+          sfPager(pagination, {
+            current: res.pagination.current,
+            total: res.pagination.total,
+            label: "Product pages",
+            onPage: (page) => {
               state.page = page;
               window.scrollTo({ top: 0, behavior: "smooth" });
               loadListings();
-            }));
-          }
+            },
+          });
         } catch (error) {
           renderEmptyState(container, { title: "This could not be loaded", message: error.message, icon: "alert" });
         }
@@ -285,6 +290,12 @@
         if (!document.getElementById("province-filter").contains(e.target)) setProvinceOpen(false);
       });
       document.addEventListener("keydown", (e) => { if (e.key === "Escape") setProvinceOpen(false); });
+
+      // A new row length means a new page size: start again from page 1.
+      sfOnPageSizeChange(() => {
+        if (state.type) { state.page = 1; loadListings(); }
+        else if (!document.getElementById("supplies-home").hidden) { sx.page = 1; loadProducts(); }
+      });
 
       document.addEventListener("DOMContentLoaded", async () => {
         const q = getQueryParams();

@@ -2837,9 +2837,30 @@ body.admin-pending main {
     font-size: 13px;
   }
 
-  .pager-step span {
+  /* Phones: Previous / Next keep their words; the numbers become "Page 2 of 5". */
+  .pager {
+    justify-content: space-between;
+  }
+
+  .pager-pages {
     display: none;
   }
+
+  .pager .pager-of {
+    display: inline;
+  }
+
+  .pager-step {
+    padding: 0 14px;
+  }
+}
+
+.pager-of {
+  display: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: #4b5563;
+  white-space: nowrap;
 }
 
 .verified-badge {

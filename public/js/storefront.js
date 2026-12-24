@@ -104,6 +104,61 @@ function sfSkeletons(n = 8) {
   return Array.from({ length: n }, () => `<div class="sf-prod is-skel"><span class="sf-prod-media"></span><span class="sf-skel"></span><span class="sf-skel is-short"></span></div>`).join("");
 }
 
+// Product lists show 5 rows a page, then Previous / Next. A row is as long
+// as .sf-products makes it: 4 on computers, 3 on tablets, 2 on phones.
+const SF_ROWS = 5;
+const SF_NARROW = ["(max-width: 767px)", "(max-width: 1023px)"];
+function sfPageSize() {
+  const cols = matchMedia(SF_NARROW[0]).matches ? 2 : matchMedia(SF_NARROW[1]).matches ? 3 : 4;
+  return cols * SF_ROWS;
+}
+// When the row length changes (a phone turned, a window resized), so does
+// the page size: callback() reloads the list.
+function sfOnPageSizeChange(callback) {
+  let size = sfPageSize();
+  SF_NARROW.forEach((q) => matchMedia(q).addEventListener("change", () => {
+    if (sfPageSize() !== size) { size = sfPageSize(); callback(); }
+  }));
+}
+
+// Page numbers to show: the first, the last and those around the current
+// one, with "gap" where some are left out.
+function sfPageList(current, total) {
+  const pages = new Set([1, total, current, current - 1, current + 1]);
+  if (current <= 3) [2, 3, 4].forEach((n) => pages.add(n));
+  if (current >= total - 2) [total - 1, total - 2, total - 3].forEach((n) => pages.add(n));
+  const sorted = [...pages].filter((n) => n >= 1 && n <= total).sort((x, y) => x - y);
+  const out = [];
+  sorted.forEach((n, i) => {
+    if (i && n - sorted[i - 1] > 1) out.push(n - sorted[i - 1] === 2 ? n - 1 : "gap");
+    out.push(n);
+  });
+  return out;
+}
+
+// Previous, the page numbers ("Page 2 of 5" on phones) and Next under a
+// product list. Empty when everything fits on one page.
+function sfPager(host, { current, total, onPage, label = "Pages" }) {
+  if (!total || total <= 1) { host.innerHTML = ""; return; }
+  const arrow = (dir) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${dir === "prev" ? "m15 18-6-6 6-6" : "m9 18 6-6-6-6"}"/></svg>`;
+  host.innerHTML = `
+    <nav class="pager" aria-label="${escapeHtml(label)}">
+      <button type="button" class="pager-btn pager-step" data-page="${current - 1}" ${current <= 1 ? "disabled" : ""} aria-label="Previous page">${arrow("prev")}<span>Previous</span></button>
+      <div class="pager-pages">
+        ${sfPageList(current, total).map((n) => n === "gap"
+          ? `<span class="pager-gap" aria-hidden="true">…</span>`
+          : `<button type="button" class="pager-btn ${n === current ? "is-current" : ""}" data-page="${n}" ${n === current ? 'aria-current="page"' : ""} aria-label="Page ${n}">${n}</button>`).join("")}
+      </div>
+      <span class="pager-of">Page ${current} of ${total}</span>
+      <button type="button" class="pager-btn pager-step" data-page="${current + 1}" ${current >= total ? "disabled" : ""} aria-label="Next page"><span>Next</span>${arrow("next")}</button>
+    </nav>`;
+  host.querySelectorAll("[data-page]").forEach((btn) => btn.addEventListener("click", () => {
+    const page = Number(btn.dataset.page);
+    if (!page || page === current || page < 1 || page > total) return;
+    onPage(page);
+  }));
+}
+
 // A filter row like the livestock one: choice chips on the left (`options`:
 // [[value, label], ...]) and a Province button on the right. Calls
 // onChange({ value, province }) after each change.

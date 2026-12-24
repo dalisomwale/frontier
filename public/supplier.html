@@ -65,7 +65,6 @@
     <script>
       document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = uiIcon(el.dataset.icon)));
 
-      const PAGE_SIZE = 12;
       const KINDS = ["livestock", "feed", "manure", "equipment"];
       const st = { supplier: null, kind: "", province: "", page: 1, bar: null };
 
@@ -105,12 +104,13 @@
         updateUrl();
         const box = document.getElementById("sup-products");
         const pages = document.getElementById("sup-pages");
-        box.innerHTML = sfSkeletons(8);
+        box.innerHTML = sfSkeletons(sfPageSize());
         pages.innerHTML = "";
-        const params = new URLSearchParams({ supplier: st.supplier.slug, kind: st.kind || "all", page: st.page, limit: PAGE_SIZE });
+        const params = new URLSearchParams({ supplier: st.supplier.slug, kind: st.kind || "all", page: st.page, limit: sfPageSize() });
         if (st.province) params.set("location", st.province);
         try {
           const res = await apiRequest(`/api/livestock?${params}`);
+          if (!res.data.length && st.page > 1) { st.page = 1; return loadProducts(); }
           if (!res.data.length) {
             const filtered = st.kind || st.province;
             return renderEmptyState(box, {
@@ -121,17 +121,23 @@
           }
           box.innerHTML = res.data.map(sfProductCard).join("");
           sfBindProducts(box, res.data);
-          if (res.pagination.total > 1) {
-            pages.appendChild(createPagination(res.pagination.current, res.pagination.total, (page) => {
+          sfPager(pages, {
+            current: res.pagination.current,
+            total: res.pagination.total,
+            label: "Product pages",
+            onPage: (page) => {
               st.page = page;
               document.getElementById("sup-shop").scrollIntoView({ behavior: "smooth" });
               loadProducts();
-            }));
-          }
+            },
+          });
         } catch (error) {
           renderEmptyState(box, { title: "The products could not be loaded", message: error.message, icon: "alert" });
         }
       }
+
+      // A new row length means a new page size: start again from page 1.
+      sfOnPageSizeChange(() => { if (st.supplier) { st.page = 1; loadProducts(); } });
 
       document.addEventListener("DOMContentLoaded", async () => {
         const q = getQueryParams();
