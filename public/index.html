@@ -106,6 +106,19 @@
         </div>
       </section>
 
+      <!-- Our trusted suppliers: a tile per supplier (from /api/suppliers),
+           each opening a page of only their products (/supplier?s=...). -->
+      <section id="suppliers" class="sf-suppliers" aria-labelledby="suppliers-heading" hidden>
+        <div class="sf-wrap sf-sup-grid">
+          <div class="sf-sup-intro">
+            <h2 id="suppliers-heading" class="sf-sup-title">Our Trusted <span>Suppliers</span></h2>
+            <p class="sf-sup-stat"><span class="sf-sup-icon" data-icon="shield"></span><span data-sup-stat></span></p>
+            <a class="sf-sup-all" href="/feed">All farm supplies <span aria-hidden="true">&rarr;</span></a>
+          </div>
+          <div class="sf-sup-tiles" data-suppliers></div>
+        </div>
+      </section>
+
       <div class="sf-wrap">
         <section id="listings" class="sf-section anchor-section" aria-labelledby="livestock-heading">
           <div class="sf-head">
@@ -226,6 +239,26 @@
             ? `<a class="sf-partner" href="${escapeHtml(p.url)}" target="_blank" rel="noopener" title="${escapeHtml(p.name)}">${img}</a>`
             : `<span class="sf-partner" title="${escapeHtml(p.name)}">${img}</span>`;
         }).join("");
+      }
+
+      async function renderSuppliers() {
+        let list = [];
+        try {
+          list = (await apiRequest("/api/suppliers")).data;
+        } catch {
+          list = [];
+        }
+        document.getElementById("suppliers").hidden = !list.length;
+        if (!list.length) return;
+        const total = list.reduce((n, x) => n + x.product_count, 0);
+        document.querySelector("[data-sup-stat]").innerHTML = total
+          ? `${total.toLocaleString()}<small>product${total === 1 ? "" : "s"}</small>`
+          : `${list.length}<small>suppliers</small>`;
+        document.querySelector("[data-suppliers]").innerHTML = list.map((x) => `
+          <a class="sf-sup-tile" href="/supplier?s=${encodeURIComponent(x.slug)}" aria-label="${escapeHtml(x.name)}: see their products">
+            <span class="sf-sup-logo"><img src="${escapeHtml(x.logo)}" alt="${escapeHtml(x.name)}" loading="lazy" decoding="async"></span>
+            <span class="sf-sup-name">${escapeHtml(x.name)}</span>
+          </a>`).join("");
       }
 
       // Farm Supplies on the home page: the types as tiles and the newest products.
@@ -1044,6 +1077,7 @@
         initHeader();
         initHero();
         renderPartners();
+        renderSuppliers();
         await loadAnimals();
         feedTypesReady.then(heroAddCategories);
 

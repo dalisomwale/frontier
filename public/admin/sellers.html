@@ -60,6 +60,9 @@
 
       const TABS = [{ value: "", label: "All", key: "all" }, { value: "pending", label: "Awaiting approval", key: "pending" }, { value: "active", label: "Approved", key: "active" }, { value: "inactive", label: "Deactivated", key: "inactive" }];
       const state = { status: "", q: "" };
+      // Trusted suppliers (home page), from the seller list: [{ slug, name }].
+      let suppliers = [];
+      const supplierName = (slug) => (suppliers.find((x) => x.slug === slug) || {}).name || slug;
       let rows = [];
 
       const STATUS_LABELS = { new: "New", contacted: "Contacted", in_progress: "In Progress", resolved: "Resolved" };
@@ -126,6 +129,7 @@
           return renderEmptyState(list, { title: "Could not load sellers", message: error.message, icon: "alert" });
         }
         rows = res.data;
+        suppliers = res.suppliers || suppliers;
         renderTabs(res.summary);
         renderTotals(res.summary);
 
@@ -212,7 +216,7 @@
             <div class="min-w-0">
               <p class="sl-name">${escapeHtml(s.name)}</p>
               ${withFarm && s.business_name ? `<p class="sl-farm">${escapeHtml(s.business_name)}</p>` : ""}
-              ${review ? `<div class="sl-tags"><span class="sl-tag sl-tag-warn">${review} listing${review === 1 ? "" : "s"} in review</span></div>` : ""}
+              ${review || s.supplier_slug ? `<div class="sl-tags">${s.supplier_slug ? `<span class="sl-tag">Trusted supplier: ${escapeHtml(supplierName(s.supplier_slug))}</span>` : ""}${review ? `<span class="sl-tag sl-tag-warn">${review} listing${review === 1 ? "" : "s"} in review</span>` : ""}</div>` : ""}
             </div>
           </div>`;
       }
@@ -380,6 +384,10 @@
             </div>`;
         const notes = field({ name: "notes", label: "Notes (optional)", type: "textarea", value: s.notes, rows: 3, help: "Only visible to admins.", attrs: 'maxlength="2000"' });
         const status = field({ name: "status", label: "Status", value: s.status || "active", options: [{ value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }] });
+        // Linked to a trusted supplier: their products show on that supplier's page.
+        // (Left out until the list has loaded, so saving can't unlink them.)
+        const supplier = !suppliers.length ? "" : field({ name: "supplier_slug", label: "Trusted Supplier (optional)", value: s.supplier_slug || "", help: "Their products show on that supplier's page, from the Our Trusted Suppliers section on the home page.",
+          options: [{ value: "", label: "Not a trusted supplier" }, ...suppliers.map((x) => ({ value: x.slug, label: x.name }))] });
         openFormModal({
           title: s.id ? "Edit Seller" : "Add Seller",
           crumb: s.id && !document.querySelector(".seller-view") ? s.name : undefined,
@@ -388,9 +396,9 @@
           wide: true,
           // Adding: in steps, like a seller signing up (About You, Your Business, signing in).
           steps: !s.id,
-          body: s.id ? `${about}${business}${notes}${status}` : `
+          body: s.id ? `${about}${business}${supplier}${notes}${status}` : `
             <div data-ob-progress></div>
-            <section class="ob-step" data-title="About You">${about}${notes}</section>
+            <section class="ob-step" data-title="About You">${about}${supplier}${notes}</section>
             <section class="ob-step" data-title="Your Business" hidden>${business}</section>
             <section class="ob-step" data-title="Sign-In" hidden>
               <label class="co-terms-box"><input type="checkbox" name="send_link" value="1" checked><span>Email them a link to choose a password and sign in, as if they'd signed up (needs their email).</span></label>

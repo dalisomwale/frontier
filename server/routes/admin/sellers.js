@@ -8,6 +8,7 @@ const { sendEmail, appUrl } = require("../../services/mailer");
 const emails = require("../../lib/emails");
 const { notifySeller, disconnectSeller } = require("../../services/notifications");
 const { readPickup } = require("../../lib/transport/pickup");
+const { SUPPLIERS, SUPPLIER_SLUGS } = require("../../lib/suppliers");
 
 const router = express.Router();
 const STATUSES = ["active", "inactive"];
@@ -34,17 +35,20 @@ function payload(body) {
   if (address === undefined) errors.address = "Address must be 255 characters or fewer.";
   if (notes === undefined) errors.notes = "Notes must be 2000 characters or fewer.";
   if (!status) errors.status = "Invalid status.";
+  // Trusted supplier on the home page: one of SUPPLIERS, or none ("").
+  const supplier = body.supplier_slug == null || body.supplier_slug === "" ? null : String(body.supplier_slug);
+  if (supplier && !SUPPLIER_SLUGS.includes(supplier)) errors.supplier_slug = "Please choose one of the trusted suppliers.";
 
   if (Object.keys(errors).length) {
     const error = new HttpError(422, "Please correct the highlighted fields.");
     error.errors = errors;
     throw error;
   }
-  return { name, business_name: businessName, phone, email, province, address, notes, status };
+  return { name, business_name: businessName, phone, email, province, address, notes, status, supplier_slug: supplier };
 }
 
 // Never select password_hash.
-const COLUMNS = `s.id, s.name, s.business_name, s.phone, s.email, s.province, s.address, s.notes, s.status,
+const COLUMNS = `s.id, s.name, s.business_name, s.phone, s.email, s.province, s.address, s.notes, s.status, s.supplier_slug,
   s.pickup_district, s.pickup_address, s.pickup_lat, s.pickup_lng,
   s.account_status, s.account_note, s.approved_at, s.last_login_at, s.created_at, s.updated_at`;
 
@@ -94,6 +98,8 @@ router.get("/", async (req, res, next) => {
         inactive: Number(summary.inactive),
         pending: Number(summary.pending),
       },
+      // For the "Trusted supplier" choice in the seller form.
+      suppliers: SUPPLIERS.map(({ slug, name }) => ({ slug, name })),
     });
   } catch (error) {
     next(error);
@@ -145,10 +151,10 @@ router.post("/", async (req, res, next) => {
     const p = payload(req.body);
     const pickup = pickupOf(req.body, p.province);
     const [result] = await pool.query(
-      `INSERT INTO sellers (name, business_name, phone, email, province, address, notes, status,
+      `INSERT INTO sellers (name, business_name, phone, email, province, address, notes, status, supplier_slug,
          pickup_district, pickup_address, pickup_lat, pickup_lng)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [p.name, p.business_name, p.phone, p.email, p.province, p.address, p.notes, p.status, ...pickupValues(pickup)],
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [p.name, p.business_name, p.phone, p.email, p.province, p.address, p.notes, p.status, p.supplier_slug, ...pickupValues(pickup)],
     );
     // "Send them a sign-in link": they choose a password and sign in, as if they'd signed up.
     let setup = null;
@@ -167,11 +173,14 @@ router.put("/:id", async (req, res, next) => {
     // Forms that don't send the pickup fields leave the pickup point as it is.
     const withPickup = ["pickup_district", "pickup_address", "pickup_lat", "pickup_lng"].some((k) => k in req.body);
     const pickup = withPickup ? pickupOf(req.body, p.province) : null;
+    // Forms that don't send supplier_slug leave the supplier link as it is.
+    const withSupplier = "supplier_slug" in req.body;
     const [result] = await pool.query(
       `UPDATE sellers SET name = ?, business_name = ?, phone = ?, email = ?, province = ?, address = ?, notes = ?, status = ?
+         ${withSupplier ? ", supplier_slug = ?" : ""}
          ${withPickup ? ", pickup_district = ?, pickup_address = ?, pickup_lat = ?, pickup_lng = ?" : ""}
        WHERE id = ?`,
-      [p.name, p.business_name, p.phone, p.email, p.province, p.address, p.notes, p.status, ...(withPickup ? pickupValues(pickup) : []), id],
+      [p.name, p.business_name, p.phone, p.email, p.province, p.address, p.notes, p.status, ...(withSupplier ? [p.supplier_slug] : []), ...(withPickup ? pickupValues(pickup) : []), id],
     );
     if (!result.affectedRows) throw notFound("Seller not found.");
     const [rows] = await pool.query(`SELECT ${COLUMNS} FROM sellers s WHERE s.id = ?`, [id]);

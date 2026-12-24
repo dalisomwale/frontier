@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Trusted Supplier - Frontier Marketplace</title>
+    <meta name="description" content="Products from our trusted suppliers on Frontier Marketplace: feed, farm inputs and livestock." />
+    <link rel="icon" href="/images/logo-icon.jpg" />
+    <link rel="stylesheet" href="/css/tailwind.css" />
+    <link rel="stylesheet" href="/css/style.css" />
+    <link rel="stylesheet" href="/css/storefront.css" />
+    <script src="/js/main.js"></script>
+    <script src="/js/site-nav.js"></script>
+    <script src="/js/icons.js"></script>
+    <script src="/js/livestock.js"></script>
+    <script src="/js/inquiry.js"></script>
+    <script src="/js/cart.js"></script>
+    <script src="/js/buyer.js"></script>
+    <script src="/js/storefront.js"></script>
+  </head>
+  <body class="bg-gray-50">
+    <nav id="page-topnav" class="site-topnav sticky top-0 z-50">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex justify-between items-center h-16">
+          <a href="/" class="flex items-center gap-3" aria-label="Frontier Marketplace home">
+            <div class="brand-mark-full">
+              <img src="/images/logo-full.jpg" alt="Frontier Farms &amp; Consult" />
+            </div>
+            <span class="hidden sm:block font-bold site-topnav-name">Frontier Marketplace</span>
+          </a>
+          <div class="site-nav ml-4 mr-auto" data-site-nav aria-label="Categories"></div>
+          <div class="header-auth">
+            <a id="login-link" href="/account/login" class="header-login-link">Sign In</a>
+            <a id="seller-link" href="/account/register" class="header-seller-link">Create Account</a>
+          </div>
+        </div>
+      </div>
+    </nav>
+
+    <!-- A trusted supplier's page (?s=<slug>): their logo and name, then only
+         their products, with the same cards and filters as Farm Supplies. -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <section class="page-hero is-bleed" style="--page-hero-img:url('/images/hero/hero-reel-1.webp')">
+        <div class="page-hero-copy">
+          <h1 id="sup-title" class="page-hero-title">Trusted <span class="page-hero-accent">Supplier</span></h1>
+        </div>
+      </section>
+      <nav class="text-sm mb-5" aria-label="Breadcrumb">
+        <a href="/#suppliers" class="inline-flex items-center gap-1 font-medium text-green-800 hover:text-green-900"><span class="w-4 h-4" data-icon="chevronLeft"></span><span>All suppliers</span></a>
+      </nav>
+
+      <div id="sup-page">
+        <div id="sup-card" class="sup-card" hidden></div>
+        <section class="sf-section" id="sup-shop" aria-labelledby="sup-prod-heading" hidden>
+          <h2 id="sup-prod-heading" class="sf-h2">Products</h2>
+          <div id="sup-bar" class="mt-5 mb-6"></div>
+          <div id="sup-products" class="sf-products"></div>
+          <div id="sup-pages" class="mt-8"></div>
+        </section>
+      </div>
+    </main>
+
+    <footer id="site-footer" class="mt-10"></footer>
+
+    <script>
+      document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = uiIcon(el.dataset.icon)));
+
+      const PAGE_SIZE = 12;
+      const KINDS = ["livestock", "feed", "manure", "equipment"];
+      const st = { supplier: null, kind: "", province: "", page: 1, bar: null };
+
+      function updateUrl() {
+        const q = new URLSearchParams({ s: st.supplier.slug });
+        if (st.kind) q.set("kind", st.kind);
+        if (st.province) q.set("province", st.province);
+        if (st.page > 1) q.set("page", st.page);
+        history.replaceState(null, "", `${location.pathname}?${q}`);
+      }
+
+      function renderCard() {
+        const x = st.supplier;
+        const n = x.product_count;
+        const host = x.url ? (() => { try { return new URL(x.url).hostname.replace(/^www\./, ""); } catch { return ""; } })() : "";
+        const card = document.getElementById("sup-card");
+        card.innerHTML = `
+          <span class="sup-card-logo"><img src="${escapeHtml(x.logo)}" alt="${escapeHtml(x.name)}"></span>
+          <div class="sup-card-text">
+            <p class="sup-card-kicker">${uiIcon("shield")}Trusted supplier</p>
+            <h2 class="sup-card-name">${escapeHtml(x.name)}</h2>
+            <p class="sup-card-meta">${n ? `${n.toLocaleString()} product${n === 1 ? "" : "s"} on Frontier` : "Products coming soon"}${host ? ` <span aria-hidden="true">&middot;</span> <a href="${escapeHtml(x.url)}" target="_blank" rel="noopener">${escapeHtml(host)} <span aria-hidden="true">&#8599;</span></a>` : ""}</p>
+          </div>`;
+        card.hidden = false;
+      }
+
+      // Kind chips (only the kinds they sell) and the province filter;
+      // none while they have nothing listed.
+      function renderBar() {
+        const host = document.getElementById("sup-bar");
+        host.hidden = !st.supplier.product_count;
+        if (host.hidden) return;
+        const kinds = KINDS.filter((k) => st.supplier.kinds[k]);
+        st.bar = sfFilterBar(host, {
+          label: "Kind",
+          options: [["", "All"], ...(kinds.length > 1 ? kinds.map((k) => [k, KIND_NAMES[k]]) : [])],
+          value: st.kind,
+          province: st.province,
+          onChange: ({ value, province }) => { st.kind = value; st.province = province; st.page = 1; loadProducts(); },
+        });
+      }
+
+      async function loadProducts() {
+        updateUrl();
+        const box = document.getElementById("sup-products");
+        const pages = document.getElementById("sup-pages");
+        box.innerHTML = sfSkeletons(8);
+        pages.innerHTML = "";
+        const params = new URLSearchParams({ supplier: st.supplier.slug, kind: st.kind || "all", page: st.page, limit: PAGE_SIZE });
+        if (st.province) params.set("location", st.province);
+        try {
+          const res = await apiRequest(`/api/livestock?${params}`);
+          if (!res.data.length) {
+            const filtered = st.kind || st.province;
+            return renderEmptyState(box, {
+              title: filtered ? "Nothing matches these filters" : `No products from ${st.supplier.name} yet`,
+              message: filtered ? "Try a different filter." : "Please check back soon.",
+              icon: filtered ? "search" : "layers",
+            });
+          }
+          box.innerHTML = res.data.map(sfProductCard).join("");
+          sfBindProducts(box, res.data);
+          if (res.pagination.total > 1) {
+            pages.appendChild(createPagination(res.pagination.current, res.pagination.total, (page) => {
+              st.page = page;
+              document.getElementById("sup-shop").scrollIntoView({ behavior: "smooth" });
+              loadProducts();
+            }));
+          }
+        } catch (error) {
+          renderEmptyState(box, { title: "The products could not be loaded", message: error.message, icon: "alert" });
+        }
+      }
+
+      document.addEventListener("DOMContentLoaded", async () => {
+        const q = getQueryParams();
+        try {
+          st.supplier = (await apiRequest(`/api/suppliers/${encodeURIComponent(q.s || "")}`)).data;
+        } catch (error) {
+          document.getElementById("sup-title").innerHTML = heroTitleHtml("Trusted Supplier");
+          return renderEmptyState(document.getElementById("sup-page"), {
+            title: error.status === 404 ? "We couldn't find that supplier" : "This page could not be loaded",
+            message: error.status === 404 ? "Please choose one from Our Trusted Suppliers on the home page." : error.message,
+            icon: "alert",
+            action: `<a href="/#suppliers" class="btn-primary">See our suppliers</a>`,
+          });
+        }
+        document.title = `${st.supplier.name} - Frontier Marketplace`;
+        document.getElementById("sup-title").innerHTML = heroTitleHtml(st.supplier.name);
+        st.kind = KINDS.includes(q.kind) ? q.kind : "";
+        st.province = ZAMBIA_PROVINCES.includes(q.province) ? q.province : "";
+        st.page = Math.max(1, Number.parseInt(q.page, 10) || 1);
+        renderCard();
+        document.getElementById("sup-shop").hidden = false;
+        renderBar();
+        loadProducts();
+      });
+    </script>
+  </body>
+</html>

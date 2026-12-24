@@ -104,6 +104,7 @@ CREATE TABLE IF NOT EXISTS sellers (
   pickup_lat     DECIMAL(9,6) NULL,
   pickup_lng     DECIMAL(9,6) NULL,
   notes          TEXT NULL,
+  supplier_slug  VARCHAR(40) NULL,
   status         ENUM('active', 'inactive') NOT NULL DEFAULT 'active',
   password_hash  VARCHAR(255) NULL,
   account_status ENUM('pending', 'approved', 'rejected') NULL,
@@ -115,7 +116,8 @@ CREATE TABLE IF NOT EXISTS sellers (
   INDEX idx_sellers_name (name),
   INDEX idx_sellers_status (status),
   INDEX idx_sellers_email (email),
-  INDEX idx_sellers_account (account_status)
+  INDEX idx_sellers_account (account_status),
+  INDEX idx_sellers_supplier (supplier_slug)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS seller_password_resets (

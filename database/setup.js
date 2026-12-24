@@ -335,6 +335,9 @@ async function main() {
     ["pickup_lat", "DECIMAL(9,6) NULL AFTER pickup_address"],
     ["pickup_lng", "DECIMAL(9,6) NULL AFTER pickup_lat"],
   ], "sellers can set a pickup point for transport");
+  await addColumns("sellers", [
+    ["supplier_slug", "VARCHAR(40) NULL AFTER notes, ADD INDEX idx_sellers_supplier (supplier_slug)"],
+  ], "sellers can be linked to a trusted supplier");
   await addColumns("orders", [
     ["transport_booking_id", "INT UNSIGNED NULL AFTER seller_paid_ref, ADD INDEX idx_orders_transport (transport_booking_id)"],
   ], "orders can be carried by a transport provider");

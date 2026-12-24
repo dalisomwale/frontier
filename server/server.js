@@ -528,6 +528,7 @@ const LATE_COLUMNS = [
   ["sellers", "pickup_address", "VARCHAR(255) NULL AFTER pickup_district"],
   ["sellers", "pickup_lat", "DECIMAL(9,6) NULL AFTER pickup_address"],
   ["sellers", "pickup_lng", "DECIMAL(9,6) NULL AFTER pickup_lat"],
+  ["sellers", "supplier_slug", "VARCHAR(40) NULL AFTER notes, ADD INDEX idx_sellers_supplier (supplier_slug)"],
   ["orders", "transport_booking_id", "INT UNSIGNED NULL AFTER seller_paid_ref, ADD INDEX idx_orders_transport (transport_booking_id)"],
   ["checkouts", "delivery_option", "ENUM('collect', 'transport') NOT NULL DEFAULT 'collect' AFTER total"],
   ["checkouts", "transport_total", "DECIMAL(12,2) NOT NULL DEFAULT 0 AFTER delivery_option"],

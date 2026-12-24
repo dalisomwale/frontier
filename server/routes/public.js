@@ -10,6 +10,7 @@ const express = require("express");
 const pool = require("../db");
 const { positiveInt, text, notFound, PROVINCES, isAllBreedsPurpose } = require("../lib/validate");
 const analytics = require("../lib/analytics");
+const { SUPPLIERS, SUPPLIER_SLUGS, supplierBySlug } = require("../lib/suppliers");
 
 const router = express.Router();
 const MAX_PAGE_SIZE = 48;
@@ -54,6 +55,7 @@ function readFilters(query) {
     location: text(query.location, 150) || null,
     q: text(query.q, 100) || null,
     condition: ["new", "used"].includes(query.condition) ? query.condition : null,
+    supplier: SUPPLIER_SLUGS.includes(query.supplier) ? query.supplier : null,
   };
 }
 
@@ -102,6 +104,11 @@ function buildWhere(filters, upTo = "location") {
     where.push("l.item_condition = ?");
     params.push(filters.condition);
   }
+  // A trusted supplier's products: listings of the sellers linked to it.
+  if (filters.supplier) {
+    where.push("l.seller_id IN (SELECT s.id FROM sellers s WHERE s.supplier_slug = ?)");
+    params.push(filters.supplier);
+  }
   searchWords(filters.q).forEach((word) => {
     const like = `%${word.replace(/[\\%_]/g, "\\$&")}%`;
     where.push(`(${SEARCH_FIELDS.map((f) => `${f} LIKE ?`).join(" OR ")})`);
@@ -114,6 +121,46 @@ function buildWhere(filters, upTo = "location") {
 // live counts. Tiles use the photo uploaded in the admin (image_path), else
 // a cover photo taken from a real listing (cover_image).
 // The outer table is aliased `an` because FROM/VISIBLE already use `a`.
+// Trusted suppliers (home page and /supplier): name, logo, website and how
+// many products they have live, in total and by kind.
+async function supplierCounts(slug = null) {
+  const [rows] = await pool.query(
+    `SELECT s.supplier_slug AS slug, a.kind, COUNT(*) AS n
+     ${FROM} JOIN sellers s ON s.id = l.seller_id
+     WHERE ${VISIBLE} AND s.supplier_slug ${slug ? "= ?" : "IS NOT NULL"}
+     GROUP BY s.supplier_slug, a.kind`,
+    slug ? [slug] : [],
+  );
+  return rows;
+}
+const withCounts = (supplier, rows) => {
+  const mine = rows.filter((r) => r.slug === supplier.slug);
+  return {
+    ...supplier,
+    product_count: mine.reduce((sum, r) => sum + Number(r.n), 0),
+    kinds: Object.fromEntries(mine.map((r) => [r.kind, Number(r.n)])),
+  };
+};
+
+router.get("/suppliers", async (req, res, next) => {
+  try {
+    const rows = await supplierCounts();
+    res.json({ success: true, data: SUPPLIERS.map((s) => withCounts(s, rows)) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get("/suppliers/:slug", async (req, res, next) => {
+  try {
+    const supplier = supplierBySlug(req.params.slug);
+    if (!supplier) throw notFound("Supplier not found.");
+    res.json({ success: true, data: withCounts(supplier, await supplierCounts(supplier.slug)) });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.get("/animals", async (req, res, next) => {
   try {
     const kind = readKind(req.query.kind, false);
