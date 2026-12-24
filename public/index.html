@@ -115,7 +115,6 @@
             <div class="sf-head-text">
               <h2 id="livestock-heading" class="sf-h2">Browse Livestock</h2>
             </div>
-            <a class="sf-head-link" id="livestock-all" href="/#listings">View all</a>
           </div>
           <div class="lv-bar mt-5">
             <div id="type-filters" class="lv-types" role="group" aria-label="Livestock type"></div>
@@ -145,7 +144,6 @@
             <div class="sf-head-text">
               <h2 id="feed-heading" class="sf-h2">Farm Supplies</h2>
             </div>
-            <a class="sf-head-link" id="feed-all" href="/feed">View all</a>
           </div>
           <div id="feed-bar" class="mt-5"></div>
           <h3 id="feed-sub" class="sf-h3 min-w-0 truncate mt-6 mb-5">All farm supplies</h3>
@@ -275,7 +273,6 @@
       async function loadSupplyProducts({ value, province }) {
         const grid = document.getElementById("feed-products");
         const type = feedTypes.find((t) => String(t.id) === value);
-        document.getElementById("feed-all").href = type ? feedUrl(type.id) : "/feed";
         document.getElementById("feed-sub").textContent = type ? type.name : "All farm supplies";
         grid.innerHTML = sfSkeletons(4);
         const params = new URLSearchParams(type ? { animal_id: type.id, limit: 8 } : { kind: "supplies", limit: 8 });
@@ -449,14 +446,6 @@
           hero.timer = setTimeout(() => heroShow(hero.index + 1), hero.els[hero.index].querySelector("video") ? HERO_VIDEO_MS : HERO_PHOTO_MS);
         }
       }
-
-      // View all: every filter off, all livestock.
-      document.getElementById("livestock-all").addEventListener("click", async (e) => {
-        e.preventDefault();
-        await clearFilters();
-        syncFilterBar();
-        document.getElementById("listings").scrollIntoView({ behavior: "smooth" });
-      });
 
       let feedTypesReady = Promise.resolve();
       async function loadAnimals() {
