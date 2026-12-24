@@ -356,6 +356,8 @@ body.sf .site-footer-bottom, body.sf .site-footer-bottom p { font-size: 14px; }
 
 /* ---------- partners strip under the hero ---------- */
 .sf-partners { padding: 40px 0 12px; border-bottom: 1px solid var(--sf-line); }
+/* At the end of the home page, above the app card: the line goes on top. */
+main > .sf-partners:last-child { margin-top: 48px; border-bottom: 0; border-top: 1px solid var(--sf-line); }
 .sf-partners-title { text-align: center; font-size: 14px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--sf-muted); }
 .sf-partner-row { margin-top: 20px; padding-bottom: 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 24px 56px; }
 .sf-partner { display: grid; place-items: center; height: 56px; transition: transform .2s; }
