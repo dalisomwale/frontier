@@ -5,6 +5,7 @@ const { sendEmail, appUrl } = require("../../services/mailer");
 const emails = require("../../lib/emails");
 const { notifySeller } = require("../../services/notifications");
 const { positiveInt, text, oneOf, badRequest, notFound, PROVINCES, isAllBreedsPurpose } = require("../../lib/validate");
+const { SUPPLIER_SLUGS } = require("../../lib/suppliers");
 
 const router = express.Router();
 const STATUSES = ["published", "unpublished"];
@@ -138,6 +139,12 @@ async function payload(body, { required = false, lockedPrice = false } = {}) {
   if (!perTonne && weightGiven && body.weight_range !== "" && !weight) errors.weight_range = "Please choose one of the weights.";
   else if (!perTonne && required && !weight) errors.weight_range = "Please choose the weight.";
 
+  // Trusted supplier (home page): one of SUPPLIER_SLUGS, or none (""); only
+  // when the form sends it.
+  const supplierGiven = "supplier_slug" in body;
+  const supplierSlug = supplierGiven && body.supplier_slug ? String(body.supplier_slug) : null;
+  if (supplierSlug && !SUPPLIER_SLUGS.includes(supplierSlug)) errors.supplier_slug = "Please choose one of the trusted suppliers.";
+
   if (sellerId && !errors.seller_id) {
     const [sellers] = await pool.query("SELECT id FROM sellers WHERE id = ?", [sellerId]);
     if (!sellers.length) errors.seller_id = "That seller does not exist.";
@@ -173,6 +180,8 @@ async function payload(body, { required = false, lockedPrice = false } = {}) {
     weight_max: perTonne ? 1000 : weight ? weight.max : null,
     condition_given: conditionGiven,
     item_condition: kind === "equipment" ? condition : null,
+    supplier_given: supplierGiven,
+    supplier_slug: supplierSlug,
   };
 }
 
@@ -180,6 +189,7 @@ async function payload(body, { required = false, lockedPrice = false } = {}) {
 async function saveWeight(conn, id, p) {
   if (p.weight_given) await conn.query("UPDATE livestock SET weight_min = ?, weight_max = ? WHERE id = ?", [p.weight_min, p.weight_max, id]);
   if (p.condition_given) await conn.query("UPDATE livestock SET item_condition = ? WHERE id = ?", [p.item_condition, id]);
+  if (p.supplier_given) await conn.query("UPDATE livestock SET supplier_slug = ? WHERE id = ?", [p.supplier_slug, id]);
 }
 
 async function storeImages(conn, livestockId, files) {
@@ -331,7 +341,7 @@ router.get("/", async (req, res, next) => {
       `SELECT l.id, l.title, l.status, l.published_at, l.verification, l.review_status, l.review_note, l.submitted_at,
          l.location, l.livestock_type, l.quantity, l.price, l.price_unit, l.price_negotiable, l.age_months,
          l.created_at, l.updated_at, a.name AS animal_name, a.kind AS animal_kind, c.name AS category_name, b.name AS breed_name,
-         l.seller_id, s.name AS seller_name, s.business_name AS seller_business_name,
+         l.seller_id, s.name AS seller_name, s.business_name AS seller_business_name, l.supplier_slug,
          (SELECT li.thumb_path FROM livestock_images li WHERE li.livestock_id = l.id
             ORDER BY li.sort_order, li.id LIMIT 1) AS thumb_path,
          (SELECT COUNT(*) FROM livestock_images li WHERE li.livestock_id = l.id) AS image_count,

@@ -80,6 +80,9 @@
       document.getElementById("search").placeholder = FEED ? "Search title, kind, location" : "Search title, breed, location";
       const state = { status: "", animal: "", seller: "", q: "", page: 1 };
       let sellers = [];
+      // Trusted suppliers (home page), from the seller list: [{ slug, name }].
+      let suppliers = [];
+      const SUPPLIER_LOGO = (slug) => `/images/suppliers/${slug}.png`;
       let animals = [];
       let purposes = [];
       let breeds = [];
@@ -237,6 +240,7 @@
                   <p class="text-xs text-gray-500 col-w-in">${[l.livestock_type, l.quantity > 1 ? quantityLabel(l.quantity, l.animal_name, l.animal_kind, l.price_unit) : ""].filter(Boolean).join(", ")}</p>
                   ${FEED ? `<p class="text-xs text-gray-500 md:hidden">${escapeHtml(l.animal_name)}: ${escapeHtml(l.category_name)}</p>` : l.breed_name ? `<p class="text-xs text-gray-500 md:hidden">${escapeHtml(l.breed_name)}</p>` : ""}
                   <p class="text-xs text-gray-700 md:hidden">${priceCell(l)}</p>
+                  ${l.supplier_slug ? `<span class="sup-tag">${uiIcon("shield")}${escapeHtml((suppliers.find((x) => x.slug === l.supplier_slug) || {}).name || l.supplier_slug)}</span>` : ""}
                   ${l.seller_id ? `<a href="/admin/sellers?id=${l.seller_id}" class="lg:hidden inline-flex text-xs text-green-800 hover:underline mt-0.5">${escapeHtml(l.seller_business_name || l.seller_name)}</a>` : ""}
                   <div class="sm:hidden mt-1.5">${pillSelect("verification", l, VERIFICATION_OPTIONS, l.verification || "unverified")}</div>
                   <div class="sm:hidden mt-1.5">${actionsHtml(l)}</div>
@@ -444,6 +448,25 @@
 
       const optionsHtml = (opts) => opts.map((o) => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join("");
 
+      // Trusted supplier: tick the one this listing is for (it then shows on
+      // that supplier's page from the home page), or None.
+      function supplierPicker(current) {
+        const opt = (value, inner, label) => `
+          <label class="sup-pick-opt">
+            <input type="radio" name="supplier_slug" value="${escapeHtml(value)}" ${value === current ? "checked" : ""} aria-label="${escapeHtml(label)}">
+            <span class="sup-pick-card">${inner}<span class="sup-pick-tick" aria-hidden="true">${uiIcon("check")}</span></span>
+          </label>`;
+        return `
+          <fieldset class="sup-pick">
+            <legend class="field-label">Trusted Supplier <span class="text-gray-400 font-normal">(optional: the listing shows on that supplier's page)</span></legend>
+            <div class="sup-pick-row">
+              ${opt("", `<span class="sup-pick-none">None</span><span class="sup-pick-name">Not a trusted supplier</span>`, "None")}
+              ${suppliers.map((x) => opt(x.slug, `<span class="sup-pick-logo"><img src="${SUPPLIER_LOGO(x.slug)}" alt=""></span><span class="sup-pick-name">${escapeHtml(x.name)}</span>`, x.name)).join("")}
+            </div>
+            <p class="field-error hidden" data-error-for="supplier_slug"></p>
+          </fieldset>`;
+      }
+
       async function openEditor(id) {
         let item = {};
         if (id) {
@@ -489,6 +512,7 @@
                 help: item.location && !ZAMBIA_PROVINCES.includes(item.location) ? `Previously "${item.location}" - choose its province.` : "",
                 options: [{ value: "", label: "Select province" }, ...ZAMBIA_PROVINCES.map((p) => ({ value: p, label: p }))] })}
           </div>
+          ${suppliers.length ? supplierPicker(item.supplier_slug || "") : ""}
           ${field({ name: "description", label: "Description", type: "textarea", value: item.description, rows: 3, attrs: 'maxlength="5000"' })}
 
           <div>
@@ -604,6 +628,8 @@
             appendPriceFields(fd, form);
             fd.append("status", v.status);
             fd.append("verification", v.verification);
+            const supplierPick = form.querySelector('[name="supplier_slug"]:checked');
+            if (form.querySelector('[name="supplier_slug"]')) fd.append("supplier_slug", supplierPick ? supplierPick.value : "");
             fd.append("remove_image_ids", JSON.stringify(removed));
             fd.append("image_order", JSON.stringify(photos.filter((p) => p.id).map((p) => p.id)));
             const newPhotos = photos.filter((p) => p.file);
@@ -651,7 +677,7 @@
           adminApi("/api/admin/animals").then((r) => r.data),
           adminApi("/api/admin/categories").then((r) => r.data),
           adminApi("/api/admin/breeds").then((r) => r.data),
-          adminApi("/api/admin/sellers").then((r) => r.data),
+          adminApi("/api/admin/sellers").then((r) => { suppliers = r.suppliers || []; return r.data; }),
         ]);
         document.getElementById("seller-filter").innerHTML += sellers.map((s) => `<option value="${s.id}">${escapeHtml(s.business_name || s.name)}</option>`).join("");
         document.getElementById("animal-filter").innerHTML += animals.filter((a) => (FEED ? (a.kind || "livestock") !== "livestock" : (a.kind || "livestock") === "livestock")).map((a) => `<option value="${a.id}">${escapeHtml(a.name)}</option>`).join("");

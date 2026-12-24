@@ -159,6 +159,7 @@ CREATE TABLE IF NOT EXISTS livestock (
   went_live_at    DATETIME NULL, -- first time it was published; never cleared
   verification    ENUM('unverified', 'verified') NOT NULL DEFAULT 'unverified',
   seller_id       INT UNSIGNED NULL,
+  supplier_slug   VARCHAR(40) NULL,
   review_status   ENUM('approved', 'pending', 'rejected') NOT NULL DEFAULT 'approved',
   review_note     VARCHAR(500) NULL,
   submitted_at    DATETIME NULL,
@@ -178,7 +179,8 @@ CREATE TABLE IF NOT EXISTS livestock (
   INDEX idx_livestock_review (review_status),
   INDEX idx_livestock_location (location),
   INDEX idx_livestock_type (livestock_type),
-  INDEX idx_livestock_created (created_at)
+  INDEX idx_livestock_created (created_at),
+  INDEX idx_livestock_supplier (supplier_slug)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- livestock_images: each upload is stored as an optimised large WebP plus a

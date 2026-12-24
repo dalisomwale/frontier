@@ -196,3 +196,24 @@ html.admin-ui .rt-table th[scope="row"] small { display: block; font-size: 11.5p
 .rt-example label { display: inline-flex; align-items: center; gap: 6px; }
 .rt-example input { width: 78px; height: 32px; padding: 0 8px; border: 1px solid #e6eae1; border-radius: 8px; background: #fff; font-size: 13.5px; }
 @media (max-width: 639px) { .rt-modes { grid-template-columns: 1fr; } }
+
+/* Listing editor: tick the trusted supplier the listing is for. */
+.sup-pick { border: 0; padding: 0; margin: 0; min-width: 0; }
+.sup-pick-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.sup-pick-opt { position: relative; display: block; cursor: pointer; }
+.sup-pick-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.sup-pick-card { position: relative; display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 10px; border-radius: 12px; border: 1.5px solid #e5e7eb; background: #f6f7f4; transition: border-color .15s, background .15s, box-shadow .15s; }
+.sup-pick-opt:hover .sup-pick-card { border-color: #a3c99a; }
+.sup-pick-opt input:focus-visible + .sup-pick-card { box-shadow: 0 0 0 3px rgba(22, 101, 52, .25); }
+.sup-pick-opt input:checked + .sup-pick-card { border-color: #166534; background: #f0f7ea; box-shadow: 0 0 0 3px rgba(22, 101, 52, .12); }
+.sup-pick-logo, .sup-pick-none { display: grid; place-items: center; height: 52px; }
+.sup-pick-logo img { max-width: 100%; max-height: 48px; object-fit: contain; }
+.sup-pick-none { font-weight: 700; font-size: 14px; color: #6b7280; }
+.sup-pick-name { font-size: 12px; font-weight: 600; line-height: 1.25; color: #1f2937; }
+.sup-pick-tick { position: absolute; top: 6px; right: 6px; display: none; width: 20px; height: 20px; border-radius: 50%; background: #166534; color: #fff; place-items: center; }
+.sup-pick-tick svg { width: 12px; height: 12px; }
+.sup-pick-opt input:checked + .sup-pick-card .sup-pick-tick { display: grid; }
+@media (max-width: 640px) { .sup-pick-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* In the listing table: which trusted supplier a listing is for. */
+.sup-tag { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 2px 8px; border-radius: 999px; background: #ecf5e3; color: #166534; font-size: 11.5px; font-weight: 600; }
+.sup-tag svg { width: 12px; height: 12px; }

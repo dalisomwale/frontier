@@ -338,6 +338,9 @@ async function main() {
   await addColumns("sellers", [
     ["supplier_slug", "VARCHAR(40) NULL AFTER notes, ADD INDEX idx_sellers_supplier (supplier_slug)"],
   ], "sellers can be linked to a trusted supplier");
+  await addColumns("livestock", [
+    ["supplier_slug", "VARCHAR(40) NULL AFTER seller_id, ADD INDEX idx_livestock_supplier (supplier_slug)"],
+  ], "listings can be ticked for a trusted supplier");
   await addColumns("orders", [
     ["transport_booking_id", "INT UNSIGNED NULL AFTER seller_paid_ref, ADD INDEX idx_orders_transport (transport_booking_id)"],
   ], "orders can be carried by a transport provider");

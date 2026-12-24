@@ -29,6 +29,9 @@ const FROM = `FROM livestock l
   JOIN animals a ON a.id = c.animal_id
   LEFT JOIN breeds b ON b.id = l.breed_id`;
 
+// The trusted supplier a listing shows under: its own tick, else its seller's.
+const LISTING_SUPPLIER = "COALESCE(l.supplier_slug, (SELECT ss.supplier_slug FROM sellers ss WHERE ss.id = l.seller_id))";
+
 // Cascading filter order. `upTo` limits which filters apply, so each
 // dropdown's counts only depend on the selections made before it.
 const FILTER_ORDER = ["animal", "purpose", "breed", "location"];
@@ -104,9 +107,10 @@ function buildWhere(filters, upTo = "location") {
     where.push("l.item_condition = ?");
     params.push(filters.condition);
   }
-  // A trusted supplier's products: listings of the sellers linked to it.
+  // A trusted supplier's products: the listings the admin ticked for it,
+  // and those of sellers linked to it (unless ticked for another supplier).
   if (filters.supplier) {
-    where.push("l.seller_id IN (SELECT s.id FROM sellers s WHERE s.supplier_slug = ?)");
+    where.push(`${LISTING_SUPPLIER} = ?`);
     params.push(filters.supplier);
   }
   searchWords(filters.q).forEach((word) => {
@@ -125,10 +129,10 @@ function buildWhere(filters, upTo = "location") {
 // many products they have live, in total and by kind.
 async function supplierCounts(slug = null) {
   const [rows] = await pool.query(
-    `SELECT s.supplier_slug AS slug, a.kind, COUNT(*) AS n
-     ${FROM} JOIN sellers s ON s.id = l.seller_id
-     WHERE ${VISIBLE} AND s.supplier_slug ${slug ? "= ?" : "IS NOT NULL"}
-     GROUP BY s.supplier_slug, a.kind`,
+    `SELECT ${LISTING_SUPPLIER} AS slug, a.kind, COUNT(*) AS n
+     ${FROM}
+     WHERE ${VISIBLE} AND ${LISTING_SUPPLIER} ${slug ? "= ?" : "IS NOT NULL"}
+     GROUP BY slug, a.kind`,
     slug ? [slug] : [],
   );
   return rows;
