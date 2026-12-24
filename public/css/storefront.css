@@ -298,13 +298,12 @@ body.sf .site-footer-bottom, body.sf .site-footer-bottom p { font-size: 14px; }
   .hero-nav { margin-top: 20px; }
 }
 
-/* ---------- trusted suppliers: a heading column, then a grey tile per
+/* ---------- trusted suppliers: the heading centred on top, then a grey tile per
    supplier with its logo in the middle and its name at the bottom ---------- */
 .sf-suppliers { padding: 44px 0 8px; }
-.sf-sup-grid { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 28px; align-items: stretch; }
-.sf-sup-intro { display: flex; flex-direction: column; justify-content: center; }
+.sf-sup-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+.sf-sup-intro { text-align: center; }
 .sf-sup-title { font-size: clamp(24px, 2.4vw, 30px); font-weight: 800; letter-spacing: -.025em; line-height: 1.12; color: var(--sf-ink); }
-.sf-sup-title span { display: block; }
 .sf-sup-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .sf-sup-tile { position: relative; display: flex; flex-direction: column; min-height: 210px; padding: 18px 18px 16px; border-radius: 16px; background: #f3f4f1; color: var(--sf-ink) !important; text-decoration: none !important; transition: background .2s, box-shadow .2s, transform .2s; }
 .sf-sup-tile:hover { background: #eef3e8; transform: translateY(-2px); box-shadow: 0 14px 30px -20px rgba(14, 32, 22, .45); }
@@ -316,8 +315,7 @@ body.sf .site-footer-bottom, body.sf .site-footer-bottom p { font-size: 14px; }
 .sf-sup-tile:hover::after { opacity: 1; transform: none; }
 .sf-sup-tile:hover .sf-sup-name { padding-right: 18px; }
 @media (max-width: 1023px) {
-  .sf-sup-grid { grid-template-columns: 1fr; gap: 18px; }
-  .sf-sup-title span { display: inline; }
+  .sf-sup-grid { gap: 16px; }
   .sf-sup-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 }
 @media (max-width: 640px) {
