@@ -77,18 +77,11 @@
         history.replaceState(null, "", `${location.pathname}?${q}`);
       }
 
+      // The supplier's logo above their products (the banner has the name).
       function renderCard() {
         const x = st.supplier;
-        const n = x.product_count;
-        const host = x.url ? (() => { try { return new URL(x.url).hostname.replace(/^www\./, ""); } catch { return ""; } })() : "";
         const card = document.getElementById("sup-card");
-        card.innerHTML = `
-          <span class="sup-card-logo"><img src="${escapeHtml(x.logo)}" alt="${escapeHtml(x.name)}"></span>
-          <div class="sup-card-text">
-            <p class="sup-card-kicker">${uiIcon("shield")}Trusted supplier</p>
-            <h2 class="sup-card-name">${escapeHtml(x.name)}</h2>
-            <p class="sup-card-meta">${n ? `${n.toLocaleString()} product${n === 1 ? "" : "s"} on Frontier` : "Products coming soon"}${host ? ` <span aria-hidden="true">&middot;</span> <a href="${escapeHtml(x.url)}" target="_blank" rel="noopener">${escapeHtml(host)} <span aria-hidden="true">&#8599;</span></a>` : ""}</p>
-          </div>`;
+        card.innerHTML = `<span class="sup-card-logo"><img src="${escapeHtml(x.logo)}" alt="${escapeHtml(x.name)}"></span>`;
         card.hidden = false;
       }
 

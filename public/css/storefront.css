@@ -327,21 +327,14 @@ body.sf .site-footer-bottom, body.sf .site-footer-bottom p { font-size: 14px; }
   .sf-sup-tile::after { display: none; }
 }
 
-/* A supplier's page: their logo on a grey plate, beside the name. */
-.sup-card { display: flex; align-items: center; gap: 24px; padding: 20px; border-radius: 20px; background: #fff; border: 1px solid var(--sf-line); box-shadow: 0 18px 40px -30px rgba(14, 32, 22, .45); }
-.sup-card-logo { flex: none; display: grid; place-items: center; width: 220px; height: 140px; padding: 16px; border-radius: 14px; background: #f3f4f1; }
-.sup-card-logo img { max-width: 100%; max-height: 108px; width: auto; height: auto; object-fit: contain; }
-.sup-card-kicker { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #ecf5e3; color: var(--sf-green); font-size: 12px; font-weight: 700; letter-spacing: .04em; }
-.sup-card-kicker svg { width: 14px; height: 14px; }
-.sup-card-name { margin-top: 10px; font-size: clamp(22px, 2.4vw, 28px); font-weight: 800; letter-spacing: -.02em; line-height: 1.15; color: var(--sf-ink); }
-.sup-card-meta { margin-top: 6px; font-size: 15px; color: var(--sf-muted); }
-.sup-card-meta a { color: var(--sf-green); font-weight: 600; }
-.sup-card-meta a:hover { text-decoration: underline; }
+/* A supplier's page: their logo on a grey plate. */
+.sup-card { display: flex; }
+.sup-card-logo { display: grid; place-items: center; width: 260px; height: 150px; padding: 18px; border-radius: 16px; background: #f3f4f1; }
+.sup-card-logo img { max-width: 100%; max-height: 114px; width: auto; height: auto; object-fit: contain; }
 #sup-shop { margin-top: 32px; }
 @media (max-width: 640px) {
-  .sup-card { flex-direction: column; align-items: stretch; gap: 14px; padding: 14px; }
-  .sup-card-logo { width: auto; height: 120px; }
-  .sup-card-logo img { max-height: 88px; }
+  .sup-card-logo { width: 220px; height: 124px; }
+  .sup-card-logo img { max-height: 90px; }
 }
 
 /* ---------- partners strip under the hero ---------- */
