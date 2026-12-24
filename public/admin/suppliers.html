@@ -19,7 +19,7 @@
     <div id="admin-topbar"></div>
 
     <!-- Trusted suppliers: the companies under "Browse by Suppliers" on the
-         home page and in the Suppliers menu, in this order. Listings are
+         home page and in the Suppliers menu. Listings are
          ticked for one in the listing form (or come from a seller linked to
          one on the Sellers page). -->
     <main class="app-content-shifted tx-page-wide adm-main">
@@ -29,7 +29,7 @@
           <button type="button" class="btn-grad inline-flex items-center gap-2 px-4 py-2.5 rounded-lg font-semibold" id="add"><span class="w-5 h-5" data-icon="plus"></span> Add Supplier</button>
         </div>
       </div>
-      <p class="text-sm text-gray-600 -mt-2 mb-4">Shown on the home page under Browse by Suppliers and in the Suppliers menu, in this order. Tick a supplier on a listing (Livestock or Farm Supplies) to show it on that supplier's page.</p>
+      <p class="text-sm text-gray-600 -mt-2 mb-4">Shown on the home page under Browse by Suppliers and in the Suppliers menu. New suppliers go at the end. Tick a supplier on a listing (Livestock or Farm Supplies) to show it on that supplier's page.</p>
       <section class="an-card">
         <div class="an-table-wrap" id="list" style="border-top:0;margin-top:-20px"></div>
       </section>
@@ -56,12 +56,8 @@
             action: `<button type="button" class="btn-primary mt-4" data-add-first>Add Supplier</button>` });
         }
         list.innerHTML = `<table class="an-table adm-sups">
-          <thead><tr><th class="w-px">Order</th><th>Supplier</th><th class="hidden md:table-cell">Website</th><th class="hidden sm:table-cell">Products</th><th>Website shows it</th><th></th></tr></thead>
-          <tbody>${rows.map((s, i) => `<tr>
-            <td class="whitespace-nowrap">
-              <button type="button" class="tbl-icon sup-move sup-up" data-move="up" data-id="${s.id}" title="Move up" aria-label="Move ${escapeHtml(s.name)} up" ${i === 0 ? "disabled" : ""}>${uiIcon("chevronLeft")}</button>
-              <button type="button" class="tbl-icon sup-move sup-down" data-move="down" data-id="${s.id}" title="Move down" aria-label="Move ${escapeHtml(s.name)} down" ${i === rows.length - 1 ? "disabled" : ""}>${uiIcon("chevronLeft")}</button>
-            </td>
+          <thead><tr><th>Supplier</th><th class="hidden md:table-cell">Website</th><th class="hidden sm:table-cell">Products</th><th>Website shows it</th><th></th></tr></thead>
+          <tbody>${rows.map((s) => `<tr>
             <td>
               <button type="button" class="sup-who" data-edit="${s.id}">
                 <span class="sup-who-logo"><img src="${escapeHtml(s.logo)}" alt=""></span>
@@ -87,15 +83,7 @@
         const ed = e.target.closest("[data-edit]");
         if (ed) return edit(find(ed.dataset.edit));
         const del = e.target.closest("[data-del]");
-        if (del) return remove(find(del.dataset.del));
-        const mv = e.target.closest("[data-move]");
-        if (mv && !mv.disabled) {
-          mv.disabled = true;
-          try {
-            await adminApi(`/api/admin/suppliers/${mv.dataset.id}/move`, { method: "POST", body: { direction: mv.dataset.move } });
-          } catch (error) { showNotification(error.message, "error"); }
-          load();
-        }
+        if (del) remove(find(del.dataset.del));
       });
       document.getElementById("list").addEventListener("change", async (e) => {
         const sel = e.target.closest("[data-status]");

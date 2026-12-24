@@ -1,5 +1,5 @@
-// Trusted suppliers (admin Suppliers page): add, edit, show or hide, order
-// and remove the companies under "Browse by Suppliers" and in the Suppliers
+// Trusted suppliers (admin Suppliers page): add, edit, show or hide and
+// remove the companies under "Browse by Suppliers" and in the Suppliers
 // menu. The slug is made from the name when a supplier is added and never
 // changes, so its page link keeps working.
 const express = require("express");
@@ -123,33 +123,6 @@ router.patch("/:id/status", async (req, res, next) => {
     res.json({ success: true, message: status === "active" ? `${row.name} now shows on the website.` : `${row.name} is hidden from the website.`, data: await loadOne(row.id) });
   } catch (error) {
     next(error);
-  }
-});
-
-// Move up or down: swap places with the neighbour (the website shows them
-// in this order).
-router.post("/:id/move", async (req, res, next) => {
-  const conn = await pool.getConnection();
-  try {
-    const dir = oneOf(req.body.direction, ["up", "down"]);
-    if (!dir) throw invalid({ direction: "Choose up or down." });
-    await conn.beginTransaction();
-    const [all] = await conn.query("SELECT id, sort_order FROM suppliers ORDER BY sort_order, id FOR UPDATE");
-    const i = all.findIndex((s) => s.id === positiveInt(req.params.id));
-    if (i < 0) throw notFound("Supplier not found.");
-    const j = dir === "up" ? i - 1 : i + 1;
-    if (j >= 0 && j < all.length) {
-      [all[i], all[j]] = [all[j], all[i]];
-      // Renumber 1..n so equal numbers can't get stuck.
-      for (const [n, s] of all.entries()) await conn.query("UPDATE suppliers SET sort_order = ? WHERE id = ?", [n + 1, s.id]);
-    }
-    await conn.commit();
-    res.json({ success: true });
-  } catch (error) {
-    await conn.rollback().catch(() => {});
-    next(error);
-  } finally {
-    conn.release();
   }
 });
 
