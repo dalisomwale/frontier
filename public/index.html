@@ -117,10 +117,7 @@
             </div>
             <a class="sf-head-link" id="livestock-all" href="/#listings">View all</a>
           </div>
-          <!-- As in Farm Supplies: the types as tiles, then the filters and the listings. -->
-          <div id="home-cats" class="sf-cats"></div>
-
-          <div class="lv-bar mt-8">
+          <div class="lv-bar mt-5">
             <div id="type-filters" class="lv-types" role="group" aria-label="Livestock type"></div>
             <div class="lv-prov" id="province-filter">
               <button type="button" id="province-btn" class="lv-prov-btn" aria-haspopup="true" aria-expanded="false" aria-label="Filter by province">
@@ -454,32 +451,12 @@
         }
       }
 
-      // Browse Livestock: the livestock types as tiles, as Farm Supplies shows
-      // its types (the supplies have their own section below).
-      function renderCategoryTiles() {
-        const current = els.animal.value || "";
-        document.getElementById("home-cats").innerHTML =
-          animals.map((a) => sfCatTile({ href: `/?animal_id=${a.id}#listings`, name: a.name, photo: a.image_path || a.cover_image, count: a.livestock_count, title: a.description, attrs: `data-cat-animal="${a.id}"`, on: String(a.id) === current })).join("");
-      }
       // View all: every filter off, all livestock.
       document.getElementById("livestock-all").addEventListener("click", async (e) => {
         e.preventDefault();
         await clearFilters();
         syncFilterBar();
-        renderCategoryTiles();
         document.getElementById("listings").scrollIntoView({ behavior: "smooth" });
-      });
-      document.getElementById("home-cats").addEventListener("click", async (e) => {
-        const tile = e.target.closest("[data-cat-animal]");
-        if (!tile) return;
-        e.preventDefault();
-        els.animal.value = tile.dataset.catAnimal;
-        els.purpose.value = "";
-        els.breed.value = "";
-        setSearch("");
-        await refreshOptions();
-        renderCategoryTiles();
-        applyFilters({ scroll: true });
       });
 
       let feedTypesReady = Promise.resolve();
@@ -498,7 +475,6 @@
         els.animal.value = "";
 
         syncFilterBar();
-        renderCategoryTiles();
       }
 
       // Browse Livestock: one row of livestock types (swipeable on phones)
