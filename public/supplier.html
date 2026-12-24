@@ -154,6 +154,7 @@
         }
         document.title = `${st.supplier.name} - Frontier Marketplace`;
         document.getElementById("sup-title").innerHTML = heroTitleHtml(st.supplier.name);
+        document.getElementById("sup-prod-heading").textContent = `Products By ${st.supplier.name}`;
         st.kind = KINDS.includes(q.kind) ? q.kind : "";
         st.province = ZAMBIA_PROVINCES.includes(q.province) ? q.province : "";
         st.page = Math.max(1, Number.parseInt(q.page, 10) || 1);
