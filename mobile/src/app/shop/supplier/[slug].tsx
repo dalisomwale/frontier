@@ -1,18 +1,16 @@
 // A trusted supplier's page (from Browse by Suppliers on Home): their logo,
 // then "Products By <name>" with type chips (when they sell more than one
-// kind), where to buy from (their pickup points: a dropdown, "Near me" from
-// the phone's position, and a map of the pickups), and their products from
-// there in two columns that load more as you scroll.
+// kind), where to buy from (a bar that opens a half-screen sheet with "Near
+// me" from the phone's position, a map of their pickup points and the list),
+// and their products from there in two columns that load more as you scroll.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { Image } from "expo-image";
-import { LocateFixed } from "lucide-react-native";
 import { api, fileUrl } from "@/lib/api";
 import { Pickup, SUPPLY_KIND_NAMES, Supplier } from "@/lib/suppliers";
-import PickupMap from "@/ui/PickupMap";
+import PickupSheet, { PickupBar } from "@/features/PickupSheet";
 import { myPosition, Point } from "@/ui/place";
-import Select from "@/ui/Select";
 import { CartButton, ListingCard, ListingItem } from "@/ui/ListingCard";
 import { Empty, ErrorNote, H1, Loading, Screen } from "@/ui/kit";
 import { C, F, R, S } from "@/ui/theme";
@@ -38,6 +36,7 @@ export default function SupplierScreen() {
   const [me, setMe] = useState<Point | null>(null);
   const [locating, setLocating] = useState(false);
   const [nearNote, setNearNote] = useState("");
+  const [sheet, setSheet] = useState(false);
   const [items, setItems] = useState<ListingItem[]>([]);
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(1);
@@ -112,6 +111,9 @@ export default function SupplierScreen() {
     );
   }
 
+  const hintOf = (p: Pickup) => [p.province && p.province !== p.label ? p.province : "", p.km != null ? `${kmText(p.km)} away` : "", plural(p.product_count, "product")].filter(Boolean).join(" · ");
+  const current = pickups.find((p) => p.key === pickup);
+  const chosenText = current ? `${current.label}${current.km != null ? ` · ${kmText(current.km)} away` : ""}` : "All pickup points";
   const kinds = Object.entries(supplier?.kinds || {}).filter(([k, n]) => KIND_NAMES[k] && n > 0);
   const header = supplier ? (
     <View>
@@ -126,36 +128,7 @@ export default function SupplierScreen() {
           {kinds.map(([k]) => <Chip key={k} label={KIND_NAMES[k]} on={kind === k} onPress={() => setKind(k)} />)}
         </ScrollView>
       ) : null}
-      {pickups.length ? (
-        <View style={st.where}>
-          <Text style={st.whereTitle} accessibilityRole="header">Where to buy from</Text>
-          <Text style={st.whereSub}>Choose a pickup point, or find the one nearest you.</Text>
-          <View style={st.whereRow}>
-            <View style={{ flex: 1 }}>
-              <Select placeholder="All pickup points" title="Where to buy from" value={pickup} onChange={choosePickup}
-                options={[
-                  { value: "", label: "All pickup points", hint: plural(pickups.length, "place") },
-                  ...pickups.map((p) => ({
-                    value: p.key,
-                    label: p.label,
-                    hint: [p.province && p.province !== p.label ? p.province : "", p.km != null ? `${kmText(p.km)} away` : "", plural(p.product_count, "product")].filter(Boolean).join(" · "),
-                  })),
-                ]} />
-            </View>
-            <Pressable onPress={nearMe} disabled={locating} style={({ pressed }) => [st.near, me && st.nearOn, pressed && { opacity: 0.85 }]}
-              accessibilityRole="button" accessibilityLabel="Near me: find the pickup point nearest you">
-              {locating ? <ActivityIndicator size="small" color={me ? "#fff" : C.green} /> : <LocateFixed size={17} color={me ? "#fff" : C.green} strokeWidth={2.4} />}
-              <Text style={[st.nearText, me && { color: "#fff" }]}>Near me</Text>
-            </Pressable>
-          </View>
-          {nearNote ? <Text style={st.nearNote}>{nearNote}</Text> : null}
-          {pickups.some((p) => p.lat !== null) ? (
-            <View style={{ marginTop: S.sm }}>
-              <PickupMap pickups={pickups} chosen={pickup} me={me} onChoose={choosePickup} />
-            </View>
-          ) : null}
-        </View>
-      ) : null}
+      {pickups.length ? <PickupBar value={chosenText} onPress={() => setSheet(true)} /> : null}
       {error ? <ErrorNote message={error} onRetry={() => load(1)} /> : null}
       <View style={{ height: S.md }} />
     </View>
@@ -179,6 +152,8 @@ export default function SupplierScreen() {
         onEndReached={() => { if (!loading && page < pages) load(page + 1, "append"); }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(1, "refresh")} tintColor={C.green} />}
       />
+      <PickupSheet open={sheet} onClose={() => setSheet(false)} pickups={pickups} chosen={pickup} onChoose={choosePickup}
+        me={me} locating={locating} nearNote={nearNote} onNearMe={nearMe} hintOf={hintOf} allHint={plural(pickups.length, "place")} />
     </Screen>
   );
 }
@@ -195,14 +170,6 @@ const st = StyleSheet.create({
   plate: { marginTop: S.lg, height: 150, borderRadius: 20, backgroundColor: C.fill, alignItems: "center", justifyContent: "center", padding: 18 },
   logo: { width: "80%", height: "100%" },
   section: { fontFamily: F.heavy, fontSize: 19, color: C.ink, marginTop: S.xl },
-  where: { marginTop: S.lg, backgroundColor: C.card, borderRadius: 22, padding: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border },
-  whereTitle: { fontFamily: F.bold, fontSize: 15.5, color: C.ink },
-  whereSub: { fontFamily: F.regular, fontSize: 12.5, color: C.muted, marginTop: 2, marginBottom: S.md },
-  whereRow: { flexDirection: "row", alignItems: "flex-start", gap: S.sm },
-  near: { height: 50, paddingHorizontal: 14, borderRadius: R.pill, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: C.greenSoft },
-  nearOn: { backgroundColor: C.green },
-  nearText: { fontFamily: F.bold, fontSize: 13.5, color: C.green },
-  nearNote: { fontFamily: F.semibold, fontSize: 12.5, color: C.green, marginBottom: 4 },
   chip: { height: 36, paddingHorizontal: 16, borderRadius: R.pill, backgroundColor: C.fill, alignItems: "center", justifyContent: "center" },
   chipOn: { backgroundColor: C.green },
   chipText: { fontFamily: F.medium, fontSize: 13.5, color: C.text },

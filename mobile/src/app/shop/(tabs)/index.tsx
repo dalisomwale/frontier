@@ -142,7 +142,7 @@ export default function Home() {
       </View>
 
       <View style={{ marginTop: S.lg }}>
-        <HomeBanner live={live.reduce((n, a) => n + Number(a.livestock_count || 0), 0)} />
+        <HomeBanner />
       </View>
 
       <View style={[st.search, suggestions.length ? st.searchOpen : null]}>

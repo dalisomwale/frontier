@@ -1,10 +1,10 @@
 // Home's banner and its two browse sections. Banner: a deep green card with
-// the headline ("farm needs" in gold), how many are for sale now, and the
-// livestock and feed drawings on discs at the side. Category: small tinted
-// cards with the kind's name and its drawing peeking off the corner; the
-// chosen one turns into the green brand gradient and sends rings out from
-// behind its drawing (still, for reduce motion). Suppliers: white cards, two
-// in a row, each the supplier's logo and name, opening its page.
+// the headline ("farm needs" in gold) and the livestock and feed drawings on
+// discs at the side. Category: small tinted cards with the kind's name and
+// its drawing peeking off the corner; the chosen one turns into the green
+// brand gradient and sends rings out from behind its drawing (still, for
+// reduce motion). Suppliers: white cards, two in a row, each the supplier's
+// logo and name, opening its page.
 import { useEffect, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { router } from "expo-router";
@@ -26,18 +26,12 @@ const TINT: Record<KindKey, { bg: string; blob: string }> = {
   pets: { bg: "#FBEFF3", blob: "#F4D3DE" },
 };
 
-export function HomeBanner({ live }: { live: number }) {
+export function HomeBanner() {
   return (
     <LinearGradient colors={["#0E3B20", "#166534", "#3F7A12"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.banner}>
       <View style={[st.bannerGlow, { width: 190, height: 190, borderRadius: 95, right: -60, top: -70, backgroundColor: "rgba(190,242,100,0.14)" }]} />
       <View style={[st.bannerGlow, { width: 130, height: 130, borderRadius: 65, right: 40, bottom: -80, backgroundColor: "rgba(253,224,71,0.12)" }]} />
       <View style={st.bannerText}>
-        {live > 0 ? (
-          <View style={st.livePill}>
-            <View style={st.liveDot} />
-            <Text style={st.liveText}>{`${live} for sale now`}</Text>
-          </View>
-        ) : null}
         <Text style={st.bannerTitle} accessibilityRole="header">Find what your</Text>
         <GradientText colors={G.gold} style={st.bannerTitle}>farm needs</GradientText>
         <Text style={st.bannerSub}>Livestock, feed and supplies from farmers across Zambia.</Text>
@@ -155,9 +149,6 @@ const st = StyleSheet.create({
   banner: { borderRadius: 26, padding: 18, paddingRight: 0, minHeight: 168, overflow: "hidden", flexDirection: "row", alignItems: "center" },
   bannerGlow: { position: "absolute" },
   bannerText: { flex: 1, paddingRight: 8 },
-  livePill: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", backgroundColor: "rgba(255,255,255,0.12)", borderRadius: 999, paddingHorizontal: 10, height: 24, marginBottom: 10 },
-  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: "#BEF264" },
-  liveText: { fontFamily: F.semibold, fontSize: 11.5, color: "#fff" },
   bannerTitle: { fontFamily: F.heavy, fontSize: 25, lineHeight: 28, color: "#fff", letterSpacing: -0.3 },
   bannerSub: { fontFamily: F.regular, fontSize: 12.5, lineHeight: 17, color: "rgba(255,255,255,0.78)", marginTop: 8 },
   bannerArt: { width: 118, height: 132, marginRight: 6 },
