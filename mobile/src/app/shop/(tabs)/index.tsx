@@ -1,7 +1,8 @@
-// 01 Home: find livestock (and feed, farm supplies, pets). Flyer slides for
-// the chosen kind, a search that suggests as you type, the kinds of goods
-// on sale right now, word filters, then a two-column grid that loads more as
-// you scroll. Browse by Suppliers opens a trusted supplier's products. More filters (purpose, breed, province) come from the Filters
+// 01 Home: find livestock (and feed, farm supplies, pets). A short headline,
+// a search that suggests as you type, the kinds of goods on sale right now
+// (category cards with live counts), the trusted suppliers (brand cards that
+// open their products), word filters, then a two-column grid that loads more
+// as you scroll. More filters (purpose, breed, province) come from the Filters
 // sheet through the address.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
@@ -9,23 +10,16 @@ import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { Search, SlidersHorizontal, Tag, X } from "lucide-react-native";
-import { api, fileUrl } from "@/lib/api";
+import { api } from "@/lib/api";
 import { kwacha } from "@/lib/format";
 import type { Supplier } from "@/lib/suppliers";
-import HeroSlides from "@/features/HeroSlides";
-import { KindArt } from "@/ui/Illustrations";
+import { CategoryCards, SectionHead, SupplierCards } from "@/features/BrowseSections";
 import { CartButton, ListingCard, ListingItem } from "@/ui/ListingCard";
-import { Empty, ErrorNote, Loading, Wash } from "@/ui/kit";
+import { Empty, ErrorNote, GradientText, Loading, Wash } from "@/ui/kit";
 import { C, F, R, S } from "@/ui/theme";
 
 export type Kind = "livestock" | "feed" | "supplies" | "pets";
 export const KINDS: [Kind, string][] = [["livestock", "Livestock"], ["feed", "Feed"], ["supplies", "Supplies"], ["pets", "Pets"]];
-const KIND_TINT: Record<Kind, { bg: string; on: string }> = {
-  livestock: { bg: "#EEF6E6", on: "#CFE8B4" },
-  feed: { bg: "#FDF6E3", on: "#F8E3A8" },
-  supplies: { bg: "#EAF4F0", on: "#C4E3D6" },
-  pets: { bg: "#FBEFF3", on: "#F5CFDB" },
-};
 
 type Item = ListingItem & { quantity: number };
 type Animal = { id: number; name: string; kind: string | null; livestock_count: number };
@@ -64,6 +58,8 @@ export default function Home() {
   const kind: Kind = !animals || !kinds.length || kinds.some(([k]) => k === wanted) ? wanted : kinds[0][0];
   const petsId = (animals || []).find(isPets)?.id ?? null;
   const types = kind === "pets" ? [] : live.filter((a) => inKind(a, kind));
+  // How many listings each kind has, for the category cards.
+  const counts = useMemo(() => Object.fromEntries(KINDS.map(([k]) => [k, live.filter((a) => inKind(a, k)).reduce((n, a) => n + Number(a.livestock_count || 0), 0)])), [live]);
 
   useEffect(() => {
     api<Animal[]>(null, "/api/animals?kind=all").then(({ data }) => setAnimals(data || [])).catch(() => setAnimals([]));
@@ -147,7 +143,8 @@ export default function Home() {
         <CartButton />
       </View>
 
-      <HeroSlides kind={kind} petsId={petsId} />
+      <GradientText header style={st.hello}>Find what your farm needs</GradientText>
+      <Text style={st.helloSub}>Livestock, feed and supplies from farmers across Zambia.</Text>
 
       <View style={[st.search, suggestions.length ? st.searchOpen : null]}>
         <Search size={18} color={C.greyText} />
@@ -182,37 +179,16 @@ export default function Home() {
       ) : null}
 
       {kinds.length ? (
-        <View style={{ marginTop: S.xl }}>
-          <Text style={st.section}>Browse by category</Text>
-          <View style={st.kinds}>
-            {kinds.map(([k, label]) => {
-              const on = k === kind;
-              return (
-                <Pressable key={k} onPress={() => setKind(k)} style={({ pressed }) => [st.kind, { backgroundColor: on ? KIND_TINT[k].on : KIND_TINT[k].bg }, pressed && { opacity: 0.85 }]}
-                  accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={label}>
-                  <KindArt kind={k} size={46} />
-                  <Text style={[st.kindText, on && { color: C.ink, fontFamily: F.bold }]}>{label}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
+        <View style={{ marginTop: S.xxl }}>
+          <SectionHead eyebrow="Shop by" title="Category" />
+          <CategoryCards kinds={kinds} value={kind} counts={counts} onChange={setKind} />
         </View>
       ) : null}
 
       {suppliers.length ? (
-        <View style={{ marginTop: S.xl }}>
-          <Text style={st.section}>Browse by Suppliers</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingRight: S.gutter }} style={{ marginHorizontal: -S.gutter, paddingLeft: S.gutter, marginTop: S.md }}>
-            {suppliers.map((x) => (
-              <Pressable key={x.slug} onPress={() => router.push(`/shop/supplier/${x.slug}`)} style={({ pressed }) => [st.sup, pressed && { opacity: 0.85 }]}
-                accessibilityRole="button" accessibilityLabel={`${x.name}: see their products`}>
-                <View style={st.supPlate}>
-                  <Image source={{ uri: fileUrl(x.logo) }} style={st.supLogo} contentFit="contain" transition={150} />
-                </View>
-                <Text style={st.supName} numberOfLines={2}>{x.name}</Text>
-              </Pressable>
-            ))}
-          </ScrollView>
+        <View style={{ marginTop: S.xxl }}>
+          <SectionHead eyebrow="Trusted" title="Suppliers" meta={`${suppliers.length} verified brand${suppliers.length === 1 ? "" : "s"}`} />
+          <SupplierCards suppliers={suppliers} />
         </View>
       ) : null}
 
@@ -279,6 +255,8 @@ const st = StyleSheet.create({
   logo: { width: 42, height: 42, borderRadius: 21, backgroundColor: "#fff" },
   word: { fontFamily: F.heavy, fontSize: 21, lineHeight: 23, color: C.greenDark, letterSpacing: -0.3 },
   wordSub: { fontFamily: F.bold, fontSize: 9.5, letterSpacing: 2.6, color: C.lime, marginTop: 1 },
+  hello: { fontFamily: F.heavy, fontSize: 27, lineHeight: 31, marginTop: S.xl },
+  helloSub: { fontFamily: F.regular, fontSize: 14, lineHeight: 20, color: C.muted, marginTop: 4 },
   search: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: C.fill, borderRadius: R.pill, paddingHorizontal: 16, height: 44, marginTop: S.lg },
   searchOpen: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
   searchInput: { flex: 1, fontFamily: F.regular, fontSize: 14.5, color: C.ink, height: "100%" },
@@ -287,14 +265,7 @@ const st = StyleSheet.create({
   sAll: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.border },
   sText: { flex: 1, fontFamily: F.medium, fontSize: 14, color: C.ink },
   sHint: { fontFamily: F.regular, fontSize: 12, color: C.muted, maxWidth: 140 },
-  kinds: { flexDirection: "row", gap: 10, marginTop: S.md },
-  kind: { width: "23%", flexGrow: 1, maxWidth: "25%", alignItems: "center", borderRadius: 20, paddingTop: 10, paddingBottom: 10, gap: 4 },
-  kindText: { fontFamily: F.semibold, fontSize: 12, color: C.text },
   section: { fontFamily: F.heavy, fontSize: 19, color: C.ink },
-  sup: { width: 132 },
-  supPlate: { height: 86, borderRadius: 18, backgroundColor: C.fill, alignItems: "center", justifyContent: "center", padding: 12 },
-  supLogo: { width: "100%", height: "100%" },
-  supName: { fontFamily: F.semibold, fontSize: 12.5, lineHeight: 16, color: C.text, marginTop: 6 },
   filterHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: S.xl },
   filterBtn: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: C.fill },
   filterDot: { position: "absolute", top: 8, right: 8, width: 8, height: 8, borderRadius: 4, backgroundColor: C.dot },
