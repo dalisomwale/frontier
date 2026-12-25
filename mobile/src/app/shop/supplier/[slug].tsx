@@ -1,0 +1,131 @@
+// A trusted supplier's page (from Browse by Suppliers on Home): their logo,
+// then "Products By <name>" with type chips (when they sell more than one
+// kind) and a province choice, and their products in two columns that load
+// more as you scroll. Same as the website's /supplier?s=<slug>.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useLocalSearchParams } from "expo-router";
+import { Image } from "expo-image";
+import { api, fileUrl } from "@/lib/api";
+import { PROVINCES } from "@/shared";
+import { SUPPLY_KIND_NAMES, Supplier } from "@/lib/suppliers";
+import Select from "@/ui/Select";
+import { CartButton, ListingCard, ListingItem } from "@/ui/ListingCard";
+import { Empty, ErrorNote, H1, Loading, Screen } from "@/ui/kit";
+import { C, F, R, S } from "@/ui/theme";
+
+const KIND_NAMES = SUPPLY_KIND_NAMES;
+
+export default function SupplierScreen() {
+  const { slug } = useLocalSearchParams<{ slug: string }>();
+  const [supplier, setSupplier] = useState<Supplier | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [kind, setKind] = useState("");
+  const [province, setProvince] = useState("");
+  const [items, setItems] = useState<ListingItem[]>([]);
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
+  const seq = useRef(0);
+
+  useEffect(() => {
+    api<Supplier>(null, `/api/suppliers/${encodeURIComponent(String(slug || ""))}`)
+      .then(({ data }) => setSupplier(data))
+      .catch(() => { setMissing(true); setLoading(false); });
+  }, [slug]);
+
+  const load = useCallback(async (p: number, mode: "replace" | "append" | "refresh" = "replace") => {
+    if (!supplier) return;
+    const my = ++seq.current;
+    if (mode === "replace") setLoading(true);
+    if (mode === "refresh") setRefreshing(true);
+    setError("");
+    try {
+      const sp = new URLSearchParams({ supplier: supplier.slug, kind: kind || "all", page: String(p), limit: "20" });
+      if (province) sp.set("location", province);
+      const res = await api<ListingItem[]>(null, `/api/livestock?${sp}`);
+      if (my !== seq.current) return;
+      setItems((cur) => (mode === "append" ? [...cur, ...res.data] : res.data));
+      setPage(p);
+      setPages(res.pagination?.total || 1);
+    } catch (e: any) {
+      if (my === seq.current) setError(e.message);
+    } finally {
+      if (my === seq.current) { setLoading(false); setRefreshing(false); }
+    }
+  }, [supplier, kind, province]);
+
+  useEffect(() => { load(1); }, [load]); // eslint-disable-line react-hooks/set-state-in-effect
+
+  if (missing) {
+    return (
+      <Screen back="back">
+        <Empty art="search" title="We couldn't find that supplier" text="Please choose one from Browse by Suppliers on Home." />
+      </Screen>
+    );
+  }
+
+  const kinds = Object.entries(supplier?.kinds || {}).filter(([k, n]) => KIND_NAMES[k] && n > 0);
+  const header = supplier ? (
+    <View>
+      <H1 style={{ marginTop: S.md }}>{supplier.name}</H1>
+      <View style={st.plate} accessibilityRole="image" accessibilityLabel={`${supplier.name} logo`}>
+        <Image source={{ uri: fileUrl(supplier.logo) }} style={st.logo} contentFit="contain" transition={150} />
+      </View>
+      <Text style={st.section} accessibilityRole="header">{`Products By ${supplier.name}`}</Text>
+      {kinds.length > 1 ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingRight: S.gutter }} style={{ marginHorizontal: -S.gutter, paddingLeft: S.gutter, marginTop: S.md }}>
+          <Chip label="All" on={!kind} onPress={() => setKind("")} />
+          {kinds.map(([k]) => <Chip key={k} label={KIND_NAMES[k]} on={kind === k} onPress={() => setKind(k)} />)}
+        </ScrollView>
+      ) : null}
+      <View style={{ marginTop: S.md }}>
+        <Select placeholder="Province" title="Province" value={province}
+          options={[{ value: "", label: "All provinces" }, ...PROVINCES.map((p) => ({ value: p, label: p }))]} onChange={setProvince} />
+      </View>
+      {error ? <ErrorNote message={error} onRetry={() => load(1)} /> : null}
+      <View style={{ height: S.md }} />
+    </View>
+  ) : undefined;
+
+  return (
+    <Screen back="back" right={<CartButton />} scroll={false}>
+      <FlatList
+        data={loading ? [] : items}
+        keyExtractor={(it) => String(it.id)}
+        numColumns={2}
+        columnWrapperStyle={{ gap: 14 }}
+        contentContainerStyle={{ paddingBottom: S.xxl, gap: 22 }}
+        ListHeaderComponent={header}
+        ListEmptyComponent={loading ? <Loading /> : !error ? (
+          <Empty art="search" title={kind || province ? "Nothing matches these filters" : `No products from ${supplier?.name || "this supplier"} yet`}
+            text={kind || province ? "Try a different filter." : "Please check back soon."} />
+        ) : undefined}
+        renderItem={({ item }) => <ListingCard item={item} />}
+        onEndReachedThreshold={0.6}
+        onEndReached={() => { if (!loading && page < pages) load(page + 1, "append"); }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(1, "refresh")} tintColor={C.green} />}
+      />
+    </Screen>
+  );
+}
+
+function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={({ pressed }) => [st.chip, on && st.chipOn, pressed && { opacity: 0.8 }]} accessibilityRole="button" accessibilityState={{ selected: on }}>
+      <Text style={[st.chipText, on && st.chipTextOn]} numberOfLines={1}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const st = StyleSheet.create({
+  plate: { marginTop: S.lg, height: 150, borderRadius: 20, backgroundColor: C.fill, alignItems: "center", justifyContent: "center", padding: 18 },
+  logo: { width: "80%", height: "100%" },
+  section: { fontFamily: F.heavy, fontSize: 19, color: C.ink, marginTop: S.xl },
+  chip: { height: 36, paddingHorizontal: 16, borderRadius: R.pill, backgroundColor: C.fill, alignItems: "center", justifyContent: "center" },
+  chipOn: { backgroundColor: C.green },
+  chipText: { fontFamily: F.medium, fontSize: 13.5, color: C.text },
+  chipTextOn: { color: "#fff", fontFamily: F.semibold },
+});

@@ -8,7 +8,7 @@ import { router } from "expo-router";
 import { Image } from "expo-image";
 import * as WebBrowser from "expo-web-browser";
 import { LinearGradient } from "expo-linear-gradient";
-import { Bell, Box, ChartColumn, CreditCard, ExternalLink, LayoutGrid, List, Lock, LogOut, Menu, MessageSquare, Search, Send, Star, Store, Tag, Truck, Users, Wallet, X } from "lucide-react-native";
+import { Bell, Box, ChartColumn, CreditCard, ExternalLink, LayoutGrid, List, Lock, LogOut, Menu, MessageSquare, Search, Send, ShieldCheck, Star, Store, Tag, Truck, Users, Wallet, X } from "lucide-react-native";
 import { api, API_URL } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { Grad, H1, Small, Wash } from "@/ui/kit";
@@ -27,6 +27,7 @@ export const SECTIONS = [
   { key: "pricing", href: "/admin/pricing", label: "Pricing", Icon: Tag },
   { key: "payouts", href: "/admin/payouts", label: "Payouts", Icon: Wallet },
   { key: "categories", href: "/admin/categories", label: "Categories", Icon: List },
+  { key: "suppliers", href: "/admin/suppliers", label: "Suppliers", Icon: ShieldCheck },
   { key: "analytics", href: "/admin/analytics", label: "Analytics", Icon: ChartColumn },
   { key: "feedback", href: "/admin/feedback", label: "Feedback", Icon: Star },
   { key: "newsletter", href: "/admin/newsletter", label: "Newsletter", Icon: Send },

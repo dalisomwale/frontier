@@ -1,7 +1,7 @@
 // 01 Home: find livestock (and feed, farm supplies, pets). Flyer slides for
 // the chosen kind, a search that suggests as you type, the kinds of goods
 // on sale right now, word filters, then a two-column grid that loads more as
-// you scroll. More filters (purpose, breed, province) come from the Filters
+// you scroll. Browse by Suppliers opens a trusted supplier's products. More filters (purpose, breed, province) come from the Filters
 // sheet through the address.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
@@ -9,8 +9,9 @@ import { router, useLocalSearchParams } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { Search, SlidersHorizontal, Tag, X } from "lucide-react-native";
-import { api } from "@/lib/api";
+import { api, fileUrl } from "@/lib/api";
 import { kwacha } from "@/lib/format";
+import type { Supplier } from "@/lib/suppliers";
 import HeroSlides from "@/features/HeroSlides";
 import { KindArt } from "@/ui/Illustrations";
 import { CartButton, ListingCard, ListingItem } from "@/ui/ListingCard";
@@ -51,6 +52,7 @@ export default function Home() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [animals, setAnimals] = useState<Animal[] | null>(null);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const seq = useRef(0);
   const filtered = FILTER_KEYS.some((k) => params[k]);
 
@@ -65,6 +67,7 @@ export default function Home() {
 
   useEffect(() => {
     api<Animal[]>(null, "/api/animals?kind=all").then(({ data }) => setAnimals(data || [])).catch(() => setAnimals([]));
+    api<Supplier[]>(null, "/api/suppliers").then(({ data }) => setSuppliers(data || [])).catch(() => setSuppliers([]));
   }, []);
 
   // Suggestions as you type: matching types of goods, and listings.
@@ -196,6 +199,23 @@ export default function Home() {
         </View>
       ) : null}
 
+      {suppliers.length ? (
+        <View style={{ marginTop: S.xl }}>
+          <Text style={st.section}>Browse by Suppliers</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingRight: S.gutter }} style={{ marginHorizontal: -S.gutter, paddingLeft: S.gutter, marginTop: S.md }}>
+            {suppliers.map((x) => (
+              <Pressable key={x.slug} onPress={() => router.push(`/shop/supplier/${x.slug}`)} style={({ pressed }) => [st.sup, pressed && { opacity: 0.85 }]}
+                accessibilityRole="button" accessibilityLabel={`${x.name}: see their products`}>
+                <View style={st.supPlate}>
+                  <Image source={{ uri: fileUrl(x.logo) }} style={st.supLogo} contentFit="contain" transition={150} />
+                </View>
+                <Text style={st.supName} numberOfLines={2}>{x.name}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
+
       <View style={st.filterHead}>
         <Text style={st.section}>Filter by</Text>
         <Pressable onPress={openFilters} accessibilityRole="button" accessibilityLabel={filtered ? "More filters (on)" : "More filters"} hitSlop={8} style={({ pressed }) => [st.filterBtn, pressed && { opacity: 0.6 }]}>
@@ -271,6 +291,10 @@ const st = StyleSheet.create({
   kind: { width: "23%", flexGrow: 1, maxWidth: "25%", alignItems: "center", borderRadius: 20, paddingTop: 10, paddingBottom: 10, gap: 4 },
   kindText: { fontFamily: F.semibold, fontSize: 12, color: C.text },
   section: { fontFamily: F.heavy, fontSize: 19, color: C.ink },
+  sup: { width: 132 },
+  supPlate: { height: 86, borderRadius: 18, backgroundColor: C.fill, alignItems: "center", justifyContent: "center", padding: 12 },
+  supLogo: { width: "100%", height: "100%" },
+  supName: { fontFamily: F.semibold, fontSize: 12.5, lineHeight: 16, color: C.text, marginTop: 6 },
   filterHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: S.xl },
   filterBtn: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: C.fill },
   filterDot: { position: "absolute", top: 8, right: 8, width: 8, height: 8, borderRadius: 4, backgroundColor: C.dot },
