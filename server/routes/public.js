@@ -11,6 +11,7 @@ const pool = require("../db");
 const { positiveInt, text, notFound, PROVINCES, isAllBreedsPurpose } = require("../lib/validate");
 const analytics = require("../lib/analytics");
 const { listSuppliers, supplierBySlug, publicShape, isSlugShape } = require("../lib/suppliers");
+const transportCore = require("../lib/transport/core");
 
 const router = express.Router();
 const MAX_PAGE_SIZE = 48;
@@ -60,7 +61,18 @@ function readFilters(query) {
     condition: ["new", "used"].includes(query.condition) ? query.condition : null,
     // A supplier's slug (one that isn't a supplier simply lists nothing).
     supplier: isSlugShape(query.supplier) ? query.supplier : null,
+    // A pickup point: "f" (Frontier's own) or "s<seller id>" (that seller's).
+    pickup: readPickupKey(query.pickup),
   };
+}
+
+// Pickup points are named by who collects the goods there, never shown to
+// visitors: "f" for Frontier, "s12" for seller 12.
+function readPickupKey(value) {
+  const v = String(value || "");
+  if (v === "f") return { frontier: true };
+  const m = /^s([1-9]\d{0,9})$/.exec(v);
+  return m ? { seller: Number(m[1]) } : null;
 }
 
 const SEARCH_FIELDS = ["l.title", "l.description", "l.livestock_type", "l.location", "a.name", "c.name", "b.name"];
@@ -114,6 +126,12 @@ function buildWhere(filters, upTo = "location") {
     where.push(`${LISTING_SUPPLIER} = ?`);
     params.push(filters.supplier);
   }
+  // Collected from one pickup point: Frontier's (no seller) or a seller's.
+  if (filters.pickup?.frontier) where.push("l.seller_id IS NULL");
+  else if (filters.pickup?.seller) {
+    where.push("l.seller_id = ?");
+    params.push(filters.pickup.seller);
+  }
   searchWords(filters.q).forEach((word) => {
     const like = `%${word.replace(/[\\%_]/g, "\\$&")}%`;
     where.push(`(${SEARCH_FIELDS.map((f) => `${f} LIKE ?`).join(" OR ")})`);
@@ -157,6 +175,53 @@ router.get("/suppliers/:slug", async (req, res, next) => {
     const supplier = await supplierBySlug(req.params.slug);
     if (!supplier) throw notFound("Supplier not found.");
     res.json({ success: true, data: withCounts(publicShape(supplier), await supplierCounts(supplier.slug)) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// A supplier's pickup points: where its products are collected from (each
+// seller's pickup point, or Frontier's for listings without a seller), with
+// the town, province, map position and how many products are there. Sellers'
+// names and addresses stay private.
+router.get("/suppliers/:slug/pickups", async (req, res, next) => {
+  try {
+    const supplier = await supplierBySlug(req.params.slug);
+    if (!supplier) throw notFound("Supplier not found.");
+    const [rows] = await pool.query(
+      `SELECT l.seller_id, COUNT(*) AS n, s.pickup_district, s.province, s.pickup_lat, s.pickup_lng
+       ${FROM}
+       LEFT JOIN sellers s ON s.id = l.seller_id
+       WHERE ${VISIBLE} AND ${LISTING_SUPPLIER} = ?
+       GROUP BY l.seller_id, s.pickup_district, s.province, s.pickup_lat, s.pickup_lng
+       ORDER BY n DESC`,
+      [supplier.slug],
+    );
+    const frontier = rows.some((r) => !r.seller_id) ? (await transportCore.getSettings()).frontier_pickup : null;
+    const num = (v) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+    const points = rows.map((r) => {
+      const own = !r.seller_id;
+      const district = own ? frontier.district : r.pickup_district;
+      const province = own ? frontier.province : r.province;
+      const lat = own ? num(frontier.lat) : num(r.pickup_lat);
+      const lng = own ? num(frontier.lng) : num(r.pickup_lng);
+      return {
+        key: own ? "f" : `s${r.seller_id}`,
+        label: district || province || "Pickup point",
+        district: district || null,
+        province: province || null,
+        lat: lat !== null && lng !== null ? lat : null,
+        lng: lat !== null && lng !== null ? lng : null,
+        product_count: Number(r.n),
+      };
+    });
+    // Two in the same town: "Lusaka", "Lusaka 2".
+    const seen = {};
+    points.forEach((p) => {
+      seen[p.label] = (seen[p.label] || 0) + 1;
+      if (seen[p.label] > 1) p.label = `${p.label} ${seen[p.label]}`;
+    });
+    res.json({ success: true, data: points });
   } catch (error) {
     next(error);
   }

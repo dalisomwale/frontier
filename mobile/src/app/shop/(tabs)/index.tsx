@@ -1,4 +1,4 @@
-// 01 Home: find livestock (and feed, farm supplies, pets). A short headline,
+// 01 Home: find livestock (and feed, farm supplies, pets). A banner,
 // a search that suggests as you type, the kinds of goods on sale right now
 // (category cards with live counts), the trusted suppliers (brand cards that
 // open their products), word filters, then a two-column grid that loads more
@@ -13,9 +13,9 @@ import { Search, SlidersHorizontal, Tag, X } from "lucide-react-native";
 import { api } from "@/lib/api";
 import { kwacha } from "@/lib/format";
 import type { Supplier } from "@/lib/suppliers";
-import { CategoryCards, SectionHead, SupplierCards } from "@/features/BrowseSections";
+import { CategoryCards, HomeBanner, SectionHead, SupplierCards } from "@/features/BrowseSections";
 import { CartButton, ListingCard, ListingItem } from "@/ui/ListingCard";
-import { Empty, ErrorNote, GradientText, Loading, Wash } from "@/ui/kit";
+import { Empty, ErrorNote, Loading, Wash } from "@/ui/kit";
 import { C, F, R, S } from "@/ui/theme";
 
 export type Kind = "livestock" | "feed" | "supplies" | "pets";
@@ -143,8 +143,9 @@ export default function Home() {
         <CartButton />
       </View>
 
-      <GradientText header style={st.hello}>Find what your farm needs</GradientText>
-      <Text style={st.helloSub}>Livestock, feed and supplies from farmers across Zambia.</Text>
+      <View style={{ marginTop: S.lg }}>
+        <HomeBanner live={live.reduce((n, a) => n + Number(a.livestock_count || 0), 0)} />
+      </View>
 
       <View style={[st.search, suggestions.length ? st.searchOpen : null]}>
         <Search size={18} color={C.greyText} />
@@ -161,6 +162,11 @@ export default function Home() {
           autoCorrect={false}
         />
         {q ? <Pressable onPress={clearSearch} accessibilityLabel="Clear search" hitSlop={8}><X size={16} color={C.muted} /></Pressable> : null}
+        <View style={st.searchBar} />
+        <Pressable onPress={openFilters} accessibilityRole="button" accessibilityLabel={filtered ? "More filters (on)" : "More filters"} hitSlop={8} style={({ pressed }) => [st.filterBtn, pressed && { opacity: 0.6 }]}>
+          <SlidersHorizontal size={18} color={C.ink} />
+          {filtered ? <View style={st.filterDot} /> : null}
+        </Pressable>
       </View>
       {suggestions.length ? (
         <View style={st.suggest} accessibilityRole="menu">
@@ -178,6 +184,13 @@ export default function Home() {
         </View>
       ) : null}
 
+      {suppliers.length ? (
+        <View style={{ marginTop: S.xxl }}>
+          <SectionHead eyebrow="Browse by" title="Suppliers" />
+          <SupplierCards suppliers={suppliers} />
+        </View>
+      ) : null}
+
       {kinds.length ? (
         <View style={{ marginTop: S.xxl }}>
           <SectionHead eyebrow="Shop by" title="Category" />
@@ -185,22 +198,8 @@ export default function Home() {
         </View>
       ) : null}
 
-      {suppliers.length ? (
-        <View style={{ marginTop: S.xxl }}>
-          <SectionHead eyebrow="Trusted" title="Suppliers" meta={`${suppliers.length} verified brand${suppliers.length === 1 ? "" : "s"}`} />
-          <SupplierCards suppliers={suppliers} />
-        </View>
-      ) : null}
-
-      <View style={st.filterHead}>
-        <Text style={st.section}>Filter by</Text>
-        <Pressable onPress={openFilters} accessibilityRole="button" accessibilityLabel={filtered ? "More filters (on)" : "More filters"} hitSlop={8} style={({ pressed }) => [st.filterBtn, pressed && { opacity: 0.6 }]}>
-          <SlidersHorizontal size={20} color={C.ink} />
-          {filtered ? <View style={st.filterDot} /> : null}
-        </Pressable>
-      </View>
       {types.length ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingRight: S.gutter }} style={{ marginHorizontal: -S.gutter, paddingLeft: S.gutter, marginTop: S.md }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingRight: S.gutter }} style={{ marginHorizontal: -S.gutter, paddingLeft: S.gutter, marginTop: S.lg }}>
           <Chip label="All" on={!params.animal_id} onPress={() => pickAnimal(null)} />
           {types.map((a) => <Chip key={a.id} label={a.name} on={String(a.id) === params.animal_id} onPress={() => pickAnimal(a.id)} />)}
         </ScrollView>
@@ -255,8 +254,6 @@ const st = StyleSheet.create({
   logo: { width: 42, height: 42, borderRadius: 21, backgroundColor: "#fff" },
   word: { fontFamily: F.heavy, fontSize: 21, lineHeight: 23, color: C.greenDark, letterSpacing: -0.3 },
   wordSub: { fontFamily: F.bold, fontSize: 9.5, letterSpacing: 2.6, color: C.lime, marginTop: 1 },
-  hello: { fontFamily: F.heavy, fontSize: 27, lineHeight: 31, marginTop: S.xl },
-  helloSub: { fontFamily: F.regular, fontSize: 14, lineHeight: 20, color: C.muted, marginTop: 4 },
   search: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: C.fill, borderRadius: R.pill, paddingHorizontal: 16, height: 44, marginTop: S.lg },
   searchOpen: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
   searchInput: { flex: 1, fontFamily: F.regular, fontSize: 14.5, color: C.ink, height: "100%" },
@@ -266,9 +263,9 @@ const st = StyleSheet.create({
   sText: { flex: 1, fontFamily: F.medium, fontSize: 14, color: C.ink },
   sHint: { fontFamily: F.regular, fontSize: 12, color: C.muted, maxWidth: 140 },
   section: { fontFamily: F.heavy, fontSize: 19, color: C.ink },
-  filterHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: S.xl },
-  filterBtn: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: C.fill },
-  filterDot: { position: "absolute", top: 8, right: 8, width: 8, height: 8, borderRadius: 4, backgroundColor: C.dot },
+  searchBar: { width: StyleSheet.hairlineWidth, height: 22, backgroundColor: C.border },
+  filterBtn: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center", marginRight: -8 },
+  filterDot: { position: "absolute", top: 6, right: 6, width: 8, height: 8, borderRadius: 4, backgroundColor: C.dot },
   chip: { height: 36, paddingHorizontal: 16, borderRadius: R.pill, backgroundColor: C.fill, alignItems: "center", justifyContent: "center" },
   chipOn: { backgroundColor: C.green },
   chipText: { fontFamily: F.medium, fontSize: 13.5, color: C.text },
