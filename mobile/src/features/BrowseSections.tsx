@@ -1,14 +1,15 @@
 // Home's banner and its two browse sections. Banner: a deep green card with
-// the headline ("farm needs" in gold), how many listings are live, and the
-// livestock and feed drawings on discs at the side. Category: tall tinted cards with a live count
-// and a big illustration peeking off the corner; the chosen one turns into
-// the green brand gradient. Suppliers: white cards, two in a row, each the
-// supplier's logo and name, opening its page.
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+// the headline ("farm needs" in gold), how many are for sale now, and the
+// livestock and feed drawings on discs at the side. Category: small tinted
+// cards with the kind's name and its drawing peeking off the corner; the
+// chosen one turns into the green brand gradient and sends rings out from
+// behind its drawing (still, for reduce motion). Suppliers: white cards, two
+// in a row, each the supplier's logo and name, opening its page.
+import { useEffect, useState } from "react";
+import { AccessibilityInfo, Animated, Easing, Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { router } from "expo-router";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { Check } from "lucide-react-native";
 import { fileUrl } from "@/lib/api";
 import type { Supplier } from "@/lib/suppliers";
 import { KindArt } from "@/ui/Illustrations";
@@ -34,7 +35,7 @@ export function HomeBanner({ live }: { live: number }) {
         {live > 0 ? (
           <View style={st.livePill}>
             <View style={st.liveDot} />
-            <Text style={st.liveText}>{`${live} listing${live === 1 ? "" : "s"} live`}</Text>
+            <Text style={st.liveText}>{`${live} for sale now`}</Text>
           </View>
         ) : null}
         <Text style={st.bannerTitle} accessibilityRole="header">Find what your</Text>
@@ -62,32 +63,61 @@ export function SectionHead({ eyebrow, title, meta }: { eyebrow: string; title: 
   );
 }
 
-export function CategoryCards({ kinds, value, counts, onChange }: {
-  kinds: [KindKey, string][]; value: KindKey; counts: Record<string, number>; onChange: (k: KindKey) => void;
+// Two rings that grow out from behind the chosen card's disc and fade, half
+// a beat apart, over and over: "you are here", without words.
+const NATIVE = Platform.OS !== "web";
+function PulseRings() {
+  const [rings] = useState(() => [new Animated.Value(0), new Animated.Value(0)]);
+  const [still, setStill] = useState(false);
+  useEffect(() => {
+    let loops: Animated.CompositeAnimation[] = [];
+    let live = true;
+    AccessibilityInfo.isReduceMotionEnabled().catch(() => false).then((reduce) => {
+      if (!live) return;
+      if (reduce) { setStill(true); return; }
+      loops = rings.map((v, i) => Animated.sequence([
+        Animated.delay(i * 1100),
+        Animated.loop(Animated.timing(v, { toValue: 1, duration: 2200, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE })),
+      ]));
+      loops.forEach((l) => l.start());
+    });
+    return () => { live = false; loops.forEach((l) => l.stop()); };
+  }, [rings]);
+  if (still) return <View pointerEvents="none" style={[st.ring, { transform: [{ scale: 1.3 }], opacity: 0.35 }]} />;
+  return (
+    <>
+      {rings.map((v, i) => (
+        <Animated.View key={i} pointerEvents="none" style={[st.ring, {
+          opacity: v.interpolate({ inputRange: [0, 0.15, 1], outputRange: [0, 0.6, 0] }),
+          transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1, 1.9] }) }],
+        }]} />
+      ))}
+    </>
+  );
+}
+
+export function CategoryCards({ kinds, value, onChange }: {
+  kinds: [KindKey, string][]; value: KindKey; onChange: (k: KindKey) => void;
 }) {
   const { width } = useWindowDimensions();
   const gap = 12;
   const inner = Math.min(width, 640) - S.gutter * 2;
   // Up to three fill the row; four scroll, with the next one peeking in.
   const fits = kinds.length <= 3;
-  const cardW = fits ? (inner - gap * (kinds.length - 1)) / kinds.length : Math.round(inner / 2.6);
+  const cardW = fits ? (inner - gap * (kinds.length - 1)) / kinds.length : Math.round(inner / 3.3);
   const cards = kinds.map(([k, label]) => {
     const on = k === value;
-    const n = counts[k] || 0;
     const body = (
       <>
-        <View style={{ flexShrink: 1 }}>
-          <Text style={[st.catName, on && { color: "#fff" }]} numberOfLines={1}>{label}</Text>
-          <Text style={[st.catCount, on && { color: "rgba(255,255,255,0.82)" }]} numberOfLines={1}>{`${n} listed`}</Text>
-        </View>
+        <Text style={[st.catName, on && { color: "#fff" }]} numberOfLines={1}>{label}</Text>
+        {on ? <PulseRings /> : null}
         <View style={[st.catBlob, { backgroundColor: on ? "#fff" : TINT[k].blob }]} />
-        <View style={st.catArt} pointerEvents="none"><KindArt kind={k} size={70} /></View>
-        {on ? <Grad name="gold" style={st.catTick}><Check size={13} color={C.ink} strokeWidth={3} /></Grad> : null}
+        <View style={st.catArt} pointerEvents="none"><KindArt kind={k} size={52} /></View>
       </>
     );
     return (
       <Pressable key={k} onPress={() => onChange(k)} style={({ pressed }) => [{ width: cardW }, pressed && { transform: [{ scale: 0.97 }] }]}
-        role="tab" aria-selected={on} accessibilityLabel={`${label}, ${n} listed`}>
+        role="tab" aria-selected={on} accessibilityLabel={label}>
         {on
           ? <Grad name="button" diagonal style={st.cat}>{body}</Grad>
           : <View style={[st.cat, { backgroundColor: TINT[k].bg }]}>{body}</View>}
@@ -141,12 +171,11 @@ const st = StyleSheet.create({
   row: { flexDirection: "row" },
   bleed: { marginHorizontal: -S.gutter, paddingLeft: S.gutter },
 
-  cat: { height: 148, borderRadius: 24, padding: 14, overflow: "hidden" },
-  catName: { fontFamily: F.heavy, fontSize: 16.5, lineHeight: 20, color: C.ink },
-  catCount: { fontFamily: F.semibold, fontSize: 12, color: C.muted, marginTop: 2 },
-  catBlob: { position: "absolute", right: -26, bottom: -30, width: 104, height: 104, borderRadius: 52 },
-  catArt: { position: "absolute", right: 4, bottom: 2 },
-  catTick: { position: "absolute", bottom: 14, left: 14, width: 22, height: 22, borderRadius: 11, alignItems: "center", justifyContent: "center" },
+  cat: { height: 104, borderRadius: 20, padding: 12, overflow: "hidden" },
+  catName: { fontFamily: F.heavy, fontSize: 15, lineHeight: 18, color: C.ink },
+  catBlob: { position: "absolute", right: -20, bottom: -24, width: 80, height: 80, borderRadius: 40 },
+  catArt: { position: "absolute", right: 3, bottom: 1 },
+  ring: { position: "absolute", right: -20, bottom: -24, width: 80, height: 80, borderRadius: 40, borderWidth: 2, borderColor: "#fff" },
 
   supGrid: { flexDirection: "row", flexWrap: "wrap", gap: 14 },
   sup: { width: "47.5%", flexGrow: 1, backgroundColor: C.card, borderRadius: 22, padding: 10, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border,

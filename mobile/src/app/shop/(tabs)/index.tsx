@@ -1,6 +1,6 @@
 // 01 Home: find livestock (and feed, farm supplies, pets). A banner,
 // a search that suggests as you type, the kinds of goods on sale right now
-// (category cards with live counts), the trusted suppliers (brand cards that
+// (category cards; the chosen one pulses), the trusted suppliers (brand cards that
 // open their products), word filters, then a two-column grid that loads more
 // as you scroll. More filters (purpose, breed, province) come from the Filters
 // sheet through the address.
@@ -58,8 +58,6 @@ export default function Home() {
   const kind: Kind = !animals || !kinds.length || kinds.some(([k]) => k === wanted) ? wanted : kinds[0][0];
   const petsId = (animals || []).find(isPets)?.id ?? null;
   const types = kind === "pets" ? [] : live.filter((a) => inKind(a, kind));
-  // How many listings each kind has, for the category cards.
-  const counts = useMemo(() => Object.fromEntries(KINDS.map(([k]) => [k, live.filter((a) => inKind(a, k)).reduce((n, a) => n + Number(a.livestock_count || 0), 0)])), [live]);
 
   useEffect(() => {
     api<Animal[]>(null, "/api/animals?kind=all").then(({ data }) => setAnimals(data || [])).catch(() => setAnimals([]));
@@ -158,7 +156,7 @@ export default function Home() {
           placeholderTextColor={C.faint}
           style={st.searchInput}
           returnKeyType="search"
-          accessibilityLabel="Search listings"
+          accessibilityLabel="Search"
           autoCorrect={false}
         />
         {q ? <Pressable onPress={clearSearch} accessibilityLabel="Clear search" hitSlop={8}><X size={16} color={C.muted} /></Pressable> : null}
@@ -194,7 +192,7 @@ export default function Home() {
       {kinds.length ? (
         <View style={{ marginTop: S.xxl }}>
           <SectionHead eyebrow="Shop by" title="Category" />
-          <CategoryCards kinds={kinds} value={kind} counts={counts} onChange={setKind} />
+          <CategoryCards kinds={kinds} value={kind} onChange={setKind} />
         </View>
       ) : null}
 
@@ -206,7 +204,7 @@ export default function Home() {
       ) : null}
 
       <View style={st.listHead}>
-        <Text style={st.section}>{query ? `Results for "${query}"` : filtered ? "Matching listings" : "Listings"}</Text>
+        {query ? <Text style={st.section}>{`Results for "${query}"`}</Text> : <View />}
         {filtered ? (
           <Pressable onPress={() => router.setParams(Object.fromEntries(FILTER_KEYS.map((k) => [k, ""])))} accessibilityRole="button" hitSlop={8}>
             <Text style={st.clear}>Clear filters</Text>
@@ -229,7 +227,7 @@ export default function Home() {
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={header}
         ListEmptyComponent={loading ? <Loading /> : !error ? (
-          <Empty art="search" title="Nothing here yet" text={query || filtered ? "Try another search or fewer filters." : "New listings appear here as sellers add them."} />
+          <Empty art="search" title="Nothing here yet" text={query || filtered ? "Try another search or fewer filters." : "New products appear here as sellers add them."} />
         ) : undefined}
         renderItem={({ item }) => <ListingCard item={item} />}
         onEndReachedThreshold={0.6}
