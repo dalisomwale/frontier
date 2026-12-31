@@ -1,6 +1,7 @@
 // 02 Filters (a sheet over Home): animal, production purpose, breed,
-// province. Each list narrows the next, with how many listings each has.
-// Only choices that have listings right now are offered.
+// pickup point (or Near me: nearest first). Each list narrows the next,
+// with how many listings each has. Only choices that have listings right
+// now are offered.
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
@@ -15,11 +16,11 @@ export default function Filters() {
   const [animal, setAnimal] = useState(p.animal_id || "");
   const [purpose, setPurpose] = useState(p.category_id || "");
   const [breed, setBreed] = useState(p.breed_id || "");
-  const [province, setProvince] = useState(p.location || "");
+  const [pickup, setPickup] = useState(p.pickup || "");
   const [animals, setAnimals] = useState<Choice[]>([]);
   const [purposes, setPurposes] = useState<Choice[]>([]);
   const [breeds, setBreeds] = useState<Choice[]>([]);
-  const [provinces, setProvinces] = useState<Choice[]>([]);
+  const [pickups, setPickups] = useState<Choice[]>([]);
 
   useEffect(() => {
     api(null, `/api/animals?kind=${encodeURIComponent(kind)}`).then(({ data }) =>
@@ -34,14 +35,29 @@ export default function Filters() {
       const live = (x: any) => Number(x.count) > 0;
       setPurposes((data.purposes || []).filter(live).map((x: any) => ({ value: String(x.id), label: x.name, hint: `${x.count} listed` })));
       setBreeds((data.breeds || []).filter(live).map((x: any) => ({ value: String(x.id), label: x.name, hint: `${x.count} listed` })));
-      setProvinces([{ value: "", label: "All provinces" }, ...(data.locations || []).filter(live).map((x: any) => ({ value: x.value, label: x.value, hint: `${x.count} listed` }))]);
     }).catch(() => null);
   }, [kind, animal, purpose]);
+
+  // The pickup points with listings of this kind (and animal, purpose, breed).
+  useEffect(() => {
+    const sp = new URLSearchParams({ kind });
+    if (animal) sp.set("animal_id", animal);
+    if (purpose) sp.set("category_id", purpose);
+    if (breed) sp.set("breed_id", breed);
+    api(null, `/api/pickups?${sp}`).then(({ data }) => {
+      const list = [...(data || [])].sort((a: any, b: any) => String(a.province || "").localeCompare(String(b.province || "")) || b.product_count - a.product_count);
+      setPickups([
+        { value: "", label: "All pickup points" },
+        { value: "near", label: "Near me", hint: "Nearest first, using your position" },
+        ...list.map((x: any) => ({ value: x.key, label: x.label, hint: [x.province ? `${x.province} Province` : "", `${x.product_count} listed`].filter(Boolean).join(" · ") })),
+      ]);
+    }).catch(() => null);
+  }, [kind, animal, purpose, breed]);
 
   const apply = (clear = false) => {
     router.dismissTo({
       pathname: "/shop",
-      params: clear ? { kind: p.kind || "", animal_id: "", category_id: "", breed_id: "", location: "" } : { kind: p.kind || "", animal_id: animal, category_id: purpose, breed_id: breed, location: province },
+      params: clear ? { kind: p.kind || "", animal_id: "", category_id: "", breed_id: "", pickup: "" } : { kind: p.kind || "", animal_id: animal, category_id: purpose, breed_id: breed, pickup },
     });
   };
 
@@ -62,7 +78,8 @@ export default function Filters() {
       ) : (
         <Select placeholder="Any kind" title="Kind" value={purpose} disabled={!animal} options={[{ value: "", label: "Any kind" }, ...purposes]} onChange={setPurpose} />
       )}
-      <Select placeholder="All provinces" title="Province" value={province} options={provinces} onChange={setProvince} />
+      <Select placeholder="All pickup points" title="Pickup point" value={pickup}
+        options={pickup && !pickups.some((o) => o.value === pickup) ? [...pickups, { value: pickup, label: pickup.replace(/^(at|town):/, "") }] : pickups} onChange={setPickup} />
       <Button title="Show results" onPress={() => apply(false)} style={{ marginTop: S.md }} />
     </View>
   );

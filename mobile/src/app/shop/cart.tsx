@@ -57,6 +57,7 @@ export default function Cart() {
               </Pressable>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={st.title} numberOfLines={1}>{it.title}</Text>
+                {it.pickup_label || it.location ? <Small numberOfLines={1}>{`Collect from ${it.pickup_label || it.location}`}</Small> : null}
                 <Small>{it.available ? `${it.quantity} × ${kwacha(it.price)}${it.price_unit && it.price_unit !== "head" ? ` / ${unitLabel(it.price_unit)}` : ""}` : "Sold out"}</Small>
                 {it.available ? (
                   <View style={st.controls}>

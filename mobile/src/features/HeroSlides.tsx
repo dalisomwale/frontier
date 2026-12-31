@@ -62,7 +62,7 @@ export default function HeroSlides({ kind, petsId }: { kind: Kind; petsId: numbe
       if (!live) return;
       setFresh((data || []).filter((l) => l.image_path || l.thumb_path).slice(0, 3).map((l) => ({
         key: `n${l.id}`, image: fileUrl(l.image_path || l.thumb_path)!, kicker: "NEW ON FRONTIER", title: l.title,
-        price: l.price ? kwacha(l.price) : "Price on request", where: l.location, listing: l.id,
+        price: l.price ? kwacha(l.price) : "Price on request", where: l.pickup?.label || l.location, listing: l.id,
       })));
     }).catch(() => null);
     return () => { live = false; };

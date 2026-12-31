@@ -1,5 +1,5 @@
 // A listing in a grid or a row (Home, related listings): photo, title,
-// price and where it is.
+// price and its pickup point (how far, once Near me is on).
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { Image } from "expo-image";
@@ -7,20 +7,22 @@ import { MapPin, ShoppingCart } from "lucide-react-native";
 import { fileUrl } from "@/lib/api";
 import { useCart } from "@/lib/cart";
 import { kwacha, unitLabel } from "@/lib/format";
+import { ListingPickup, pickupText } from "@/lib/pickups";
 import { C, F } from "./theme";
 
 export type ListingItem = {
   id: number; title: string; price: number | null; price_unit: string; thumb_path: string | null; image_path: string | null;
-  location: string | null; verification?: string | null;
+  location: string | null; verification?: string | null; pickup?: ListingPickup | null;
 };
 
 export function ListingCard({ item, width, compact }: { item: ListingItem; width?: number; compact?: boolean }) {
+  const where = pickupText(item);
   return (
     <Pressable
       style={width ? { width } : { flex: 1, maxWidth: "50%" }}
       onPress={() => router.push(`/shop/listing/${item.id}`)}
       accessibilityRole="button"
-      accessibilityLabel={`${item.title}, ${item.price ? kwacha(item.price) : "price on request"}${item.location ? `, ${item.location}` : ""}`}
+      accessibilityLabel={`${item.title}, ${item.price ? kwacha(item.price) : "price on request"}${where ? `, collect from ${where}` : ""}`}
     >
       <View style={[st.img, compact && { aspectRatio: 0.94 }]}>
         {item.thumb_path || item.image_path ? (
@@ -32,10 +34,10 @@ export function ListingCard({ item, width, compact }: { item: ListingItem; width
         {item.price ? kwacha(item.price) : "Price on request"}
         {item.price && item.price_unit && item.price_unit !== "head" ? <Text style={st.unit}> / {unitLabel(item.price_unit)}</Text> : null}
       </Text>
-      {item.location ? (
+      {where ? (
         <View style={st.where}>
           <MapPin size={12} color={C.faint} />
-          <Text style={st.whereText} numberOfLines={1}>{item.location}</Text>
+          <Text style={st.whereText} numberOfLines={1}>{where}</Text>
         </View>
       ) : null}
     </Pressable>

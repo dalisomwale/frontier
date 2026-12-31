@@ -18,7 +18,7 @@ type Ctx = {
 };
 
 export type Quote = {
-  items: { id: number; available: boolean; title: string; location: string; thumb_path: string | null; price: number; price_unit: string; max: number; quantity: number; adjusted: boolean; line_total: number; seller_label: string; animal_name: string }[];
+  items: { id: number; available: boolean; title: string; location: string; thumb_path: string | null; price: number; price_unit: string; max: number; quantity: number; adjusted: boolean; line_total: number; seller_label: string; animal_name: string; pickup_label?: string | null }[];
   total: number;
   sellers: number;
   payment: { provider: string | null; operators: string[]; methods: string[] };

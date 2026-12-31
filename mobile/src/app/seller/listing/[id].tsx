@@ -1,16 +1,17 @@
 // Seller 03 New listing (and editing one), in short labelled sections with
 // an icon each: photos, what it is, how many and the price (with what
-// customers will see), where, and extra details. Submitted listings go to
+// customers will see), the pickup point it's collected from, and extra
+// details. Submitted listings go to
 // Frontier for review. Once a listing has been live, its price and quantity
 // are fixed.
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, StyleSheet, Text, View } from "react-native";
 import { Camera, Coins, MapPin, NotebookPen, Tag } from "lucide-react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { api, ApiError, appendFile, fileUrl } from "@/lib/api";
 import { kwacha, timeAgo } from "@/lib/format";
-import { useSession } from "@/lib/session";
-import { PROVINCES } from "@/shared";
+import { loadSellerPoints, SellerPoint, takeAdded } from "@/lib/pickups";
+import PickupSelect from "@/features/PickupSelect";
 import { Badge, Button, ErrorNote, Field, H1, Label, LinkText, Loading, Options, Screen, Small, Thumb, Txt } from "@/ui/kit";
 import PhotoSlots, { Photo } from "@/ui/PhotoSlots";
 import Select from "@/ui/Select";
@@ -35,11 +36,10 @@ function Part({ icon, title, first }: { icon: React.ReactNode; title: string; fi
 export default function ListingEditor() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const isNew = id === "new";
-  const { accounts } = useSession();
   const [tax, setTax] = useState<Tax | null>(null);
   const [weights, setWeights] = useState<any>(null);
   const [before, setBefore] = useState<any>(null);
-  const [f, setF] = useState<Record<string, string>>({ title: "", animal_id: "", category_id: "", breed_id: "", location: accounts.seller?.province || "", quantity: "", price: "", price_unit: "head", age_months: "", weight_range: "", description: "", item_condition: "" });
+  const [f, setF] = useState<Record<string, string>>({ title: "", animal_id: "", category_id: "", breed_id: "", pickup_id: "main", quantity: "", price: "", price_unit: "head", age_months: "", weight_range: "", description: "", item_condition: "" });
   const [photos, setPhotos] = useState<(Photo & { id?: number })[]>([]);
   const [removed, setRemoved] = useState<number[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -47,6 +47,17 @@ export default function ListingEditor() {
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const set = (k: string) => (v: string) => setF((x) => ({ ...x, [k]: v }));
+  // The seller's pickup points, again on coming back (one may have been
+  // added or changed); one just added from here is chosen.
+  const [points, setPoints] = useState<SellerPoint[]>([]);
+  useFocusEffect(useCallback(() => {
+    loadSellerPoints().then((list) => {
+      setPoints(list);
+      const added = takeAdded();
+      if (added && list.some((p) => p.id === added)) setF((x) => ({ ...x, pickup_id: String(added) }));
+      else setF((x) => (x.pickup_id === "main" || list.some((p) => String(p.id) === x.pickup_id) ? x : { ...x, pickup_id: "main" }));
+    }).catch(() => null);
+  }, []));
 
   useEffect(() => {
     api<Tax>("seller", "/api/seller/taxonomy").then(({ data }) => setTax(data)).catch((e) => setMessage(e.message));
@@ -55,7 +66,7 @@ export default function ListingEditor() {
       setBefore(data);
       setF({
         title: data.title || "", animal_id: String(data.animal_id || ""), category_id: String(data.category_id || ""), breed_id: data.breed_id ? String(data.breed_id) : "",
-        location: data.location || "", quantity: String(data.quantity ?? ""), price: data.price ? String(Number(data.price)) : "", price_unit: data.price_unit || "head",
+        pickup_id: data.pickup_id ? String(data.pickup_id) : "main", quantity: String(data.quantity ?? ""), price: data.price ? String(Number(data.price)) : "", price_unit: data.price_unit || "head",
         age_months: data.age_months != null ? String(data.age_months) : "", weight_range: data.weight_min ? `${Math.round(data.weight_min)}-${data.weight_max ? Math.round(data.weight_max) : ""}` : "",
         description: data.description || "", item_condition: data.item_condition || "",
       });
@@ -183,8 +194,9 @@ export default function ListingEditor() {
         </View>
       ) : null}
 
-      <Part icon={<MapPin size={18} color={C.green} />} title="Where is it?" />
-      <Select placeholder="Province" title="Province" value={f.location} error={errors.location} options={PROVINCES.map((p) => ({ value: p, label: p }))} onChange={set("location")} />
+      <Part icon={<MapPin size={18} color={C.green} />} title="Pickup point" />
+      <PickupSelect value={f.pickup_id} points={points} onChange={set("pickup_id")} error={errors.pickup_id}
+        onAdd={() => router.push({ pathname: "/seller/pickup", params: { id: "new" } })} onManage={() => router.push("/seller/pickups")} />
 
       <Part icon={<NotebookPen size={18} color={C.green} />} title="More details (optional)" />
       {livestock ? (

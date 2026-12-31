@@ -2,7 +2,7 @@
 // a search that suggests as you type, the kinds of goods on sale right now
 // (category cards; the chosen one pulses), the trusted suppliers (brand cards that
 // open their products), word filters, then a two-column grid that loads more
-// as you scroll. More filters (purpose, breed, province) come from the Filters
+// as you scroll. More filters (purpose, breed, pickup point) come from the Filters
 // sheet through the address.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
@@ -11,6 +11,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { Search, SlidersHorizontal, Tag, X } from "lucide-react-native";
 import { api } from "@/lib/api";
+import { nearParam, setNear } from "@/lib/pickups";
+import { myPosition } from "@/ui/place";
 import { kwacha } from "@/lib/format";
 import type { Supplier } from "@/lib/suppliers";
 import { CategoryCards, HomeBanner, SectionHead, SupplierCards } from "@/features/BrowseSections";
@@ -24,7 +26,7 @@ export const KINDS: [Kind, string][] = [["livestock", "Livestock"], ["feed", "Fe
 type Item = ListingItem & { quantity: number };
 type Animal = { id: number; name: string; kind: string | null; livestock_count: number };
 type Suggestion = { key: string; label: string; hint?: string; onPick: () => void; listing?: boolean };
-const FILTER_KEYS = ["animal_id", "category_id", "breed_id", "location"] as const;
+const FILTER_KEYS = ["animal_id", "category_id", "breed_id", "pickup"] as const;
 
 const isPets = (a: Animal) => /^pets?$/i.test(a.name);
 // Which kind of goods an animal (or product type) belongs to.
@@ -92,7 +94,10 @@ export default function Home() {
       const sp = new URLSearchParams({ page: String(p), limit: "20" });
       if (kind === "pets") { sp.set("animal_id", String(petsId)); sp.set("kind", "livestock"); }
       else sp.set("kind", kind);
-      FILTER_KEYS.forEach((k) => { if (params[k]) sp.set(k, String(params[k])); });
+      FILTER_KEYS.forEach((k) => { if (params[k] && !(k === "pickup" && params[k] === "near")) sp.set(k, String(params[k])); });
+      // Near me: nearest first, from the phone's position (asked once).
+      if (params.pickup === "near" && !nearParam()) setNear(await myPosition());
+      if (nearParam()) sp.set("near", nearParam());
       if (query) sp.set("q", query);
       const res = await api<Item[]>(null, `/api/livestock?${sp}`);
       if (my !== seq.current) return;
@@ -104,7 +109,7 @@ export default function Home() {
     } finally {
       if (my === seq.current) { setLoading(false); setRefreshing(false); }
     }
-  }, [kind, petsId, query, params.animal_id, params.category_id, params.breed_id, params.location]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [kind, petsId, query, params.animal_id, params.category_id, params.breed_id, params.pickup]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { load(1); }, [load]);
 

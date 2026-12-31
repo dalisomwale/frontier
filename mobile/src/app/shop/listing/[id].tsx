@@ -11,6 +11,7 @@ import { ChevronLeft, MessageSquare, Minus, Plus, ShoppingCart, Star } from "luc
 import { api, ApiError, fileUrl } from "@/lib/api";
 import { useCart } from "@/lib/cart";
 import { kwacha, shortDate, unitLabel } from "@/lib/format";
+import { kmText, nearParam } from "@/lib/pickups";
 import { Button, ErrorNote, IconButton, Loading, Small } from "@/ui/kit";
 import { EmptyArt } from "@/ui/Illustrations";
 import { ListingCard } from "@/ui/ListingCard";
@@ -30,7 +31,7 @@ export default function Listing() {
   const width = Dimensions.get("window").width;
 
   useEffect(() => {
-    api(null, `/api/livestock/${id}`).then(({ data }) => setL(data)).catch((e: ApiError) => setError(e.status === 404 ? "This listing is no longer available." : e.message));
+    api(null, `/api/livestock/${id}${nearParam() ? `?near=${nearParam()}` : ""}`).then(({ data }) => setL(data)).catch((e: ApiError) => setError(e.status === 404 ? "This listing is no longer available." : e.message));
   }, [id]);
 
   useEffect(() => {
@@ -71,7 +72,8 @@ export default function Listing() {
 
   // Everything about it, in one card.
   const details = [
-    ["Location", l.location],
+    ["Pickup point", l.pickup?.label || l.location],
+    ["Distance", l.pickup?.km != null ? `${kmText(l.pickup.km)} from you` : null],
     ["Available", l.quantity ? `${l.quantity} ${l.animal_kind === "livestock" ? "head" : unitLabel(l.price_unit) || ""}`.trim() : null],
     ["Animal", l.animal_kind === "livestock" ? l.animal_name : null],
     ["Type", l.animal_kind !== "livestock" ? l.animal_name : null],

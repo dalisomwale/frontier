@@ -9,6 +9,7 @@ import { useLocalSearchParams } from "expo-router";
 import { Image } from "expo-image";
 import { api, fileUrl } from "@/lib/api";
 import { Pickup, SUPPLY_KIND_NAMES, Supplier } from "@/lib/suppliers";
+import { nearParam, setNear } from "@/lib/pickups";
 import PickupSheet, { PickupBar } from "@/features/PickupSheet";
 import { myPosition, Point } from "@/ui/place";
 import { CartButton, ListingCard, ListingItem } from "@/ui/ListingCard";
@@ -64,6 +65,7 @@ export default function SupplierScreen() {
       const withKm = pickups.map((p) => ({ ...p, km: p.lat !== null && p.lng !== null ? kmBetween(here, { lat: p.lat, lng: p.lng }) : null }))
         .sort((a, b) => (a.km ?? Infinity) - (b.km ?? Infinity));
       setMe(here);
+      setNear(here);
       setPickups(withKm);
       const nearest = withKm.find((p) => p.km !== null);
       if (nearest) {
@@ -89,6 +91,7 @@ export default function SupplierScreen() {
     try {
       const sp = new URLSearchParams({ supplier: supplier.slug, kind: kind || "all", page: String(p), limit: "20" });
       if (pickup) sp.set("pickup", pickup);
+      if (nearParam()) sp.set("near", nearParam());
       const res = await api<ListingItem[]>(null, `/api/livestock?${sp}`);
       if (my !== seq.current) return;
       setItems((cur) => (mode === "append" ? [...cur, ...res.data] : res.data));
@@ -99,7 +102,7 @@ export default function SupplierScreen() {
     } finally {
       if (my === seq.current) { setLoading(false); setRefreshing(false); }
     }
-  }, [supplier, kind, pickup]);
+  }, [supplier, kind, pickup, me]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { load(1); }, [load]); // eslint-disable-line react-hooks/set-state-in-effect
 
