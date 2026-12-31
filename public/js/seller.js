@@ -352,6 +352,7 @@ const SELLER_NAV = [
   { key: "analytics", icon: "chart", label: "Analytics", short: "Analytics" },
   { key: "listings", icon: "listings", label: "My Listings", short: "Listings", section: "Selling" },
   { key: "orders", icon: "cart", label: "Orders", short: "Orders", badge: "orders" },
+  { key: "pickups", icon: "location", label: "Pickup Points", short: "Pickups" },
   { key: "messages", icon: "inbox", label: "Messages", short: "Messages", badge: "unread", section: "Inbox" },
   { key: "notifications", icon: "bell", label: "Notifications", short: "Alerts", badge: "notif" },
   { key: "profile", icon: "users", label: "Profile", short: "Profile", section: "Account" },

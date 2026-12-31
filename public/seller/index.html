@@ -106,25 +106,7 @@
           <div id="notifications-list"></div>
         </div>
       </section>
-      <section id="tab-profile" class="pf-wrap" hidden>
-        <div class="pf-card pf-head">
-          <div class="pf-menu">
-            <button type="button" id="pf-menu-btn" class="pf-menu-btn" aria-label="Profile options" aria-haspopup="menu" aria-expanded="false">
-              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>
-            </button>
-            <div id="pf-menu" class="pf-menu-list" role="menu" hidden>
-              <button type="button" role="menuitem" data-pf-open="details"><span data-icon="edit"></span>Edit details</button>
-              <button type="button" role="menuitem" data-pf-open="password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg>Change password</button>
-            </div>
-          </div>
-          <div id="profile-card"></div>
-        </div>
-
-        <div id="pf-view" class="pf-card">
-          <div class="pf-card-head"><h2>Your Details</h2></div>
-          <dl id="pf-details" class="pf-list"></dl>
-        </div>
-
+      <section id="tab-pickups" class="pf-wrap" hidden>
         <div id="pf-pickup" class="pf-card">
           <div class="pf-card-head"><h2>Pickup Points &amp; Branches</h2><p>Where customers and transport providers collect your goods: your main pickup point and any store branches. Each listing says which one it is collected from. Customers see the name and town, never the address.</p></div>
           <div data-pickup-view></div>
@@ -145,6 +127,25 @@
               <button type="submit" class="pf-btn pf-btn-primary">Save Pickup Point</button>
             </div>
           </form>
+        </div>
+      </section>
+      <section id="tab-profile" class="pf-wrap" hidden>
+        <div class="pf-card pf-head">
+          <div class="pf-menu">
+            <button type="button" id="pf-menu-btn" class="pf-menu-btn" aria-label="Profile options" aria-haspopup="menu" aria-expanded="false">
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg>
+            </button>
+            <div id="pf-menu" class="pf-menu-list" role="menu" hidden>
+              <button type="button" role="menuitem" data-pf-open="details"><span data-icon="edit"></span>Edit details</button>
+              <button type="button" role="menuitem" data-pf-open="password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg>Change password</button>
+            </div>
+          </div>
+          <div id="profile-card"></div>
+        </div>
+
+        <div id="pf-view" class="pf-card">
+          <div class="pf-card-head"><h2>Your Details</h2></div>
+          <dl id="pf-details" class="pf-list"></dl>
         </div>
 
         <form id="profile-form" class="pf-card" novalidate hidden>
@@ -311,7 +312,7 @@
           select.value = previous;
           if (v === ADD_PICKUP) openPanel();
           // Opens in a new tab, so this listing isn't lost.
-          else window.open("/seller/?tab=profile&pickups=1", "_blank", "noopener");
+          else window.open("/seller/?tab=pickups", "_blank", "noopener");
         });
         panel.querySelector("[data-pk-cancel]").addEventListener("click", closePanel);
         nameInput.addEventListener("input", () => showError("pickup_name", ""));
@@ -1060,7 +1061,6 @@
 
       function renderProfile() {
         renderProfileCard();
-        renderPickup();
         const form = document.getElementById("profile-form");
         form.querySelector("[data-fields]").innerHTML = `
           ${field({ name: "name", label: "Full name", value: seller.name, required: true, attrs: 'maxlength="120" autocomplete="name"' })}
@@ -1075,7 +1075,7 @@
           </div>`;
       }
 
-      const TAB_TITLES = { overview: "Dashboard", analytics: "Analytics", listings: "My Listings", orders: "Orders", messages: "Messages", notifications: "Notifications", profile: "Profile" };
+      const TAB_TITLES = { overview: "Dashboard", analytics: "Analytics", listings: "My Listings", orders: "Orders", pickups: "Pickup Points", messages: "Messages", notifications: "Notifications", profile: "Profile" };
 
       // Phones, Overview: Add Listing sits on the period filter's line, on its right.
       const addHome = document.getElementById("add-btn").parentElement;
@@ -1111,6 +1111,12 @@
           if (window.initSellerInsights) initSellerInsights();
         }
         if (name === "orders") loadOrders().catch((e) => showNotification(e.message, "error"));
+        if (name === "pickups") {
+          // Back to the list (a form left open is closed).
+          document.querySelector("[data-pickup-form]").hidden = true;
+          document.querySelector("[data-pickup-view]").hidden = false;
+          renderPickup();
+        }
         if (name === "analytics") loadAnalytics();
         if (name === "notifications") {
           sellerNotifications.render();
@@ -1470,9 +1476,10 @@
       // conversation (id), a listing to point out (listing) or a form (edit/new).
       async function goTo(q = {}) {
         if (q.tab === "messages" && q.id) selectedMsg = String(q.id);
+        // Older links to the pickup points in the Profile.
+        if (q.tab === "profile" && q.pickups) q = { ...q, tab: "pickups" };
         setTab(q.tab || "overview");
         if (q.tab === "listings" && approved() && (q.edit || q.new)) return openEditor(q.edit || undefined);
-        if (q.tab === "profile" && q.pickups) setTimeout(() => document.getElementById("pf-pickup")?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
         if (q.tab === "orders" && q.delivery && !q.id) {
           await loadOrders();
           const o = orderState.rows.find((x) => x.transport && String(x.transport.id) === String(q.delivery));

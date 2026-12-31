@@ -5513,6 +5513,7 @@ body.admin-pending main {
 /* ---- Seller profile tab ------------------------------------------------- */
 .pf-wrap:not([hidden]) { display: flex; flex-direction: column; max-width: 40rem; }
 .pf-card { padding: 1.5rem 0; }
+#tab-pickups .pf-card { padding-top: 0; }
 .pf-card + .pf-card:not([hidden]), .pf-card[hidden] + .pf-card { border-top: 1px solid #e5e7eb; }
 .pf-head { position: relative; text-align: center; padding: .5rem 0 1.5rem; }
 .pf-head #profile-card { display: flex; flex-direction: column; align-items: center; }
