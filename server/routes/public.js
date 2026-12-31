@@ -361,7 +361,7 @@ router.get("/livestock/filters", async (req, res, next) => {
 // instead of the internal columns, and how far it is when "near" was given.
 // The pickup point's position itself isn't sent.
 function withPickup(row, frontier, near, { full = false } = {}) {
-  const { pickup_key: k, pickup_name: n, pickup_district: d, pickup_province: p, pickup_lat: la, pickup_lng: ln, ...rest } = row;
+  const { pickup_key: k, pickup_name: n, pickup_address: ad, pickup_district: d, pickup_province: p, pickup_lat: la, pickup_lng: ln, ...rest } = row;
   const point = pickups.publicPickup(row, frontier, { withPoint: true });
   const pickup = { key: point.key, name: point.name, district: point.district, province: point.province, label: point.label };
   if (near && point.lat !== null) pickup.km = Math.round(pickups.kmBetween(near, point) * 10) / 10;

@@ -246,7 +246,7 @@ function sfPickupFilter(wrap, { value = "", query = () => new URLSearchParams(),
   function render() {
     const chosen = state.value && state.value !== "near" && state.points ? state.points.find((p) => p.key === state.value) : null;
     if (chosen) state.label = chosen.label;
-    else if (state.value && state.value.startsWith("town:")) state.label = state.value.slice(5);
+    else if (state.value && /^(town|at):/.test(state.value)) state.label = state.value.replace(/^(town|at):/, "");
     const text = state.value === "near" ? "Near me" : state.value ? state.label || "Pickup point" : "Pickup point";
     btn.querySelector(".lv-prov-text").textContent = text;
     btn.querySelector(".lv-prov-dot").hidden = !state.value;

@@ -6,8 +6,9 @@
 //
 // A listing points at a branch with livestock.pickup_id; NULL means the
 // seller's main one (or Frontier's when it has no seller). Customers see a
-// pickup point by its key, name and town: "f" (Frontier), "s12" (seller 12's
-// main point) or "p34" (branch 34). Addresses and sellers stay private.
+// pickup point by its key and the place the seller chose (its name, if it
+// has one, else its address), with its town: "f" (Frontier), "s12" (seller
+// 12's main point) or "p34" (branch 34). Sellers and coordinates stay private.
 const pool = require("../db");
 const { text, positiveInt, HttpError } = require("./validate");
 const core = require("./transport/core");
@@ -21,17 +22,20 @@ const LAT_SQL = "IF(sp.id IS NOT NULL, sp.lat, ps.pickup_lat)";
 const LNG_SQL = "IF(sp.id IS NOT NULL, sp.lng, ps.pickup_lng)";
 const PICKUP_COLS = `${KEY_SQL} AS pickup_key,
   IF(sp.id IS NOT NULL, sp.name, ps.pickup_name) AS pickup_name,
+  IF(sp.id IS NOT NULL, sp.address, ps.pickup_address) AS pickup_address,
   IF(sp.id IS NOT NULL, sp.district, ps.pickup_district) AS pickup_district,
   IF(sp.id IS NOT NULL, sp.province, ps.province) AS pickup_province,
   ${LAT_SQL} AS pickup_lat, ${LNG_SQL} AS pickup_lng`;
 
-// "f", "s12", "p34" or "town:Chongwe" -> { frontier } | { seller } |
-// { branch } | { town }, else null. A town is every pickup point there
-// without a name of its own (sellers' main ones and store branches; the
-// customers' filter shows those by town).
+// "f", "s12", "p34", "at:PHI Mall, Lusaka" or "town:Chongwe" -> { frontier }
+// | { seller } | { branch } | { at } | { town }, else null. "at:" is every
+// pickup point without a name at that place (sellers sharing one place show
+// once in the customers' filter); "town:" (older links) every one in a town.
 function readKey(value) {
   const v = String(value || "").trim();
   if (v === "f") return { frontier: true };
+  const a = /^at:(.{2,255})$/.exec(v);
+  if (a) return { at: a[1] };
   const t = /^town:(.{2,80})$/.exec(v);
   if (t) return { town: t[1] };
   const m = /^([sp])([1-9]\d{0,9})$/.exec(v);
@@ -44,6 +48,10 @@ function keyWhere(key) {
   if (!key) return null;
   if (key.frontier) return ["l.seller_id IS NULL", []];
   if (key.seller) return ["l.seller_id = ? AND l.pickup_id IS NULL", [key.seller]];
+  if (key.at) {
+    return [`((l.pickup_id IS NULL AND l.seller_id IN (SELECT id FROM sellers WHERE (pickup_name IS NULL OR pickup_name = '') AND pickup_address = ?))
+      OR l.pickup_id IN (SELECT id FROM seller_pickups WHERE (name IS NULL OR name = '') AND address = ?))`, [key.at, key.at]];
+  }
   if (key.town) {
     return [`((l.pickup_id IS NULL AND l.seller_id IN (SELECT id FROM sellers WHERE (pickup_name IS NULL OR pickup_name = '') AND ${TOWN_SQL} = ?))
       OR l.pickup_id IN (SELECT id FROM seller_pickups WHERE (name IS NULL OR name = '') AND COALESCE(NULLIF(district, ''), province) = ?))`, [key.town, key.town]];
@@ -57,7 +65,7 @@ const num = (v) => (v === null || v === undefined || v === "" || !Number.isFinit
 // from the settings). Coordinates only when `withPoint`.
 function publicPickup(row, frontier, { withPoint = false } = {}) {
   const own = row.pickup_key === "f";
-  const name = own ? (frontier && frontier.label) || "Frontier" : row.pickup_name || null;
+  const name = own ? (frontier && frontier.label) || "Frontier" : row.pickup_name || row.pickup_address || null;
   const district = own ? (frontier && frontier.district) || null : row.pickup_district || null;
   const province = own ? (frontier && frontier.province) || null : row.pickup_province || null;
   const lat = own ? num(frontier && frontier.lat) : num(row.pickup_lat);
@@ -76,12 +84,13 @@ function kmBetween(a, b) {
 
 // The pickup points with listings matching `where` (built on FROM `from`),
 // with how many each has; labels made unique ("Lusaka", "Lusaka 2").
-// byPlace: pickup points without a name in the same town become one entry
-// (key "s1,s4,..."), for the customers' "Pickup point" filter.
+// byPlace: pickup points without a name at the same place (sellers sharing
+// one) become one entry (key "at:<place>"), for the customers' filter.
 async function pointsWith(from, where, params, { byPlace = false } = {}) {
   const [rows] = await pool.query(
     `SELECT ${KEY_SQL} AS pickup_key, COUNT(*) AS n,
        MAX(IF(sp.id IS NOT NULL, sp.name, ps.pickup_name)) AS pickup_name,
+       MAX(IF(sp.id IS NOT NULL, sp.address, ps.pickup_address)) AS pickup_address,
        MAX(IF(sp.id IS NOT NULL, sp.district, ps.pickup_district)) AS pickup_district,
        MAX(IF(sp.id IS NOT NULL, sp.province, ps.province)) AS pickup_province,
        MAX(${LAT_SQL}) AS pickup_lat, MAX(${LNG_SQL}) AS pickup_lng
@@ -94,12 +103,13 @@ async function pointsWith(from, where, params, { byPlace = false } = {}) {
   const frontier = rows.some((r) => r.pickup_key === "f") ? await frontierPickup() : null;
   let points = rows.map((r) => ({ ...publicPickup(r, frontier, { withPoint: true }), product_count: Number(r.n) }));
   if (byPlace) {
-    const towns = new Map();
+    const places = new Map();
+    const named = new Map(rows.map((r) => [r.pickup_key, Boolean(r.pickup_name)]));
     points = points.filter((p) => {
-      if (p.name || p.label === "Pickup point") return true;
-      const first = towns.get(p.label);
+      if (named.get(p.key) || p.key === "f" || !p.name) return true;
+      const first = places.get(p.name);
       if (!first) {
-        towns.set(p.label, Object.assign(p, { key: `town:${p.label}` }));
+        places.set(p.name, Object.assign(p, { key: `at:${p.name}` }));
         return true;
       }
       first.product_count += p.product_count;
