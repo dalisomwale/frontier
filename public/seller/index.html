@@ -326,7 +326,7 @@
             fill(String(res.id));
             closePanel();
             const added = pickupPoints.find((x) => x.id === res.id);
-            showNotification(`${added ? pickupName(added) : "Pickup point"} added. This listing is collected from there.`, "success");
+            showNotification(`${added ? pickupOptionLabel(added) : "Pickup point"} added. This listing is collected from there.`, "success");
           } catch (error) {
             const errs = error.errors || {};
             showError("pickup_point", errs.pickup_point || errs.pickup_address || errs.pickup_district || error.message);
@@ -938,16 +938,12 @@
         }
         return pickupPoints;
       }
-      // A pickup point without a name (the main one) goes by its town.
+      // A pickup point without a name goes by its town.
       const pickupName = (p) => p.name || p.district || p.province || "Pickup point";
-      // What the listing form shows for a pickup point: its town ("Chongwe"),
-      // with the address when another of the seller's points is in that town.
-      const pickupOptionLabel = (p) => {
-        const town = p.district || p.province || "";
-        if (p.name) return town && !p.name.toLowerCase().includes(town.toLowerCase()) ? `${p.name} (${town})` : p.name;
-        const twin = pickupPoints.some((x) => x !== p && (x.set || !x.main) && !x.name && (x.district || x.province || "") === town);
-        return (town || "Pickup point") + (twin && p.address ? ` - ${p.address}` : "");
-      };
+      // What the seller sees for a pickup point (Pickup Points page and the
+      // listing form): the place chosen in Location, e.g. "Ngokwam Street,
+      // Munali, Lusaka". Customers only ever see the town.
+      const pickupOptionLabel = (p) => p.address || pickupName(p);
       // The path on top: "Pickup Points", or "Pickup Points / Edit Chongwe"
       // with Pickup Points going back to the list.
       function setPickupCrumbs(page) {
@@ -991,7 +987,7 @@
         const p = pickupPoints.find((x) => x.id === id);
         if (!p) return;
         if (p.listing_count) {
-          return showNotification(`${p.listing_count} listing${p.listing_count === 1 ? " is" : "s are"} collected from ${pickupName(p)}. Choose another pickup point for ${p.listing_count === 1 ? "it" : "them"} first.`, "warning");
+          return showNotification(`${p.listing_count} listing${p.listing_count === 1 ? " is" : "s are"} collected from ${pickupOptionLabel(p)}. Choose another pickup point for ${p.listing_count === 1 ? "it" : "them"} first.`, "warning");
         }
         const ok = await confirmAction({ title: `Remove ${pickupOptionLabel(p)}?`, message: "It won't be offered for your listings any more.", confirmText: "Remove", variant: "danger" });
         if (!ok) return;
@@ -1016,7 +1012,7 @@
         pickupEditing = which;
         const p = which === "new" ? null : which === "main" ? pickupPoints.find((x) => x.main) || {} : pickupPoints.find((x) => String(x.id) === String(which)) || {};
         const isMain = which === "main";
-        setPickupCrumbs(which === "new" ? "Add pickup point or branch" : `Edit ${pickupName(p)}`);
+        setPickupCrumbs(which === "new" ? "Add pickup point or branch" : `Edit ${pickupOptionLabel(p)}`);
         document.querySelector("[data-pickup-view]").hidden = true;
         form.hidden = false;
         showFieldErrors(form, {});
