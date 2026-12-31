@@ -262,7 +262,7 @@
       }
 
       // The listing form's Pickup point dropdown: the seller's pickup points,
-      // then "+ Add pickup point or branch", which opens a small form with a
+      // then "Add pickup point", which opens a small form with a
       // map right there. "Manage pickup points" opens the Profile in a new tab;
       // coming back refreshes the list.
       const ADD_PICKUP = "__add";
@@ -270,8 +270,8 @@
       function listingPickupOptions() {
         return [
           ...pickupPoints.filter((p) => p.set || p.main).map((p) => ({ value: p.main ? "main" : String(p.id), label: p.main && !p.set ? "Pickup point (not set yet)" : pickupOptionLabel(p) })),
-          { value: ADD_PICKUP, label: "+ Add pickup point or branch…" },
-          { value: MANAGE_PICKUPS, label: "Manage pickup points…" },
+          { value: ADD_PICKUP, label: "Add pickup point" },
+          { value: MANAGE_PICKUPS, label: "Manage pickup points" },
         ];
       }
       function bindListingPickup(form) {
@@ -290,6 +290,7 @@
           select.innerHTML = optionsMarkup(listingPickupOptions(), keep);
           select.value = [...select.options].some((o) => o.value === keep) ? keep : "main";
           previous = select.value;
+          if (select.pickupPaint) select.pickupPaint();
         };
         async function openPanel() {
           panel.hidden = false;
@@ -339,6 +340,93 @@
           fill(select.value);
         };
         window.addEventListener("focus", onFocus);
+        pickupDropdown(select);
+      }
+
+      // The Pickup point dropdown on the listing form. The select stays (it
+      // holds the value and the rules above); this shows it as a list: the
+      // seller's pickup points first, then, under a line, the two actions
+      // (Add, Manage) in green with their own icons.
+      function pickupDropdown(select) {
+        select.classList.add("pk-native");
+        select.tabIndex = -1;
+        select.setAttribute("aria-hidden", "true");
+        const wrap = document.createElement("div");
+        wrap.className = "pk-dd";
+        wrap.innerHTML = `
+          <button type="button" class="field-input pk-dd-btn" id="${select.id}-btn" aria-haspopup="listbox" aria-expanded="false"></button>
+          <div class="pk-dd-menu" role="listbox" aria-label="Pickup point" hidden></div>`;
+        select.after(wrap);
+        const label = document.querySelector(`label[for="${select.id}"]`);
+        if (label) label.htmlFor = `${select.id}-btn`;
+        const btn = wrap.querySelector(".pk-dd-btn");
+        const menu = wrap.querySelector(".pk-dd-menu");
+        const isAction = (v) => v === ADD_PICKUP || v === MANAGE_PICKUPS;
+        const point = (v) => pickupPoints.find((p) => (v === "main" ? p.main : String(p.id) === v));
+        const mainTag = (v) => (v === "main" && point(v) && point(v).set ? '<span class="pk-tag">Main</span>' : "");
+        const paint = () => {
+          const o = select.options[select.selectedIndex];
+          btn.innerHTML = `<span class="pk-dd-pin">${uiIcon("location")}</span>
+            <span class="pk-dd-text">${o ? escapeHtml(o.text) : "Choose the pickup point"}</span>${o ? mainTag(o.value) : ""}
+            <span class="pk-dd-chev">${uiIcon("chevronDown")}</span>`;
+          btn.classList.toggle("has-error", select.classList.contains("has-error"));
+        };
+        const items = () => [...menu.querySelectorAll("[data-v]")];
+        const build = () => {
+          const opts = [...select.options];
+          const pts = opts.filter((o) => !isAction(o.value));
+          const act = (v, icon, text, extra = "") => `<button type="button" role="option" class="pk-dd-item pk-dd-action" data-v="${v}">
+              <span class="pk-dd-ico">${uiIcon(icon)}</span><span class="pk-dd-text">${text}</span>${extra}</button>`;
+          menu.innerHTML = `
+            <p class="pk-dd-group">Your pickup points</p>
+            ${pts.map((o) => `<button type="button" role="option" class="pk-dd-item" data-v="${escapeHtml(o.value)}" aria-selected="${o.selected}">
+              <span class="pk-dd-pin">${uiIcon("location")}</span><span class="pk-dd-text">${escapeHtml(o.text)}</span>${mainTag(o.value)}
+              <span class="pk-dd-check">${o.selected ? uiIcon("check") : ""}</span></button>`).join("")}
+            <div class="pk-dd-sep" role="separator"></div>
+            ${act(ADD_PICKUP, "plus", "Add pickup point")}
+            ${act(MANAGE_PICKUPS, "settings", "Manage pickup points", `<span class="pk-dd-ext" title="Opens in a new tab">${uiIcon("external")}</span>`)}`;
+        };
+        const open = (show, focusFirst) => {
+          if (show) build();
+          menu.hidden = !show;
+          btn.setAttribute("aria-expanded", String(show));
+          if (show) (menu.querySelector('[aria-selected="true"]') || items()[0]).focus();
+          else if (focusFirst !== false) btn.focus();
+        };
+        const choose = (v) => {
+          open(false);
+          select.value = v;
+          select.dispatchEvent(new Event("change", { bubbles: true }));
+        };
+        btn.addEventListener("click", (e) => { e.stopPropagation(); open(menu.hidden); });
+        btn.addEventListener("keydown", (e) => {
+          if (["ArrowDown", "ArrowUp"].includes(e.key)) { e.preventDefault(); open(true); }
+        });
+        menu.addEventListener("click", (e) => {
+          const item = e.target.closest("[data-v]");
+          if (item) choose(item.dataset.v);
+        });
+        menu.addEventListener("keydown", (e) => {
+          const list = items();
+          const i = list.indexOf(document.activeElement);
+          if (e.key === "ArrowDown") { e.preventDefault(); list[(i + 1) % list.length].focus(); }
+          if (e.key === "ArrowUp") { e.preventDefault(); list[(i - 1 + list.length) % list.length].focus(); }
+          if (e.key === "Home") { e.preventDefault(); list[0].focus(); }
+          if (e.key === "End") { e.preventDefault(); list[list.length - 1].focus(); }
+          if (e.key === "Escape") { e.preventDefault(); open(false); }
+          if (e.key === "Tab") open(false, false);
+        });
+        const outside = (e) => {
+          if (!document.body.contains(wrap)) return document.removeEventListener("click", outside);
+          if (!menu.hidden && !wrap.contains(e.target)) open(false, false);
+        };
+        document.addEventListener("click", outside);
+        // The select changes (a choice, Add / Manage putting it back, the list
+        // refilled, an error shown): show it.
+        select.addEventListener("change", paint);
+        new MutationObserver(paint).observe(select, { childList: true, attributes: true, attributeFilter: ["class"] });
+        select.pickupPaint = paint;
+        paint();
       }
 
       // The pickup point a listing is collected from (its province before pickup points).
@@ -538,7 +626,7 @@
         await Promise.all([loadWeightRanges(), loadPickupPoints()]);
         const weight = weightRangeOptions(item);
         // Where it is collected: one of the seller's pickup points (main
-        // first), or a new one added here ("+ Add pickup point or branch").
+        // first), or a new one added here ("Add pickup point").
         const pickupValue = item.pickup_id ? String(item.pickup_id) : "main";
 
         const body = `

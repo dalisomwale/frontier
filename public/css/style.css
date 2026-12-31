@@ -8518,3 +8518,32 @@ body:has(#checkout-form) { background: #f7f6f0; }
 .pk-menu .pf-menu-list button.pk-menu-danger { color: #dc2626; }
 .pk-menu .pf-menu-list button.pk-menu-danger svg { color: #dc2626; }
 .pk-menu .pf-menu-list button.pk-menu-danger:hover, .pk-menu .pf-menu-list button.pk-menu-danger:focus { background: #fef2f2; }
+
+/* Listing form: the Pickup point dropdown. Pickup points first; under a
+   line, the actions (Add, Manage) in green. */
+.pk-native { display: none !important; }
+.pk-dd { position: relative; }
+.pk-dd-btn { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; cursor: pointer; background: #fff; }
+.pk-dd-btn.has-error { border-color: #dc2626; }
+.pk-dd-btn[aria-expanded="true"] { border-color: #166534; box-shadow: 0 0 0 3px rgba(22, 101, 52, .12); }
+.pk-dd-pin, .pk-dd-ico, .pk-dd-chev, .pk-dd-check, .pk-dd-ext { display: inline-flex; flex: none; }
+.pk-dd-pin svg, .pk-dd-ico svg { width: 17px; height: 17px; }
+.pk-dd-pin { color: #166534; }
+.pk-dd-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pk-dd-chev { color: #6b7280; transition: transform .15s; }
+.pk-dd-chev svg { width: 18px; height: 18px; }
+.pk-dd-btn[aria-expanded="true"] .pk-dd-chev { transform: rotate(180deg); }
+.pk-dd-menu { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 30; max-height: 320px; overflow-y: auto; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 6px; box-shadow: 0 12px 28px -12px rgba(16, 35, 26, .3); }
+.pk-dd-group { margin: 4px 10px 6px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #6b7280; }
+.pk-dd-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border-radius: 8px; font-size: 14px; color: #1f2937; text-align: left; }
+.pk-dd-item:hover, .pk-dd-item:focus { background: #f3f6f1; outline: none; }
+.pk-dd-item:focus-visible { outline: 2px solid #65a30d; outline-offset: -2px; }
+.pk-dd-item[aria-selected="true"] { font-weight: 600; background: #f0f7f1; }
+.pk-dd-check { width: 18px; color: #166534; }
+.pk-dd-check svg { width: 16px; height: 16px; }
+.pk-dd-sep { height: 1px; margin: 6px 4px; background: #e5e7eb; }
+.pk-dd-action { color: #166534; font-weight: 600; }
+.pk-dd-action .pk-dd-ico { width: 26px; height: 26px; align-items: center; justify-content: center; border-radius: 8px; background: #eaf4ec; color: #166534; }
+.pk-dd-action .pk-dd-ico svg { width: 15px; height: 15px; }
+.pk-dd-ext { color: #9ca3af; }
+.pk-dd-ext svg { width: 14px; height: 14px; }
