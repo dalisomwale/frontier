@@ -113,7 +113,6 @@
           <div data-pickup-view></div>
           <form data-pickup-form novalidate hidden>
             <div data-alert class="hidden alert text-sm mb-4" role="alert"></div>
-            <div data-pickup-name class="mb-4"></div>
             <!-- As in the app: search or pin; the district comes from the pin. -->
             <p class="field-label">Location</p>
             <div class="su-place" data-pickup-box></div>
@@ -275,7 +274,6 @@
       function bindListingPickup(form) {
         const select = form.elements.pickup_id;
         const panel = form.querySelector("[data-pk-panel]");
-        const nameInput = panel.querySelector("#pk-new-name");
         const errorEl = (k) => panel.querySelector(`[data-pk-error="${k}"]`);
         const showError = (k, msg) => { const el = errorEl(k); el.textContent = msg || ""; el.classList.toggle("hidden", !msg); };
         const box = panel.querySelector("[data-pk-box]");
@@ -292,11 +290,8 @@
         };
         async function openPanel() {
           panel.hidden = false;
-          showError("pickup_name", "");
           showError("pickup_point", "");
-          nameInput.value = "";
           paintBox("");
-          nameInput.focus();
           panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
           if (where) return;
           where = "loading";
@@ -315,28 +310,23 @@
           else window.open("/seller/?tab=pickups", "_blank", "noopener");
         });
         panel.querySelector("[data-pk-cancel]").addEventListener("click", closePanel);
-        nameInput.addEventListener("input", () => showError("pickup_name", ""));
-        // Enter in the name saves the pickup point, not the listing.
-        nameInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); panel.querySelector("[data-pk-save]").click(); } });
         panel.querySelector("[data-pk-save]").addEventListener("click", async (e) => {
-          const name = nameInput.value.trim();
-          showError("pickup_name", name.length < 2 ? "Please give this pickup point a name, e.g. Chongwe Branch." : "");
           const st = where && where.state ? where.state() : null;
           const problem = !st ? "Search the place or tap the map." : st.point && !st.busy ? "" : where.problem();
           showError("pickup_point", problem);
-          if (name.length < 2 || problem) return;
+          if (problem) return;
           try {
             const res = await withBusy(e.currentTarget, "Saving…", () => sellerApi("/api/seller/me/pickups", {
-              method: "POST", body: { pickup_name: name, pickup_district: st.district || "", pickup_address: st.label, pickup_lat: st.point.lat, pickup_lng: st.point.lng },
+              method: "POST", body: { pickup_district: st.district || "", pickup_address: st.label, pickup_lat: st.point.lat, pickup_lng: st.point.lng },
             }));
             pickupPoints = res.data;
             fill(String(res.id));
             closePanel();
-            showNotification(`${name} added. This listing is collected from there.`, "success");
+            const added = pickupPoints.find((x) => x.id === res.id);
+            showNotification(`${added ? pickupName(added) : "Pickup point"} added. This listing is collected from there.`, "success");
           } catch (error) {
             const errs = error.errors || {};
-            showError("pickup_name", errs.pickup_name || "");
-            showError("pickup_point", errs.pickup_point || errs.pickup_address || errs.pickup_district || (errs.pickup_name ? "" : error.message));
+            showError("pickup_point", errs.pickup_point || errs.pickup_address || errs.pickup_district || error.message);
           }
         });
         // Back from managing pickup points in another tab: the list may have changed.
@@ -568,11 +558,7 @@
                 help: "Where customers and transport providers collect it." })}
             <div class="pk-inline" data-pk-panel hidden>
               <p class="pk-form-title">New pickup point or branch</p>
-              <div>
-                <input id="pk-new-name" type="text" class="field-input" maxlength="80" placeholder="Branch name, e.g. Chongwe Branch" aria-label="Branch name" autocomplete="off">
-                <p class="field-error hidden" data-pk-error="pickup_name"></p>
-              </div>
-              <p class="field-label mt-4">Location</p>
+              <p class="field-label">Location</p>
               <div class="su-place" data-pk-box></div>
               <p class="text-sm text-gray-600 mt-2 mb-3">Search the place below, or tap the "My Location" when you're at the branch.</p>
               <div data-pk-where></div>
@@ -951,12 +937,13 @@
       }
       // A pickup point without a name (the main one) goes by its town.
       const pickupName = (p) => p.name || p.district || p.province || "Pickup point";
-      // What the listing form shows for a pickup point: "Chongwe Branch (Chongwe)".
+      // What the listing form shows for a pickup point: its town ("Chongwe"),
+      // with the address when another of the seller's points is in that town.
       const pickupOptionLabel = (p) => {
         const town = p.district || p.province || "";
-        if (!p.name) return town || "Pickup point";
-        const name = p.name;
-        return town && !name.toLowerCase().includes(town.toLowerCase()) ? `${name} (${town})` : name;
+        if (p.name) return town && !p.name.toLowerCase().includes(town.toLowerCase()) ? `${p.name} (${town})` : p.name;
+        const twin = pickupPoints.some((x) => x !== p && (x.set || !x.main) && !x.name && (x.district || x.province || "") === town);
+        return (town || "Pickup point") + (twin && p.address ? ` - ${p.address}` : "");
       };
       // The path on top: "Pickup Points", or "Pickup Points / Edit Chongwe"
       // with Pickup Points going back to the list.
@@ -982,7 +969,7 @@
         const row = (p) => `<li class="pk-item">
             <span class="pk-icon">${uiIcon("location")}</span>
             <div class="pk-body">
-              <p class="pk-name">${escapeHtml(pickupName(p))}${p.main ? ' <span class="pk-tag">Main</span>' : ""}</p>
+              <p class="pk-name">${escapeHtml(pickupOptionLabel(p))}${p.main ? ' <span class="pk-tag">Main</span>' : ""}</p>
               <p class="pk-meta">${escapeHtml([p.district, p.province ? `${p.province} Province` : null].filter(Boolean).join(", ") || "-")}</p>
               <p class="pk-meta">${escapeHtml(p.address || "")}</p>
               <p class="pk-meta">${p.listing_count} listing${p.listing_count === 1 ? "" : "s"}</p>
@@ -1004,9 +991,9 @@
         const p = pickupPoints.find((x) => x.id === id);
         if (!p) return;
         if (p.listing_count) {
-          return showNotification(`${p.listing_count} listing${p.listing_count === 1 ? " is" : "s are"} collected from ${p.name}. Choose another pickup point for ${p.listing_count === 1 ? "it" : "them"} first.`, "warning");
+          return showNotification(`${p.listing_count} listing${p.listing_count === 1 ? " is" : "s are"} collected from ${pickupName(p)}. Choose another pickup point for ${p.listing_count === 1 ? "it" : "them"} first.`, "warning");
         }
-        const ok = await confirmAction({ title: `Remove ${p.name}?`, message: "It won't be offered for your listings any more.", confirmText: "Remove", variant: "danger" });
+        const ok = await confirmAction({ title: `Remove ${pickupOptionLabel(p)}?`, message: "It won't be offered for your listings any more.", confirmText: "Remove", variant: "danger" });
         if (!ok) return;
         try {
           const res = await sellerApi(`/api/seller/me/pickups/${id}`, { method: "DELETE" });
@@ -1030,12 +1017,6 @@
         const p = which === "new" ? null : which === "main" ? pickupPoints.find((x) => x.main) || {} : pickupPoints.find((x) => String(x.id) === String(which)) || {};
         const isMain = which === "main";
         setPickupCrumbs(which === "new" ? "Add pickup point or branch" : `Edit ${pickupName(p)}`);
-        // Branches have a name; the main pickup point doesn't ask for one.
-        const nameBox = form.querySelector("[data-pickup-name]");
-        nameBox.hidden = isMain;
-        nameBox.innerHTML = isMain ? "" : `<input id="f-pickup_name" name="pickup_name" type="text" class="field-input" maxlength="80"
-            placeholder="Branch name, e.g. Chongwe Branch" aria-label="Branch name" autocomplete="off" value="${escapeHtml((p && p.name) || "")}">
-          <p class="field-error hidden" data-error-for="pickup_name"></p>`;
         document.querySelector("[data-pickup-view]").hidden = true;
         form.hidden = false;
         showFieldErrors(form, {});
@@ -1055,14 +1036,11 @@
         form.addEventListener("submit", async (e) => {
           e.preventDefault();
           const st = pickupWhere && pickupWhere.state ? pickupWhere.state() : null;
-          const name = form.elements.pickup_name ? form.elements.pickup_name.value.trim() : "";
-          if (pickupEditing !== "main" && name.length < 2) return showFieldErrors(form, { errors: { pickup_name: "Please give this pickup point a name, e.g. Chongwe Branch." } });
           // The district may stay unknown: the server finds it from the pin.
           const problem = !st ? "Search the place or tap the map." : st.point && !st.busy ? "" : pickupWhere.problem();
           if (problem) return showFieldErrors(form, { errors: { pickup_point: problem } });
           const p = st.point;
           const body = { pickup_district: st.district || "", pickup_address: st.label, pickup_lat: p.lat, pickup_lng: p.lng };
-          if (pickupEditing !== "main") body.pickup_name = name;
           const [url, method] = pickupEditing === "main" ? ["/api/seller/me/pickup", "PUT"]
             : pickupEditing === "new" ? ["/api/seller/me/pickups", "POST"] : [`/api/seller/me/pickups/${pickupEditing}`, "PUT"];
           try {

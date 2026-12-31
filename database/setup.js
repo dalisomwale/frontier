@@ -349,6 +349,13 @@ async function main() {
   await addColumns("livestock", [
     ["pickup_id", "INT UNSIGNED NULL AFTER seller_id, ADD INDEX idx_livestock_pickup (pickup_id)"],
   ], "listings say which pickup point they are collected from");
+  {
+    const [[col]] = await conn.query("SELECT IS_NULLABLE AS n FROM information_schema.columns WHERE table_schema = ? AND table_name = 'seller_pickups' AND column_name = 'name'", [DB_NAME]);
+    if (col && col.n === "NO") {
+      await conn.query("ALTER TABLE seller_pickups MODIFY name VARCHAR(80) NULL");
+      console.log("  + store branches no longer need a name");
+    }
+  }
   // Trusted suppliers (table from schema.sql): the first four when it's new.
   if (await require("../server/lib/suppliers").seedSuppliers(conn)) console.log("  + trusted suppliers added (Novatek, Farmers Barn, Farmfeed, Livestock Services)");
   await addColumns("orders", [

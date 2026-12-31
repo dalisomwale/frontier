@@ -989,6 +989,7 @@ async function readBranch(body) {
     if (!body.pickup_district && place.district) body.pickup_district = place.district;
   }
   const { errors, pickup } = readPickup(body, null, { required: true, anyDistrict: true });
+  // No name needed: a branch goes by its town (older forms may still send one).
   const named = pickups.readName(body.pickup_name || body.name);
   if (named.error) errors.pickup_name = named.error;
   if (Object.keys(errors).length) throw validationError(errors);
@@ -1033,11 +1034,11 @@ router.put("/me/pickups/:id", requireSeller, async (req, res, next) => {
 router.delete("/me/pickups/:id", requireSeller, async (req, res, next) => {
   try {
     const id = positiveInt(req.params.id);
-    const [[own]] = await pool.query("SELECT id, name FROM seller_pickups WHERE id = ? AND seller_id = ?", [id || 0, req.seller.id]);
+    const [[own]] = await pool.query("SELECT id, name, district, province FROM seller_pickups WHERE id = ? AND seller_id = ?", [id || 0, req.seller.id]);
     if (!own) throw notFound("Pickup point not found.");
     const [[{ n }]] = await pool.query("SELECT COUNT(*) AS n FROM livestock WHERE pickup_id = ?", [id]);
     if (Number(n)) {
-      throw new HttpError(409, `${n} listing${Number(n) === 1 ? " is" : "s are"} collected from ${own.name}. Choose another pickup point for ${Number(n) === 1 ? "it" : "them"} first.`);
+      throw new HttpError(409, `${n} listing${Number(n) === 1 ? " is" : "s are"} collected from ${own.name || own.district || own.province || "this pickup point"}. Choose another pickup point for ${Number(n) === 1 ? "it" : "them"} first.`);
     }
     await pool.query("DELETE FROM seller_pickups WHERE id = ? AND seller_id = ?", [id, req.seller.id]);
     res.json({ success: true, message: "Pickup point removed.", data: await pickups.sellerPoints(req.seller.id) });

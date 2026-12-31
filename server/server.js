@@ -599,6 +599,13 @@ async function ensureLateTables() {
       console.error(`Could not change ${table}.${column}: ${error.message}. Run: npm run db:setup`);
     }
   }
+  // Store branches no longer need a name (they go by their town).
+  try {
+    const [[col]] = await pool.query("SELECT IS_NULLABLE AS n FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'seller_pickups' AND column_name = 'name'");
+    if (col && col.n === "NO") await pool.query("ALTER TABLE seller_pickups MODIFY name VARCHAR(80) NULL");
+  } catch (error) {
+    console.error(`Could not change seller_pickups.name: ${error.message}. Run: npm run db:setup`);
+  }
   // Weights take decimals (a chick is under half a kilo); first added as whole kg.
   for (const column of ["weight_min", "weight_max"]) {
     try {

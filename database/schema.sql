@@ -142,12 +142,12 @@ CREATE TABLE IF NOT EXISTS sellers (
 
 -- seller_pickups: a seller's extra pickup points (store branches), besides
 -- the main one kept on the seller (sellers.pickup_*). Each listing says
--- which one it is collected from (livestock.pickup_id). Customers see the
--- name and town, never the address or the seller.
+-- which one it is collected from (livestock.pickup_id). Customers see its
+-- town (or a name, when one was given), never the address or the seller.
 CREATE TABLE IF NOT EXISTS seller_pickups (
   id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   seller_id   INT UNSIGNED NOT NULL,
-  name        VARCHAR(80) NOT NULL,
+  name        VARCHAR(80) NULL, -- none: it goes by its town
   district    VARCHAR(80) NULL,
   province    VARCHAR(50) NULL,
   address     VARCHAR(255) NOT NULL,

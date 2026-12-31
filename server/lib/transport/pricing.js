@@ -73,7 +73,7 @@ async function pickupFor(sellerId, settings, conn = pool, pickupId = null) {
     const p = b && fixSwapped(core.point(b.lat, b.lng));
     if (p) {
       return {
-        label: `${b.business_name ? `${b.business_name} (${b.name})` : b.name} - ${b.branch}`,
+        label: `${b.business_name ? `${b.business_name} (${b.name})` : b.name} - ${b.branch || b.district || b.province || "branch"}`,
         address: b.address || null,
         district: b.district || null,
         province: b.province || null,

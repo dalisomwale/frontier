@@ -26,9 +26,9 @@ const PICKUP_COLS = `${KEY_SQL} AS pickup_key,
   ${LAT_SQL} AS pickup_lat, ${LNG_SQL} AS pickup_lng`;
 
 // "f", "s12", "p34" or "town:Chongwe" -> { frontier } | { seller } |
-// { branch } | { town }, else null. A town is every seller's main pickup
-// point there that has no name of its own (the customers' filter shows those
-// by town).
+// { branch } | { town }, else null. A town is every pickup point there
+// without a name of its own (sellers' main ones and store branches; the
+// customers' filter shows those by town).
 function readKey(value) {
   const v = String(value || "").trim();
   if (v === "f") return { frontier: true };
@@ -45,7 +45,8 @@ function keyWhere(key) {
   if (key.frontier) return ["l.seller_id IS NULL", []];
   if (key.seller) return ["l.seller_id = ? AND l.pickup_id IS NULL", [key.seller]];
   if (key.town) {
-    return [`l.pickup_id IS NULL AND l.seller_id IN (SELECT id FROM sellers WHERE (pickup_name IS NULL OR pickup_name = '') AND ${TOWN_SQL} = ?)`, [key.town]];
+    return [`((l.pickup_id IS NULL AND l.seller_id IN (SELECT id FROM sellers WHERE (pickup_name IS NULL OR pickup_name = '') AND ${TOWN_SQL} = ?))
+      OR l.pickup_id IN (SELECT id FROM seller_pickups WHERE (name IS NULL OR name = '') AND COALESCE(NULLIF(district, ''), province) = ?))`, [key.town, key.town]];
   }
   return ["l.pickup_id = ?", [key.branch]];
 }
@@ -125,7 +126,7 @@ async function sellerPoints(sellerId, conn = pool) {
   const [branches] = await conn.query(
     `SELECT sp.id, sp.name, sp.district, sp.province, sp.address, sp.lat, sp.lng,
        (SELECT COUNT(*) FROM livestock l WHERE l.pickup_id = sp.id) AS listing_count
-     FROM seller_pickups sp WHERE sp.seller_id = ? ORDER BY sp.name, sp.id`,
+     FROM seller_pickups sp WHERE sp.seller_id = ? ORDER BY COALESCE(sp.name, sp.district, sp.province), sp.id`,
     [sellerId],
   );
   const [[{ n }]] = await conn.query("SELECT COUNT(*) AS n FROM livestock WHERE seller_id = ? AND pickup_id IS NULL", [sellerId]);
@@ -142,7 +143,7 @@ async function sellerPoints(sellerId, conn = pool) {
     listing_count: Number(n),
   };
   return [main, ...branches.map((b) => ({
-    id: b.id, main: false, name: b.name, district: b.district, province: b.province, address: b.address,
+    id: b.id, main: false, name: b.name || null, district: b.district, province: b.province, address: b.address,
     lat: num(b.lat), lng: num(b.lng), set: true, listing_count: Number(b.listing_count),
   }))];
 }
@@ -166,8 +167,8 @@ async function chosenPickup(body, sellerId, conn = pool) {
   return { given: true, pickup_id: b.id, province: b.province || null };
 }
 
-// A branch's name: required, short.
-function readName(value, { required = true } = {}) {
+// A pickup point's name: optional (without one it goes by its town), short.
+function readName(value, { required = false } = {}) {
   const name = text(value, 80);
   if (name === undefined) return { error: "The name must be 80 characters or fewer." };
   if (!name) return required ? { error: "Please give this pickup point a name, e.g. Chongwe Branch." } : { name: null };
