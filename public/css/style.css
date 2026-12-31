@@ -8476,3 +8476,12 @@ body:has(#checkout-form) { background: #f7f6f0; }
     padding-left: 46px;
   }
 }
+
+/* Listing form: add a pickup point or branch right there */
+.pk-inline {
+  margin-top: 12px;
+  padding: 16px;
+  border: 1px solid #d7e6cf;
+  border-radius: 12px;
+  background: #f7fbf4;
+}

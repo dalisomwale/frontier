@@ -126,7 +126,7 @@
         </div>
 
         <div id="pf-pickup" class="pf-card">
-          <div class="pf-card-head"><h2>Pickup Points</h2><p>Where customers and transport providers collect your goods: your main pickup point and any store branches. Each listing says which one it is collected from. Customers see the name and town, never the address.</p></div>
+          <div class="pf-card-head"><h2>Pickup Points &amp; Branches</h2><p>Where customers and transport providers collect your goods: your main pickup point and any store branches. Each listing says which one it is collected from. Customers see the name and town, never the address.</p></div>
           <div data-pickup-view></div>
           <form data-pickup-form novalidate hidden>
             <div data-alert class="hidden alert text-sm mb-4" role="alert"></div>
@@ -256,6 +256,95 @@
         const view = openAdminView({ title: l.title, params: { id: l.id } });
         view.el.classList.add("listing-view");
         paintListing(view, l);
+      }
+
+      // The listing form's Pickup point dropdown: the seller's pickup points,
+      // then "+ Add pickup point or branch", which opens a small form with a
+      // map right there. "Manage pickup points" opens the Profile in a new tab;
+      // coming back refreshes the list.
+      const ADD_PICKUP = "__add";
+      const MANAGE_PICKUPS = "__manage";
+      function listingPickupOptions() {
+        return [
+          ...pickupPoints.filter((p) => p.set || p.main).map((p) => ({ value: p.main ? "main" : String(p.id), label: p.main && !p.set ? "Main pickup point (not set yet)" : pickupOptionLabel(p) })),
+          { value: ADD_PICKUP, label: "+ Add pickup point or branch…" },
+          { value: MANAGE_PICKUPS, label: "Manage pickup points…" },
+        ];
+      }
+      function bindListingPickup(form) {
+        const select = form.elements.pickup_id;
+        const panel = form.querySelector("[data-pk-panel]");
+        const nameInput = panel.querySelector("#pk-new-name");
+        const errorEl = (k) => panel.querySelector(`[data-pk-error="${k}"]`);
+        const showError = (k, msg) => { const el = errorEl(k); el.textContent = msg || ""; el.classList.toggle("hidden", !msg); };
+        const box = panel.querySelector("[data-pk-box]");
+        const paintBox = (label) => {
+          box.classList.toggle("is-set", Boolean(label));
+          box.innerHTML = `${uiIcon("location")}<span>${label ? escapeHtml(label) : "Search below or tap the map"}</span>`;
+        };
+        let where = null;
+        let previous = [ADD_PICKUP, MANAGE_PICKUPS].includes(select.value) ? "main" : select.value;
+        const fill = (keep) => {
+          select.innerHTML = optionsMarkup(listingPickupOptions(), keep);
+          select.value = [...select.options].some((o) => o.value === keep) ? keep : "main";
+          previous = select.value;
+        };
+        async function openPanel() {
+          panel.hidden = false;
+          showError("pickup_name", "");
+          showError("pickup_point", "");
+          nameInput.value = "";
+          paintBox("");
+          nameInput.focus();
+          panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          if (where) return;
+          where = "loading";
+          where = await trWhere(panel.querySelector("[data-pk-where]"), {
+            kind: "pickup", label: "Pickup point", placeholder: "Search the place or area", province: seller.province,
+            onChange: (st) => { paintBox(st.busy ? "" : st.label); showError("pickup_point", ""); },
+          });
+        }
+        const closePanel = () => { panel.hidden = true; };
+        select.addEventListener("change", () => {
+          const v = select.value;
+          if (v !== ADD_PICKUP && v !== MANAGE_PICKUPS) { previous = v; return; }
+          select.value = previous;
+          if (v === ADD_PICKUP) openPanel();
+          // Opens in a new tab, so this listing isn't lost.
+          else window.open("/seller/?tab=profile&pickups=1", "_blank", "noopener");
+        });
+        panel.querySelector("[data-pk-cancel]").addEventListener("click", closePanel);
+        nameInput.addEventListener("input", () => showError("pickup_name", ""));
+        // Enter in the name saves the pickup point, not the listing.
+        nameInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); panel.querySelector("[data-pk-save]").click(); } });
+        panel.querySelector("[data-pk-save]").addEventListener("click", async (e) => {
+          const name = nameInput.value.trim();
+          showError("pickup_name", name.length < 2 ? "Please give this pickup point a name, e.g. Chongwe Branch." : "");
+          const st = where && where.state ? where.state() : null;
+          const problem = !st ? "Search the place or tap the map." : st.point && !st.busy ? "" : where.problem();
+          showError("pickup_point", problem);
+          if (name.length < 2 || problem) return;
+          try {
+            const res = await withBusy(e.currentTarget, "Saving…", () => sellerApi("/api/seller/me/pickups", {
+              method: "POST", body: { pickup_name: name, pickup_district: st.district || "", pickup_address: st.label, pickup_lat: st.point.lat, pickup_lng: st.point.lng },
+            }));
+            pickupPoints = res.data;
+            fill(String(res.id));
+            closePanel();
+            showNotification(`${name} added. This listing is collected from there.`, "success");
+          } catch (error) {
+            const errs = error.errors || {};
+            showError("pickup_name", errs.pickup_name || "");
+            showError("pickup_point", errs.pickup_point || errs.pickup_address || errs.pickup_district || (errs.pickup_name ? "" : error.message));
+          }
+        });
+        // Back from managing pickup points in another tab: the list may have changed.
+        const onFocus = async () => {
+          if (!document.body.contains(select)) return window.removeEventListener("focus", onFocus);
+          await loadPickupPoints();
+          fill(select.value);
+        };
+        window.addEventListener("focus", onFocus);
       }
 
       // The pickup point a listing is collected from (its province before pickup points).
@@ -454,8 +543,8 @@
         const live = item.status === "published";
         await Promise.all([loadWeightRanges(), loadPickupPoints()]);
         const weight = weightRangeOptions(item);
-        // Where it is collected: one of the seller's pickup points (main first).
-        const pickupOptions = pickupPoints.filter((p) => p.set || p.main).map((p) => ({ value: p.main ? "main" : String(p.id), label: p.main && !p.set ? "Main pickup point (not set yet)" : pickupOptionLabel(p) }));
+        // Where it is collected: one of the seller's pickup points (main
+        // first), or a new one added here ("+ Add pickup point or branch").
         const pickupValue = item.pickup_id ? String(item.pickup_id) : "main";
 
         const body = `
@@ -473,8 +562,27 @@
             ${field({ name: "weight_range", label: "Weight per animal", value: weight.value, required: true, options: weight.options, attrs: `data-initial="${escapeHtml(weight.value)}" data-initial-animal="${escapeHtml(String(animalId))}"` })}
             ${field({ name: "item_condition", label: "Condition", value: item.item_condition || "", options: [{ value: "", label: "Choose" }, { value: "new", label: "New" }, { value: "used", label: "Used" }] })}
           </div>
-          ${field({ name: "pickup_id", label: "Pickup point", value: pickupValue, required: true, options: pickupOptions,
-              help: "Where customers and transport collect it. Add store branches in Profile > Pickup Points." })}
+          <div class="pk-field">
+            ${field({ name: "pickup_id", label: "Pickup point", value: pickupValue, required: true, options: listingPickupOptions(),
+                help: "Where customers and transport providers collect it." })}
+            <div class="pk-inline" data-pk-panel hidden>
+              <p class="pk-form-title">New pickup point or branch</p>
+              <div>
+                <label for="pk-new-name" class="field-label">Name customers see <span class="text-red-500">*</span></label>
+                <input id="pk-new-name" type="text" class="field-input" maxlength="80" placeholder="e.g. Chongwe Branch" autocomplete="off">
+                <p class="field-error hidden" data-pk-error="pickup_name"></p>
+              </div>
+              <p class="field-label mt-4">Location</p>
+              <div class="su-place" data-pk-box></div>
+              <p class="text-sm text-gray-600 mt-2 mb-3">Search the place, or tap the map at the gate.</p>
+              <div data-pk-where></div>
+              <p class="field-error hidden" data-pk-error="pickup_point"></p>
+              <div class="pf-actions">
+                <button type="button" class="pf-btn pf-btn-outline" data-pk-cancel>Cancel</button>
+                <button type="button" class="pf-btn pf-btn-primary" data-pk-save>Save Pickup Point</button>
+              </div>
+            </div>
+          </div>
           ${priceFields(item, true)}
           ${field({ name: "description", label: "Description", type: "textarea", value: item.description, rows: 3,
               attrs: 'maxlength="5000"' })}
@@ -504,6 +612,7 @@
             bindWordLimit(form.elements.description);
             const kindOf = (id) => (taxonomy.animals.find((a) => String(a.id) === String(id)) || {}).kind || "livestock";
             applyListingKind(form, kindOf(animalSelect.value));
+            bindListingPickup(form);
             animalSelect.addEventListener("change", () => {
               purposeSelect.innerHTML = optionsHtml(purposeOptions(animalSelect.value));
               breedSelect.innerHTML = optionsHtml(breedOptions(""));
@@ -573,7 +682,7 @@
             if (!v.title.trim()) errors.title = "Title is required.";
             if (!v.animal_id) errors.animal_id = "Please choose a category.";
             if (!v.category_id) errors.category_id = "Please choose a production purpose.";
-            if (!v.pickup_id) errors.pickup_id = "Please choose the pickup point.";
+            if (!v.pickup_id || [ADD_PICKUP, MANAGE_PICKUPS].includes(v.pickup_id)) errors.pickup_id = "Please choose the pickup point.";
             if (!v.weight_range && v.price_unit !== "tonne") errors.weight_range = "Please choose the weight.";
             if (form.dataset.listingKind === "equipment" && !v.item_condition) errors.item_condition = "Choose new or used.";
             if (countWords(v.description) > MAX_DESCRIPTION_WORDS) errors.description = `Description must be ${MAX_DESCRIPTION_WORDS} words or fewer.`;
@@ -866,7 +975,7 @@
           </li>`;
         view.innerHTML = main && main.set
           ? `<ul class="pk-list">${pickupPoints.map(row).join("")}</ul>
-             <button type="button" class="pf-btn pf-btn-primary mt-3" data-pickup-add>Add Pickup Point</button>`
+             <button type="button" class="pf-btn pf-btn-primary mt-3" data-pickup-add>Add Pickup Point or Branch</button>`
           : `<p class="tr-warn-box">No pickup point yet: customers can't choose transport for your listings.</p><button type="button" class="pf-btn pf-btn-primary mt-3" data-pickup-edit="main">Set Pickup Point</button>`;
         view.querySelectorAll("[data-pickup-edit]").forEach((b) => b.addEventListener("click", () => openPickupForm(b.dataset.pickupEdit)));
         view.querySelector("[data-pickup-add]")?.addEventListener("click", () => openPickupForm("new"));
@@ -901,7 +1010,7 @@
         pickupEditing = which;
         const p = which === "new" ? null : which === "main" ? pickupPoints.find((x) => x.main) || {} : pickupPoints.find((x) => String(x.id) === String(which)) || {};
         const isMain = which === "main";
-        form.querySelector("[data-pickup-title]").textContent = which === "new" ? "Add a pickup point" : isMain ? "Main pickup point" : `Edit ${p.name || "pickup point"}`;
+        form.querySelector("[data-pickup-title]").textContent = which === "new" ? "Add a pickup point or branch" : isMain ? "Main pickup point" : `Edit ${p.name || "pickup point"}`;
         form.querySelector("[data-pickup-name]").innerHTML = field({
           name: "pickup_name", label: "Name customers see", value: (p && p.name) || "", required: !isMain,
           placeholder: isMain ? "e.g. Lusaka Main Store (optional)" : "e.g. Chongwe Branch",
@@ -1363,6 +1472,7 @@
         if (q.tab === "messages" && q.id) selectedMsg = String(q.id);
         setTab(q.tab || "overview");
         if (q.tab === "listings" && approved() && (q.edit || q.new)) return openEditor(q.edit || undefined);
+        if (q.tab === "profile" && q.pickups) setTimeout(() => document.getElementById("pf-pickup")?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
         if (q.tab === "orders" && q.delivery && !q.id) {
           await loadOrders();
           const o = orderState.rows.find((x) => x.transport && String(x.transport.id) === String(q.delivery));
