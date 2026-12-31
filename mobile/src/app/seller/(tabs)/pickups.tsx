@@ -10,8 +10,9 @@ import { EllipsisVertical, MapPin, Pencil, Plus, Star, Trash2 } from "lucide-rea
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { loadSellerPoints, pointLabel, SellerPoint } from "@/lib/pickups";
-import { Button, Confirm, ErrorNote, Loading, Note, Screen } from "@/ui/kit";
+import { Confirm, ErrorNote, Loading, Note } from "@/ui/kit";
 import { C, F, R, S } from "@/ui/theme";
+import { GoldButton, SellerPage, W, WCard } from "@/features/seller/kit";
 
 export default function PickupPoints() {
   const { accounts, setAccount } = useSession();
@@ -62,19 +63,19 @@ export default function PickupPoints() {
     setAsk({ kind: "remove", p });
   }
 
-  const add = main?.set ? (
-    <Button small title="Add Pickup Point" icon={<Plus size={16} color="#fff" />} onPress={() => router.push({ pathname: "/seller/pickup", params: { id: "new" } })} />
-  ) : undefined;
-
   return (
-    <Screen back="back" right={add} title="Pickup Points">
+    <SellerPage tabs title="Pickup Points" crumbs={[{ label: "Pickup Points" }]} onRefresh={load}>
+      <View style={st.head}>
+        <Text style={st.headTitle} accessibilityRole="header">{"Pickup Points & Branches"}</Text>
+        {main?.set ? <GoldButton small title="Add Pickup Point" icon={<Plus size={16} color={W.goldInk} />} onPress={() => router.push({ pathname: "/seller/pickup", params: { id: "new" } })} /> : null}
+      </View>
       {error ? <ErrorNote message={error} /> : null}
       {done && !error ? <Note tone="info">{done}</Note> : null}
       {!points ? (error ? null : <Loading />) : !main?.set ? (
-        <>
+        <WCard>
           <Note tone="warn">No pickup point yet: customers can&apos;t choose transport for your listings.</Note>
-          <Button title="Set Pickup Point" onPress={() => router.push({ pathname: "/seller/pickup", params: { id: "main" } })} style={{ marginTop: S.md }} />
-        </>
+          <GoldButton title="Set Pickup Point" onPress={() => router.push({ pathname: "/seller/pickup", params: { id: "main" } })} style={{ marginTop: S.md, alignSelf: "flex-start" }} />
+        </WCard>
       ) : (
         <View style={{ gap: 10 }}>
           {points.filter((p) => p.set).map((p) => (
@@ -119,7 +120,7 @@ export default function PickupPoints() {
         onYes={confirm}
         onNo={() => setAsk(null)}
       />
-    </Screen>
+    </SellerPage>
   );
 }
 
@@ -133,7 +134,9 @@ function MenuItem({ icon, label, onPress, danger }: { icon: React.ReactNode; lab
 }
 
 const st = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: C.card, borderRadius: R.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: C.border, paddingLeft: 12, paddingRight: 4, paddingVertical: 10 },
+  head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 14 },
+  headTitle: { flex: 1, fontFamily: F.bold, fontSize: 16.5, color: W.ink },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: W.card, borderRadius: 14, borderWidth: 1, borderColor: W.border, paddingLeft: 14, paddingRight: 6, paddingVertical: 12 },
   pin: { width: 34, height: 34, borderRadius: 17, backgroundColor: C.greenSoft, alignItems: "center", justifyContent: "center" },
   name: { flex: 1, fontFamily: F.semibold, fontSize: 15, color: C.ink },
   tag: { backgroundColor: C.greenSoft, borderRadius: R.pill, paddingHorizontal: 8, paddingVertical: 2 },

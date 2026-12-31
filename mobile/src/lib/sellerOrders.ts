@@ -27,3 +27,32 @@ export function nextStep(o: SellerOrder): string {
   if (!o.paid) return "Waiting for payment";
   return "Paid";
 }
+
+// The website's order tabs and status pills.
+export const ORDER_TABS: [string, string][] = [
+  ["all", "All"], ["send", "To deliver"], ["buyer", "Waiting for customer"], ["open", "To hand over"],
+  ["payout", "Awaiting payment"], ["completed", "Completed"], ["cancelled", "Cancelled"],
+];
+const isOpen = (o: SellerOrder) => o.status !== "cancelled" && o.status !== "completed";
+export function inOrderTab(o: SellerOrder, tab: string) {
+  if (tab === "all") return true;
+  if (tab === "send") return isOpen(o) && !o.sent_at;
+  if (tab === "open") return isOpen(o) && Boolean(o.received_at) && !o.handed_over_at;
+  if (tab === "buyer") return isOpen(o) && Boolean(o.sent_at) && !o.received_at;
+  if (tab === "payout") return Boolean(o.handed_over_at) && !o.seller_paid_at && o.status !== "cancelled";
+  if (tab === "completed") return o.status === "completed" && !(o.handed_over_at && !o.seller_paid_at);
+  return o.status === tab;
+}
+// [label, tone]: act = needs the seller, open = waiting on someone else.
+export function orderPill(o: SellerOrder): [string, "act" | "open" | "done" | "off"] {
+  if (o.status === "cancelled") return ["Cancelled", "off"];
+  if (o.transport && !o.handed_over_at) {
+    const needsMe = ["awaiting_collection", "collection_submitted"].includes(o.transport.status);
+    return [needsMe ? "Transport collection" : o.transport.status_label, needsMe ? "act" : "open"];
+  }
+  if (o.handed_over_at && !o.seller_paid_at) return ["Awaiting payment", "open"];
+  if (o.status === "completed") return ["Completed", "done"];
+  if (o.received_at) return ["To hand over", "act"];
+  if (o.sent_at) return ["Waiting for customer", "open"];
+  return ["To deliver", "act"];
+}

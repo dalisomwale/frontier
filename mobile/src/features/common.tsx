@@ -25,8 +25,9 @@ export function appLink(role: Role, link?: string | null): string | null {
   if (role === "seller") {
     const tab = q.get("tab");
     if (tab === "orders") return q.get("id") ? `/seller/order/${q.get("id")}` : "/seller/orders";
-    if (tab === "listings") return "/seller/listings";
-    if (tab === "messages") return "/seller/messages";
+    if (tab === "listings") return q.get("listing") ? `/seller/item/${q.get("listing")}` : "/seller/listings";
+    if (tab === "messages") return q.get("id") ? `/seller/message/${q.get("id")}` : "/seller/messages";
+    if (tab === "profile") return "/seller/profile";
     return null;
   }
   if (role === "transport") return q.get("id") ? `/transport/delivery/${q.get("id")}` : "/transport";

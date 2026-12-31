@@ -3,7 +3,7 @@
 // "Main" on the main one), then, under a line, the two actions in green
 // with their own icons: Add pickup point and Manage pickup points.
 import { useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleProp, StyleSheet, Text, View, ViewStyle } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Check, ChevronDown, ChevronRight, MapPin, Plus, SlidersHorizontal } from "lucide-react-native";
 import { pointLabel, SellerPoint } from "@/lib/pickups";
@@ -17,12 +17,13 @@ type Props = {
   onAdd: () => void;
   onManage: () => void;
   error?: string;
+  boxStyle?: StyleProp<ViewStyle>;
 };
 
 const keyOf = (p: SellerPoint) => (p.main ? "main" : String(p.id));
 const labelOf = (p: SellerPoint) => (p.main && !p.set ? "Pickup point (not set yet)" : pointLabel(p));
 
-export default function PickupSelect({ value, points, onChange, onAdd, onManage, error }: Props) {
+export default function PickupSelect({ value, points, onChange, onAdd, onManage, error, boxStyle }: Props) {
   const [open, setOpen] = useState(false);
   const shown = points.filter((p) => p.set || p.main);
   const current = shown.find((p) => keyOf(p) === value);
@@ -31,7 +32,7 @@ export default function PickupSelect({ value, points, onChange, onAdd, onManage,
     <View style={{ marginBottom: S.sm }}>
       <Pressable onPress={() => setOpen(true)} accessibilityRole="button"
         accessibilityLabel={`Pickup point: ${current ? labelOf(current) : "not chosen"}`}
-        style={[st.field, error ? st.fieldError : null]}>
+        style={[st.field, error ? st.fieldError : null, boxStyle]}>
         <MapPin size={17} color={C.green} />
         <Text style={[st.value, !current && { color: C.faint }]} numberOfLines={1}>{current ? labelOf(current) : "Choose the pickup point"}</Text>
         {current?.main && current.set ? <View style={st.tag}><Text style={st.tagText}>Main</Text></View> : null}

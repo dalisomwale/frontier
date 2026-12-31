@@ -1,26 +1,28 @@
-// Seller 01 Dashboard: a big Add a listing button, what they've earned and
-// are owed, live listings and new orders (each opens its list), and the
-// things that need them now.
+// Seller Overview (the website's Dashboard): the period (Last 7 / 30 / 90
+// days) with Add Listing beside it, four cards (sales and orders in that
+// period, live listings and unread messages now), then Sales Over Time,
+// Sales By Category and Best-Selling Listings.
 import { useCallback, useState } from "react";
-import { Pressable, View } from "react-native";
+import { Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
-import { Image } from "expo-image";
-import { Bell, ChartColumn, CircleCheck, MessageSquare, Plus, TriangleAlert } from "lucide-react-native";
-import { api, fileUrl } from "@/lib/api";
-import { compactKwacha, firstName } from "@/lib/format";
+import { Plus } from "lucide-react-native";
+import { api } from "@/lib/api";
+import { compactKwacha, kwacha } from "@/lib/format";
 import { useSession } from "@/lib/session";
-import { nextStep, SellerOrder, toHandOver } from "@/lib/sellerOrders";
-import { Button, ErrorNote, H1, H2, Note, Row, Screen, Stat, Txt } from "@/ui/kit";
-import { C, S } from "@/ui/theme";
+import { BarList, ColumnChart } from "@/ui/Bars";
+import { ErrorNote, Note } from "@/ui/kit";
+import { F } from "@/ui/theme";
+import { DropPill, GoldButton, SellerPage, StatCard, W, WCard } from "@/features/seller/kit";
 
-export default function SellerHome() {
+type Range = "7d" | "30d" | "90d";
+const RANGES: [Range, string][] = [["7d", "Last 7 days"], ["30d", "Last 30 days"], ["90d", "Last 90 days"]];
+
+export default function SellerOverview() {
   const { accounts } = useSession();
   const me = accounts.seller || {};
-  const [money, setMoney] = useState<{ earned: number; due: number } | null>(null);
+  const [range, setRange] = useState<Range>("30d");
+  const [d, setD] = useState<any>(null);
   const [summary, setSummary] = useState<any>(null);
-  const [orders, setOrders] = useState<SellerOrder[]>([]);
-  const [listings, setListings] = useState<any[]>([]);
-  const [unread, setUnread] = useState(0);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
 
@@ -28,76 +30,64 @@ export default function SellerHome() {
     if (pull) setRefreshing(true);
     setError("");
     try {
-      const [s, o, l, a, n] = await Promise.all([
+      const [ins, sum] = await Promise.all([
+        api("seller", `/api/seller/insights?range=${range}`),
         api("seller", "/api/seller/summary"),
-        api<SellerOrder[]>("seller", "/api/seller/orders"),
-        api<any[]>("seller", "/api/seller/listings"),
-        api("seller", "/api/seller/analytics?range=all").catch(() => null),
-        api<any[]>("seller", "/api/seller/notifications").catch(() => null),
       ]);
-      setSummary(s.data);
-      setOrders(o.data || []);
-      setListings(l.data || []);
-      if (a) setMoney({ earned: a.data.lifetime.revenue, due: a.data.payouts.owed + a.data.payouts.pending_handover });
-      if (n) setUnread((n.data || []).filter((x: any) => !x.read_at).length);
+      setD(ins.data);
+      setSummary(sum.data);
     } catch (e: any) {
       setError(e.message);
     } finally {
       setRefreshing(false);
     }
-  }, []);
-
+  }, [range]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  const open = orders.filter(toHandOver);
-  const fresh = orders.filter((o) => o.paid && !o.sent_at && !o.handed_over_at && o.status !== "cancelled").length;
-  const fixes = listings.filter((l) => l.review_status === "rejected" || l.review_status === "changes_requested");
-  const pending = me.account_status === "pending";
+  const k = d?.kpis;
+  const series: { date: string; sales: number }[] = d?.sales || [];
+  const labels = series.map((x) => new Date(`${x.date}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" }));
+  const money = (n: number) => (n >= 1e6 ? compactKwacha(n) : kwacha(n));
 
   return (
-    <Screen tabs refreshing={refreshing} onRefresh={() => load(true)}>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginTop: S.md }}>
-        <Image source={require("../../../../assets/logo-mark.png")} style={{ width: 38, height: 38, borderRadius: 19 }} accessibilityLabel="Frontier" />
-        <Pressable onPress={() => router.push("/seller/notifications")} accessibilityRole="button" accessibilityLabel={unread ? `Notifications, ${unread} new` : "Notifications"} hitSlop={10}>
-          <Bell size={22} color={C.ink} />
-          {unread ? <View style={{ position: "absolute", top: -2, right: -2, width: 8, height: 8, borderRadius: 4, backgroundColor: C.dot }} /> : null}
-        </Pressable>
-      </View>
-      <H1 style={{ marginTop: S.lg, marginBottom: S.lg }}>Hi, {firstName(me.name)}</H1>
-      {error ? <ErrorNote message={error} onRetry={() => load()} /> : null}
-      {pending ? <Note tone="warn">Frontier is checking your account. You can add listings now; they go live once you’re approved.</Note> : null}
+    <SellerPage tabs title="Dashboard" onRefresh={() => load(true)} refreshing={refreshing}>
+      {me.account_status === "pending" ? <Note tone="warn">Frontier is checking your account. You can add listings now; they go live once you’re approved.</Note> : null}
       {me.account_status === "rejected" ? <Note tone="bad">{me.account_note || "Your seller account wasn't approved. Contact Frontier for help."}</Note> : null}
-
-      {me.account_status !== "rejected" ? (
-        <Button title="Add a listing" icon={<Plus size={20} color="#fff" />} style={{ marginBottom: S.lg }} onPress={() => router.push("/seller/listing/new")} />
-      ) : null}
-
-      <View style={{ flexDirection: "row", gap: 12 }}>
-        <Stat dark label="You earn" value={money ? compactKwacha(money.earned) : "–"} onPress={() => router.push("/seller/insights")} />
-        <Stat label="To be paid" value={money ? compactKwacha(money.due) : "–"} onPress={() => router.push("/seller/insights")} />
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 14 }}>
+        <DropPill label="Time period" value={range} options={RANGES} onChange={setRange} />
+        {me.account_status !== "rejected" ? (
+          <GoldButton title="Add Listing" icon={<Plus size={18} color={W.goldInk} />} onPress={() => router.push("/seller/listing/new")} />
+        ) : null}
       </View>
-      <View style={{ flexDirection: "row", gap: 12, marginTop: 12 }}>
-        <Stat label="Live listings" value={summary ? String(summary.listings.live) : "–"} onPress={() => router.navigate("/seller/listings")} />
-        <Stat label="New orders" value={String(fresh)} onPress={() => router.navigate("/seller/orders")} />
+      {error ? <ErrorNote message={error} onRetry={() => load()} /> : null}
+
+      <View style={{ flexDirection: "row", gap: 10 }}>
+        <StatCard tone="forest" label="Sales" value={k ? money(k.sales) : "–"} onPress={() => router.navigate("/seller/orders")} />
+        <StatCard tone="teal" label="Orders" value={k ? k.orders.toLocaleString() : "–"} onPress={() => router.navigate("/seller/orders")} />
+      </View>
+      <View style={{ flexDirection: "row", gap: 10, marginTop: 10 }}>
+        <StatCard tone="amber" label="Live listings" value={summary ? String(summary.listings.live) : "–"} onPress={() => router.navigate("/seller/listings")} />
+        <StatCard tone="slate" label="Unread messages" value={summary ? String(summary.messages.unread) : "–"} onPress={() => router.navigate("/seller/messages")} />
       </View>
 
-      <H2 style={{ marginTop: S.xl, marginBottom: 2 }}>Needs you</H2>
-      {!open.length && !fixes.length && !summary?.messages?.unread ? (
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 12 }}>
-          <CircleCheck size={22} color={C.green} /><Txt style={{ color: C.muted }}>All done</Txt>
-        </View>
-      ) : null}
-      {open.map((o) => (
-        <Row key={o.id} image={fileUrl(o.thumb_path) || ""} title={o.can_hand_over ? "Mark as handed over" : o.can_send ? "Hand it over" : nextStep(o)}
-          subtitle={`${o.title} × ${o.quantity}`} chevron onPress={() => router.push(`/seller/order/${o.id}`)} />
-      ))}
-      {fixes.map((l) => (
-        <Row key={`l${l.id}`} icon={<TriangleAlert size={18} color={C.orange} />} title="Listing sent back" subtitle={l.review_note || l.title} chevron onPress={() => router.push(`/seller/listing/${l.id}`)} />
-      ))}
-      {summary?.messages?.unread ? (
-        <Row icon={<MessageSquare size={18} color={C.green} />} title={`${summary.messages.unread} new message${summary.messages.unread === 1 ? "" : "s"}`} subtitle="From customers, through Frontier" chevron onPress={() => router.navigate("/seller/messages")} />
-      ) : null}
-      <Row icon={<ChartColumn size={18} color={C.green} />} title="Your analytics" subtitle="Sales, visitors and what sells" chevron last onPress={() => router.push("/seller/insights")} />
-    </Screen>
+      <WCard title="Sales Over Time" style={{ marginTop: 14 }}>
+        <ColumnChart values={series.map((x) => x.sales)} labels={labels} format={compactKwacha} height={170} empty="Nothing to show for this period yet." />
+      </WCard>
+      <WCard title="Sales By Category" style={{ marginTop: 14 }}>
+        <BarList items={(d?.sales_by_kind || []).map((x: any) => ({ label: x.label, value: x.value, text: compactKwacha(x.value) }))} empty="Nothing to show for this period yet." />
+      </WCard>
+      <WCard title="Best-Selling Listings" style={{ marginTop: 14 }}>
+        {(d?.top_listings || []).length ? (d.top_listings as any[]).map((t, i) => (
+          <View key={t.id ?? i} style={{ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: W.line }}>
+            <Text style={{ width: 20, fontFamily: F.bold, fontSize: 13, color: W.faint }}>{i + 1}</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: F.semibold, fontSize: 14.5, color: W.ink }} numberOfLines={1}>{t.title}</Text>
+              <Text style={{ fontFamily: F.regular, fontSize: 12.5, color: W.muted, marginTop: 2 }}>{t.orders} order{t.orders === 1 ? "" : "s"}</Text>
+            </View>
+            <Text style={{ fontFamily: F.bold, fontSize: 14, color: W.green }}>{compactKwacha(t.sales)}</Text>
+          </View>
+        )) : <Text style={{ fontFamily: F.regular, fontSize: 14, color: W.faint, textAlign: "center", paddingVertical: 28 }}>Nothing to show for this period yet.</Text>}
+      </WCard>
+    </SellerPage>
   );
 }

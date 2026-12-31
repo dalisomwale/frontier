@@ -1,21 +1,21 @@
 // One pickup point, added or changed: the main one (id "main"), a new store
 // branch ("new") or a branch (its id). Where customers and transport
-// providers collect the goods. On phones the map fills the screen and the
-// details sit in a sheet at the bottom (Seller 17); the web build keeps a
-// plain form.
+// providers collect the goods. Laid out as on the website: the path
+// Pickup Points / Add Pickup Point, then one card with the location (search,
+// My location, the map), the district and the plot or street, and
+// Cancel / Save Pickup Point at the bottom.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { StyleSheet, Text } from "react-native";
+import { View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { api, ApiError } from "@/lib/api";
 import { loadSellerPoints, noteAdded } from "@/lib/pickups";
 import { useSession } from "@/lib/session";
 import { zambia } from "@/shared";
-import { Button, ErrorNote, Field, Screen, Small } from "@/ui/kit";
-import MapSheet, { HAS_MAP } from "@/ui/MapSheet";
+import { ErrorNote } from "@/ui/kit";
 import PointPicker from "@/ui/PointPicker";
 import { Point } from "@/ui/place";
 import Select from "@/ui/Select";
-import { C, F, S } from "@/ui/theme";
+import { GoldButton, OutlineButton, SellerPage, WCard, WField, WLabel, WNote, webBox } from "@/features/seller/kit";
 
 export default function Pickup() {
   const { id: rawId } = useLocalSearchParams<{ id?: string }>();
@@ -30,7 +30,6 @@ export default function Pickup() {
   const [province, setProvince] = useState<string>(isMain ? me.province || "" : "");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
-  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const near = [district, province || me.province].filter(Boolean).join(", ");
 
@@ -91,38 +90,31 @@ export default function Pickup() {
     ? zambia.list(me.province || "").map((d: string) => ({ value: d, label: d }))
     : Object.entries(zambia.DISTRICTS as Record<string, string[]>).flatMap(([prov, list]) => list.map((d) => ({ value: d, label: d, hint: `${prov} Province` })))), [isMain, me.province]);
   const pickDistrict = (d: string) => { setDistrict(d); if (!isMain) setProvince(zambia.provinceOf(d) || ""); };
-  const districtSelect = (
-    <Select label="District" placeholder="Choose" title="District" value={district} error={errors.pickup_district} options={districts} onChange={pickDistrict} />
-  );
   const heading = isNew ? "Add Pickup Point" : "Edit Pickup Point";
 
-  if (!HAS_MAP) {
-    return (
-      <Screen back="back" title={heading} subtitle="Where customers and transport providers collect from you" footer={<Button title="Save Pickup Point" onPress={save} loading={busy} />}>
-        {message ? <ErrorNote message={message} /> : null}
-        {districtSelect}
-        <Field label="Plot no., street or directions" placeholder="e.g. Plot 1234, Great East Rd" value={address} onChangeText={type} error={errors.pickup_address} />
-        <PointPicker value={point} onChange={(p) => setPoint(p)} near={near} error={errors.pickup_point} />
-      </Screen>
-    );
-  }
-
-  const hint = errors.pickup_point || note || (point ? "Drag the pin to your exact gate" : "Tap My location, search, or tap the map");
   return (
-    <MapSheet point={point} onPoint={(p) => { setNote(""); setPoint(p); }} onPlace={(p, label) => { setNote(""); if (!typed.current) setAddress(label); setPoint(p); }}
-      onNote={setNote} near={near} sheetHeight={320}>
-      <Text style={st.kicker}>{heading}</Text>
-      <Text style={st.place} numberOfLines={1}>{[district || "Choose a district", province || (isMain ? me.province : "")].filter(Boolean).join(", ")}</Text>
-      <Small style={[{ marginBottom: S.md }, (errors.pickup_point || note) ? { color: C.redText } : null]}>{hint}</Small>
+    <SellerPage
+      title={heading}
+      crumbs={[{ label: "Pickup Points", onPress: () => router.back() }, { label: heading }]}
+      footer={
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          <OutlineButton title="Cancel" onPress={() => router.back()} style={{ flex: 1 }} />
+          <GoldButton title="Save Pickup Point" onPress={save} loading={busy} style={{ flex: 1.3 }} />
+        </View>
+      }
+    >
       {message ? <ErrorNote message={message} /> : null}
-      {districtSelect}
-      <Field label="Plot no., street or directions" placeholder="e.g. Plot 1234, Great East Rd" value={address} onChangeText={type} error={errors.pickup_address} />
-      <Button title="Save Pickup Point" onPress={save} loading={busy} />
-    </MapSheet>
+      <WCard>
+        <WLabel label="Location" required />
+        <PointPicker value={point} onChange={(p, label) => { if (label && !typed.current) setAddress(label); setPoint(p); }} near={near} error={errors.pickup_point} />
+        <WNote help={'Search the place, or tap "My location" when you\'re at the branch.'} />
+        <View style={{ marginTop: 14, marginBottom: 14 }}>
+          <WLabel label="District" required />
+          <Select boxStyle={webBox(errors.pickup_district)} placeholder="Choose..." title="District" value={district} options={districts} onChange={pickDistrict} />
+          <WNote help={isMain && me.province ? `${me.province} Province` : undefined} error={errors.pickup_district} />
+        </View>
+        <WField label="Plot no., street or directions" required placeholder="e.g. Plot 1234, Great East Rd" value={address} onChangeText={type} error={errors.pickup_address} box={{ marginBottom: 0 }} />
+      </WCard>
+    </SellerPage>
   );
 }
-
-const st = StyleSheet.create({
-  kicker: { fontFamily: F.semibold, fontSize: 12.5, color: C.muted },
-  place: { fontFamily: F.bold, fontSize: 20, color: C.ink, marginTop: 2, marginBottom: 2 },
-});

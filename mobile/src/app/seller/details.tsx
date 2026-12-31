@@ -1,10 +1,15 @@
-// The seller's details: name, farm, WhatsApp number, email, province, town.
+// Edit Details, as on the website's Profile: the path Profile / Edit
+// Details, one card with the seller's name, farm, WhatsApp number, email,
+// province and town, and Cancel / Save Details.
 import { useState } from "react";
+import { View } from "react-native";
+import { router } from "expo-router";
 import { api, ApiError } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { PROVINCES } from "@/shared";
-import { Button, ErrorNote, Field, Note, Screen } from "@/ui/kit";
+import { ErrorNote, Note } from "@/ui/kit";
 import Select from "@/ui/Select";
+import { GoldButton, OutlineButton, SellerPage, WCard, WField, WLabel, WNote, webBox } from "@/features/seller/kit";
 
 export default function SellerDetails() {
   const { accounts, setAccount } = useSession();
@@ -35,15 +40,30 @@ export default function SellerDetails() {
   }
 
   return (
-    <Screen back="back" title="Your details" footer={<Button title="Save details" onPress={save} loading={busy} />}>
+    <SellerPage
+      title="Profile"
+      crumbs={[{ label: "Profile", onPress: () => router.back() }, { label: "Edit Details" }]}
+      footer={
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          <OutlineButton title="Cancel" onPress={() => router.back()} style={{ flex: 1 }} />
+          <GoldButton title="Save Details" onPress={save} loading={busy} style={{ flex: 1.3 }} />
+        </View>
+      }
+    >
       {message ? <ErrorNote message={message} /> : null}
       {done ? <Note tone="good">{done}</Note> : null}
-      <Field label="Your name" value={f.name} onChangeText={set("name")} error={errors.name} />
-      <Field label="Farm or business name" value={f.business_name} onChangeText={set("business_name")} error={errors.business_name} />
-      <Field label="WhatsApp number" value={f.phone} onChangeText={set("phone")} keyboardType="phone-pad" error={errors.phone} />
-      <Field label="Email" value={f.email} onChangeText={set("email")} keyboardType="email-address" autoCapitalize="none" error={errors.email} />
-      <Select label="Province" placeholder="Choose" title="Province" value={f.province} options={PROVINCES.map((p) => ({ value: p, label: p }))} onChange={set("province")} error={errors.province} />
-      <Field label="Town or farm location" value={f.address} onChangeText={set("address")} error={errors.address} />
-    </Screen>
+      <WCard title="Edit Details">
+        <WField label="Full name" required value={f.name} onChangeText={set("name")} maxLength={120} autoComplete="name" error={errors.name} />
+        <WField label="Farm or business name" value={f.business_name} onChangeText={set("business_name")} maxLength={150} error={errors.business_name} />
+        <WField label="WhatsApp Number" required value={f.phone} onChangeText={set("phone")} keyboardType="phone-pad" maxLength={30} autoComplete="tel" error={errors.phone} />
+        <WField label="Email" required value={f.email} onChangeText={set("email")} keyboardType="email-address" autoCapitalize="none" maxLength={255} autoComplete="email" error={errors.email} />
+        <View style={{ marginBottom: 14 }}>
+          <WLabel label="Province" required />
+          <Select boxStyle={webBox(errors.province)} placeholder="Select province" title="Province" value={f.province} options={PROVINCES.map((p) => ({ value: p, label: p }))} onChange={set("province")} />
+          <WNote error={errors.province} />
+        </View>
+        <WField label="Town / farm location" value={f.address} onChangeText={set("address")} maxLength={255} error={errors.address} box={{ marginBottom: 0 }} />
+      </WCard>
+    </SellerPage>
   );
 }
