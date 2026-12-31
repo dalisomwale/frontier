@@ -57,8 +57,31 @@ function fixSwapped(p) {
   return inZambia(swapped) ? swapped : p;
 }
 
-// Where a seller's goods are picked up. null when it hasn't been set.
-async function pickupFor(sellerId, settings, conn = pool) {
+// One journey per pickup point: the seller and their store branch (0: main).
+const journeyKey = (g) => `${Number(g.seller_id || 0)}:${g.seller_id ? Number(g.pickup_id || 0) : 0}`;
+
+// Where a seller's goods are picked up: one of their store branches when
+// pickupId is given (and still theirs), else their main pickup point.
+// null when it hasn't been set.
+async function pickupFor(sellerId, settings, conn = pool, pickupId = null) {
+  if (sellerId && pickupId) {
+    const [[b]] = await conn.query(
+      `SELECT sp.name AS branch, sp.address, sp.district, sp.province, sp.lat, sp.lng, s.name, s.business_name, s.phone
+       FROM seller_pickups sp JOIN sellers s ON s.id = sp.seller_id WHERE sp.id = ? AND sp.seller_id = ?`,
+      [pickupId, sellerId],
+    );
+    const p = b && fixSwapped(core.point(b.lat, b.lng));
+    if (p) {
+      return {
+        label: `${b.business_name ? `${b.business_name} (${b.name})` : b.name} - ${b.branch}`,
+        address: b.address || null,
+        district: b.district || null,
+        province: b.province || null,
+        phone: b.phone || null,
+        ...p,
+      };
+    }
+  }
   if (!sellerId) {
     const fp = settings.frontier_pickup;
     const p = fixSwapped(core.point(fp.lat, fp.lng));
@@ -111,17 +134,18 @@ async function plan(items, dest, { checkProviders = true, size = null } = {}) {
   const { settings, bands } = base;
   const fit = await core.fitContext();
   const destPoint = { lat: Number(dest.lat), lng: Number(dest.lng) };
+  // One journey per pickup point (a seller's main one or a store branch).
   const bySeller = new Map();
   for (const it of items) {
-    const key = it.seller_id ? Number(it.seller_id) : 0;
-    if (!bySeller.has(key)) bySeller.set(key, { seller_id: key || null, seller_label: sellerLabelOf(it), items: [] });
+    const key = journeyKey(it);
+    if (!bySeller.has(key)) bySeller.set(key, { seller_id: it.seller_id ? Number(it.seller_id) : null, pickup_id: it.seller_id && it.pickup_id ? Number(it.pickup_id) : null, seller_label: sellerLabelOf(it), items: [] });
     bySeller.get(key).items.push(it);
   }
   const groups = [];
   for (const g of bySeller.values()) {
     const out = { ...g, pickup: null, distance_km: null, duration_min: null, geometry: null, routing_provider: null, band: null, fee: null, commission: null, earning: null, load: core.loadOf(g.items), cargo_summary: "", providers: null, problem: null };
     groups.push(out);
-    out.pickup = await pickupFor(g.seller_id, settings);
+    out.pickup = await pickupFor(g.seller_id, settings, pool, g.pickup_id);
     if (!out.pickup) {
       out.problem = g.seller_id
         ? `${g.seller_label} hasn't set a pickup point for transport yet.`
@@ -297,4 +321,4 @@ function publicPlan(p) {
   };
 }
 
-module.exports = { cleanDestination, pickupFor, plan, publicPlan, unavailableReason, inZambia };
+module.exports = { cleanDestination, pickupFor, journeyKey, plan, publicPlan, unavailableReason, inZambia };

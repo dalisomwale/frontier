@@ -116,7 +116,7 @@ function renderLivestockCard(item, options = {}) {
           <a href="${listingUrl(item.id)}" class="lv-card-link">${escapeHtml(item.title)}</a>
         </h3>
         <div class="flex items-center justify-between gap-2 min-w-0 text-[11px] sm:text-xs text-gray-500 mb-1.5">
-          <span class="flex items-center gap-1 min-w-0"><span class="meta-icon">${uiIcon("location")}</span><span class="truncate">${escapeHtml(item.location)}</span></span>
+          <span class="flex items-center gap-1 min-w-0"><span class="meta-icon">${uiIcon("location")}</span><span class="truncate">${escapeHtml(typeof sfPickupText === "function" ? sfPickupText(item) : (item.pickup ? item.pickup.label : item.location))}</span></span>
           ${typeLine}
         </div>
         ${cardPrice(item)}

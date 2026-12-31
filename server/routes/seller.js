@@ -19,6 +19,7 @@ const handover = require("../lib/handover");
 const { uploadTransportPhotos } = require("../middleware/upload");
 const transportCore = require("../lib/transport/core");
 const { readPickup, placeOf } = require("../lib/transport/pickup");
+const pickups = require("../lib/pickups");
 const transport = require("../lib/transport/bookings");
 const transportViews = require("../lib/transport/views");
 const { businessReport } = require("./admin/analytics");
@@ -35,7 +36,7 @@ const REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
 const RESET_HOURS = 24;
 
 const SELLER_FIELDS = `id, name, business_name, phone, email, province, address, status,
-  account_status, account_note, approved_at, created_at, pickup_district, pickup_address, pickup_lat, pickup_lng`;
+  account_status, account_note, approved_at, created_at, pickup_name, pickup_district, pickup_address, pickup_lat, pickup_lng`;
 
 // ---------------------------------------------------------------------------
 // Middleware
@@ -528,8 +529,18 @@ router.get("/taxonomy", requireSeller, async (req, res, next) => {
 
 // Sellers cannot set the status, verification or seller themselves.
 function listingBody(body) {
-  const { status, verification, seller_id: sellerId, ...rest } = body;
+  const { status, verification, seller_id: sellerId, pickup_id: pickupId, ...rest } = body;
   return rest;
+}
+
+// The pickup point chosen on the form (one of the seller's), and the province
+// it is in, which becomes the listing's location. Older forms (and the app
+// before pickup points) still send a province and no pickup point.
+async function withPickup(req, conn) {
+  const pick = await pickups.chosenPickup(req.body, req.seller.id, conn);
+  const body = listingBody(req.body);
+  if (pick.given) body.location = pick.province || req.seller.province || body.location;
+  return { body, pick };
 }
 
 async function ownListing(conn, id, sellerId) {
@@ -551,7 +562,7 @@ router.get("/listings", requireSeller, async (req, res, next) => {
   try {
     const [rows] = await pool.query(
       `SELECT l.id, l.title, l.status, l.review_status, l.review_note, l.verification, l.published_at, l.submitted_at,
-         l.location, l.livestock_type, l.quantity, l.price, l.price_unit, l.price_negotiable, l.created_at, l.updated_at,
+         l.location, l.pickup_id, l.livestock_type, l.quantity, l.price, l.price_unit, l.price_negotiable, l.created_at, l.updated_at,
          a.name AS animal_name, a.kind AS animal_kind, c.name AS category_name, b.name AS breed_name,
          (SELECT li.thumb_path FROM livestock_images li WHERE li.livestock_id = l.id
             ORDER BY li.sort_order, li.id LIMIT 1) AS thumb_path
@@ -614,7 +625,8 @@ function listingNotice(seller, listing, edited, listingId) {
 router.post("/listings", requireSeller, requireApproved, uploadImages, async (req, res, next) => {
   const conn = await pool.getConnection();
   try {
-    const p = await helpers.payload(listingBody(req.body), { required: true });
+    const { body, pick } = await withPickup(req, conn);
+    const p = await helpers.payload(body, { required: true });
     if (!req.files || !req.files.length) {
       throw validationError({ images: "Please add at least one photo of the animals." });
     }
@@ -622,10 +634,10 @@ router.post("/listings", requireSeller, requireApproved, uploadImages, async (re
     const [result] = await conn.query(
       `INSERT INTO livestock
          (title, category_id, breed_id, livestock_type, quantity, price, price_unit, price_negotiable,
-          age_months, location, description, status, verification, seller_id, review_status, submitted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unpublished', 'unverified', ?, 'pending', NOW())`,
+          age_months, location, description, status, verification, seller_id, pickup_id, review_status, submitted_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unpublished', 'unverified', ?, ?, 'pending', NOW())`,
       [p.title, p.category_id, p.breed_id, p.livestock_type, p.quantity, p.price, p.price_unit, p.price_negotiable,
-        p.age_months, p.location, p.description, req.seller.id],
+        p.age_months, p.location, p.description, req.seller.id, pick.given ? pick.pickup_id : null],
     );
     await helpers.saveWeight(conn, result.insertId, p);
     await helpers.storeImages(conn, result.insertId, req.files);
@@ -649,7 +661,8 @@ router.put("/listings/:id", requireSeller, requireApproved, uploadImages, async 
     const before = await ownListing(conn, id, req.seller.id);
     // The seller changes anything, price and quantity too, live or not:
     // no approval needed once the listing has been approved.
-    const p = await helpers.payload(listingBody(req.body), { required: true });
+    const { body, pick } = await withPickup(req, conn);
+    const p = await helpers.payload(body, { required: true });
     const photoChanges = helpers.parsePhotoChanges(req.body);
 
     // Approved listings are saved straight away, staying live or hidden as
@@ -663,12 +676,14 @@ router.put("/listings/:id", requireSeller, requireApproved, uploadImages, async 
          status = IF(?, status, 'unpublished'), published_at = IF(?, published_at, NULL),
          review_status = IF(?, review_status, 'pending'), review_note = IF(?, review_note, NULL),
          submitted_at = IF(?, submitted_at, NOW()),
-         price = IF(?, ?, price), price_unit = IF(?, ?, price_unit), price_negotiable = IF(?, ?, price_negotiable)
+         price = IF(?, ?, price), price_unit = IF(?, ?, price_unit), price_negotiable = IF(?, ?, price_negotiable),
+         pickup_id = IF(?, ?, pickup_id)
        WHERE id = ? AND seller_id = ?`,
       [p.title, p.category_id, p.breed_id, p.livestock_type, p.quantity, p.age_months,
         p.location, p.description,
         direct, direct, direct, direct, direct,
         p.price_given ? 1 : 0, p.price, p.price_given ? 1 : 0, p.price_unit, p.price_given ? 1 : 0, p.price_negotiable,
+        pick.given ? 1 : 0, pick.given ? pick.pickup_id : null,
         id, req.seller.id],
     );
     await helpers.saveWeight(conn, id, p);
@@ -941,9 +956,91 @@ router.put("/me/pickup", requireSeller, async (req, res, next) => {
       if (place.district && (!req.seller.province || place.province === req.seller.province)) req.body.pickup_district = place.district;
     }
     const { errors, pickup } = readPickup(req.body, req.seller.province, { required: true, anyDistrict: Boolean(pin) });
+    // A name customers see, e.g. "Lusaka Main Store" (optional; else the town).
+    const named = "pickup_name" in req.body ? pickups.readName(req.body.pickup_name, { required: false }) : null;
+    if (named && named.error) errors.pickup_name = named.error;
     if (Object.keys(errors).length) throw validationError(errors);
-    await pool.query("UPDATE sellers SET pickup_district = ?, pickup_address = ?, pickup_lat = ?, pickup_lng = ? WHERE id = ?", [pickup.district, pickup.address, pickup.lat, pickup.lng, req.seller.id]);
+    await pool.query(
+      `UPDATE sellers SET pickup_district = ?, pickup_address = ?, pickup_lat = ?, pickup_lng = ?${named ? ", pickup_name = ?" : ""} WHERE id = ?`,
+      [pickup.district, pickup.address, pickup.lat, pickup.lng, ...(named ? [named.name] : []), req.seller.id],
+    );
     res.json({ success: true, message: "Pickup point saved. Customers can now choose transport for your listings.", data: await loadSeller(req.seller.id) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// All the seller's pickup points: the main one, then the store branches.
+router.get("/me/pickups", requireSeller, async (req, res, next) => {
+  try {
+    res.json({ success: true, data: await pickups.sellerPoints(req.seller.id) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// A branch from the form: name, map pin and address (the district comes
+// from the map; branches can be in any province).
+async function readBranch(body) {
+  const pin = transportCore.point(body.pickup_lat, body.pickup_lng);
+  let place = null;
+  if (pin) {
+    place = await placeOf(pin);
+    if (!body.pickup_district && place.district) body.pickup_district = place.district;
+  }
+  const { errors, pickup } = readPickup(body, null, { required: true, anyDistrict: true });
+  const named = pickups.readName(body.pickup_name || body.name);
+  if (named.error) errors.pickup_name = named.error;
+  if (Object.keys(errors).length) throw validationError(errors);
+  return { ...pickup, name: named.name, province: pickups.provinceOf(pickup.district, place && place.province) };
+}
+const MAX_BRANCHES = 50;
+
+router.post("/me/pickups", requireSeller, async (req, res, next) => {
+  try {
+    const [[{ n }]] = await pool.query("SELECT COUNT(*) AS n FROM seller_pickups WHERE seller_id = ?", [req.seller.id]);
+    if (Number(n) >= MAX_BRANCHES) throw validationError({ pickup_name: `You can have up to ${MAX_BRANCHES} pickup points.` });
+    const b = await readBranch(req.body);
+    const [r] = await pool.query(
+      "INSERT INTO seller_pickups (seller_id, name, district, province, address, lat, lng) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      [req.seller.id, b.name, b.district, b.province, b.address, b.lat, b.lng],
+    );
+    res.status(201).json({ success: true, message: "Pickup point added.", id: r.insertId, data: await pickups.sellerPoints(req.seller.id) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.put("/me/pickups/:id", requireSeller, async (req, res, next) => {
+  try {
+    const id = positiveInt(req.params.id);
+    const [[own]] = await pool.query("SELECT id FROM seller_pickups WHERE id = ? AND seller_id = ?", [id || 0, req.seller.id]);
+    if (!own) throw notFound("Pickup point not found.");
+    const b = await readBranch(req.body);
+    await pool.query(
+      "UPDATE seller_pickups SET name = ?, district = ?, province = ?, address = ?, lat = ?, lng = ? WHERE id = ?",
+      [b.name, b.district, b.province, b.address, b.lat, b.lng, id],
+    );
+    // Its listings show under the province it is in now.
+    if (b.province) await pool.query("UPDATE livestock SET location = ? WHERE pickup_id = ? AND seller_id = ?", [b.province, id, req.seller.id]);
+    res.json({ success: true, message: "Pickup point saved.", data: await pickups.sellerPoints(req.seller.id) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Only once no listing is collected from it (they are moved first).
+router.delete("/me/pickups/:id", requireSeller, async (req, res, next) => {
+  try {
+    const id = positiveInt(req.params.id);
+    const [[own]] = await pool.query("SELECT id, name FROM seller_pickups WHERE id = ? AND seller_id = ?", [id || 0, req.seller.id]);
+    if (!own) throw notFound("Pickup point not found.");
+    const [[{ n }]] = await pool.query("SELECT COUNT(*) AS n FROM livestock WHERE pickup_id = ?", [id]);
+    if (Number(n)) {
+      throw new HttpError(409, `${n} listing${Number(n) === 1 ? " is" : "s are"} collected from ${own.name}. Choose another pickup point for ${Number(n) === 1 ? "it" : "them"} first.`);
+    }
+    await pool.query("DELETE FROM seller_pickups WHERE id = ? AND seller_id = ?", [id, req.seller.id]);
+    res.json({ success: true, message: "Pickup point removed.", data: await pickups.sellerPoints(req.seller.id) });
   } catch (error) {
     next(error);
   }

@@ -477,7 +477,7 @@ const LATE_TABLES = ["seller_password_resets", "seller_sessions", "seller_notifi
   "transport_vehicles", "transport_vehicle_types", "transport_vehicle_cargo", "transport_vehicle_files", "transport_drivers", "transport_driver_declines", "transport_price_bands", "transport_settings", "transport_bookings",
   "transport_booking_orders", "transport_offers", "transport_quantities", "transport_submissions", "transport_photos", "transport_disputes",
   "transport_events", "transport_locations", "transport_ratings", "platform_ratings",
-  "newsletter_subscribers", "newsletter_campaigns", "newsletter_sends", "seller_reviews", "push_devices", "request_once", "suppliers"];
+  "newsletter_subscribers", "newsletter_campaigns", "newsletter_sends", "seller_reviews", "push_devices", "request_once", "suppliers", "seller_pickups"];
 // Columns added by later updates, added at startup when missing.
 const LATE_COLUMNS = [
   ["livestock", "price", "DECIMAL(12,2) NULL AFTER quantity"],
@@ -530,6 +530,8 @@ const LATE_COLUMNS = [
   ["sellers", "pickup_lng", "DECIMAL(9,6) NULL AFTER pickup_lat"],
   ["sellers", "supplier_slug", "VARCHAR(40) NULL AFTER notes, ADD INDEX idx_sellers_supplier (supplier_slug)"],
   ["livestock", "supplier_slug", "VARCHAR(40) NULL AFTER seller_id, ADD INDEX idx_livestock_supplier (supplier_slug)"],
+  ["sellers", "pickup_name", "VARCHAR(80) NULL AFTER address"],
+  ["livestock", "pickup_id", "INT UNSIGNED NULL AFTER seller_id, ADD INDEX idx_livestock_pickup (pickup_id)"],
   ["orders", "transport_booking_id", "INT UNSIGNED NULL AFTER seller_paid_ref, ADD INDEX idx_orders_transport (transport_booking_id)"],
   ["checkouts", "delivery_option", "ENUM('collect', 'transport') NOT NULL DEFAULT 'collect' AFTER total"],
   ["checkouts", "transport_total", "DECIMAL(12,2) NOT NULL DEFAULT 0 AFTER delivery_option"],

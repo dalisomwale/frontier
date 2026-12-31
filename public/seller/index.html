@@ -126,14 +126,16 @@
         </div>
 
         <div id="pf-pickup" class="pf-card">
-          <div class="pf-card-head"><h2>Pickup Point For Transport</h2><p>Where approved transport providers collect your goods when a customer chooses delivery. Customers can only choose transport for your listings once this is set.</p></div>
+          <div class="pf-card-head"><h2>Pickup Points</h2><p>Where customers and transport providers collect your goods: your main pickup point and any store branches. Each listing says which one it is collected from. Customers see the name and town, never the address.</p></div>
           <div data-pickup-view></div>
           <form data-pickup-form novalidate hidden>
             <div data-alert class="hidden alert text-sm mb-4" role="alert"></div>
+            <h3 class="pk-form-title" data-pickup-title>Pickup point</h3>
+            <div data-pickup-name class="mb-4"></div>
             <!-- As in the app: search or pin; the district comes from the pin. -->
-            <p class="field-label">Pickup point</p>
+            <p class="field-label">Location</p>
             <div class="su-place" data-pickup-box></div>
-            <p class="text-sm text-gray-600 mt-2 mb-3">Search your farm, or tap the map at your farm gate.</p>
+            <p class="text-sm text-gray-600 mt-2 mb-3">Search the place, or tap the map at the gate.</p>
             <div data-pickup-where></div>
             <p class="field-error hidden" data-error-for="pickup_district"></p>
             <p class="field-error hidden" data-error-for="pickup_address"></p>
@@ -250,9 +252,16 @@
         } catch (error) {
           return showNotification(error.message, "error");
         }
+        if (!pickupPoints.length) await loadPickupPoints();
         const view = openAdminView({ title: l.title, params: { id: l.id } });
         view.el.classList.add("listing-view");
         paintListing(view, l);
+      }
+
+      // The pickup point a listing is collected from (its province before pickup points).
+      function listingPickupLabel(l) {
+        const p = pickupPoints.find((x) => (l.pickup_id ? x.id === l.pickup_id : x.main));
+        return p && (p.set || !p.main) ? pickupOptionLabel(p) : l.location;
       }
 
       function paintListing(view, l) {
@@ -298,7 +307,7 @@
                 ${fact("Age", l.age_months ? `${l.age_months} months` : "")}
                 ${fact(weightFactLabel(l.animal_kind, l.price_unit) || "Weight", weightFactLabel(l.animal_kind, l.price_unit) && l.weight_min !== null && l.weight_min !== undefined ? weightLabel(l.weight_min, l.weight_max) : "")}
                 ${l.animal_kind === "equipment" ? fact("Condition", conditionLabel(l.item_condition) || "") : ""}
-                ${fact("Province", l.location)}
+                ${fact("Pickup point", listingPickupLabel(l))}
                 ${fact("Inquiries", l.inquiry_count)}
                 ${fact("Added", formatDateShort(l.created_at))}
               </dl>
@@ -443,8 +452,11 @@
         const removed = [];
         const animalId = item.animal_id ?? "";
         const live = item.status === "published";
-        await loadWeightRanges();
+        await Promise.all([loadWeightRanges(), loadPickupPoints()]);
         const weight = weightRangeOptions(item);
+        // Where it is collected: one of the seller's pickup points (main first).
+        const pickupOptions = pickupPoints.filter((p) => p.set || p.main).map((p) => ({ value: p.main ? "main" : String(p.id), label: p.main && !p.set ? "Main pickup point (not set yet)" : pickupOptionLabel(p) }));
+        const pickupValue = item.pickup_id ? String(item.pickup_id) : "main";
 
         const body = `
           ${id && !(item.review_status === "approved" && live) ? `<div class="alert alert-info text-sm mb-0">${item.review_status === "approved" ? "Changes you save are kept. Submit it for review to bring it back to the website." : item.review_status === "pending" ? "This listing is waiting for review. Saving updates what our team will review." : "Saving sends this listing to our team for review."}</div>` : ""}
@@ -460,9 +472,9 @@
             ${field({ name: "age_months", label: "Age (months)", type: "number", value: item.age_months, required: true, attrs: 'min="0" max="600" step="1" inputmode="numeric"' })}
             ${field({ name: "weight_range", label: "Weight per animal", value: weight.value, required: true, options: weight.options, attrs: `data-initial="${escapeHtml(weight.value)}" data-initial-animal="${escapeHtml(String(animalId))}"` })}
             ${field({ name: "item_condition", label: "Condition", value: item.item_condition || "", options: [{ value: "", label: "Choose" }, { value: "new", label: "New" }, { value: "used", label: "Used" }] })}
-            ${field({ name: "location", label: "Province", value: item.location || seller.province || "", required: true,
-                options: [{ value: "", label: "Select province" }, ...ZAMBIA_PROVINCES.map((p) => ({ value: p, label: p }))] })}
           </div>
+          ${field({ name: "pickup_id", label: "Pickup point", value: pickupValue, required: true, options: pickupOptions,
+              help: "Where customers and transport collect it. Add store branches in Profile > Pickup Points." })}
           ${priceFields(item, true)}
           ${field({ name: "description", label: "Description", type: "textarea", value: item.description, rows: 3,
               attrs: 'maxlength="5000"' })}
@@ -561,7 +573,7 @@
             if (!v.title.trim()) errors.title = "Title is required.";
             if (!v.animal_id) errors.animal_id = "Please choose a category.";
             if (!v.category_id) errors.category_id = "Please choose a production purpose.";
-            if (!v.location) errors.location = "Please choose a province.";
+            if (!v.pickup_id) errors.pickup_id = "Please choose the pickup point.";
             if (!v.weight_range && v.price_unit !== "tonne") errors.weight_range = "Please choose the weight.";
             if (form.dataset.listingKind === "equipment" && !v.item_condition) errors.item_condition = "Choose new or used.";
             if (countWords(v.description) > MAX_DESCRIPTION_WORDS) errors.description = `Description must be ${MAX_DESCRIPTION_WORDS} words or fewer.`;
@@ -573,7 +585,7 @@
             }
 
             const fd = new FormData();
-            for (const key of ["title", "animal_id", "category_id", "breed_id", "livestock_type", "quantity", "age_months", "weight_range", "item_condition", "location", "description"]) fd.append(key, v[key] ?? "");
+            for (const key of ["title", "animal_id", "category_id", "breed_id", "livestock_type", "quantity", "age_months", "weight_range", "item_condition", "pickup_id", "description"]) fd.append(key, v[key] ?? "");
             appendPriceFields(fd, form);
             fd.append("remove_image_ids", JSON.stringify(removed));
             fd.append("image_order", JSON.stringify(photos.filter((p) => p.id).map((p) => p.id)));
@@ -816,40 +828,97 @@
         document.querySelectorAll("[data-pf-cancel]").forEach((b) => b.addEventListener("click", () => showProfilePanel("view")));
       })();
 
-      // Pickup point: shown with a button to change it; the form has a map.
-      function renderPickup() {
+      // Pickup points: the main one (on the seller) and store branches. Each
+      // is shown with Edit (and Remove for branches); one form with a map
+      // adds or changes them.
+      let pickupPoints = [];
+      async function loadPickupPoints() {
+        try {
+          pickupPoints = (await sellerApi("/api/seller/me/pickups")).data;
+        } catch {
+          pickupPoints = [];
+        }
+        return pickupPoints;
+      }
+      const pickupName = (p) => p.name || (p.main ? "Main pickup point" : "Pickup point");
+      // What the listing form shows for a pickup point: "Chongwe Branch (Chongwe)".
+      const pickupOptionLabel = (p) => {
+        const town = p.district || p.province || "";
+        const name = p.name || (p.main ? "Main pickup point" : "Pickup point");
+        return town && !name.toLowerCase().includes(town.toLowerCase()) ? `${name} (${town})` : name;
+      };
+      async function renderPickup() {
         const view = document.querySelector("[data-pickup-view]");
-        const set = seller.pickup_lat !== null && seller.pickup_lat !== undefined;
-        view.innerHTML = set
-          ? `<dl class="pf-list"><div><dt>District</dt><dd>${escapeHtml(seller.pickup_district || "-")}</dd></div><div><dt>Address</dt><dd>${escapeHtml(seller.pickup_address || "-")}</dd></div><div><dt>Map point</dt><dd>${Number(seller.pickup_lat).toFixed(5)}, ${Number(seller.pickup_lng).toFixed(5)}</dd></div></dl>
-             <button type="button" class="pf-btn pf-btn-outline mt-3" data-pickup-edit>Change Pickup Point</button>`
-          : `<p class="tr-warn-box">No pickup point yet: customers can't choose transport for your listings.</p><button type="button" class="pf-btn pf-btn-primary mt-3" data-pickup-edit>Set Pickup Point</button>`;
-        view.querySelector("[data-pickup-edit]").addEventListener("click", openPickupForm);
+        await loadPickupPoints();
+        const main = pickupPoints.find((p) => p.main);
+        const row = (p) => `<li class="pk-item">
+            <span class="pk-icon">${uiIcon("location")}</span>
+            <div class="pk-body">
+              <p class="pk-name">${escapeHtml(pickupName(p))}${p.main ? ' <span class="pk-tag">Main</span>' : ""}</p>
+              <p class="pk-meta">${escapeHtml([p.district, p.province ? `${p.province} Province` : null].filter(Boolean).join(", ") || "-")}</p>
+              <p class="pk-meta">${escapeHtml(p.address || "")}</p>
+              <p class="pk-meta">${p.listing_count} listing${p.listing_count === 1 ? "" : "s"}</p>
+            </div>
+            <div class="pk-actions">
+              <button type="button" class="pf-btn pf-btn-outline pk-btn" data-pickup-edit="${p.main ? "main" : p.id}">Edit</button>
+              ${p.main ? "" : `<button type="button" class="pf-btn pf-btn-outline pk-btn pk-remove" data-pickup-remove="${p.id}">Remove</button>`}
+            </div>
+          </li>`;
+        view.innerHTML = main && main.set
+          ? `<ul class="pk-list">${pickupPoints.map(row).join("")}</ul>
+             <button type="button" class="pf-btn pf-btn-primary mt-3" data-pickup-add>Add Pickup Point</button>`
+          : `<p class="tr-warn-box">No pickup point yet: customers can't choose transport for your listings.</p><button type="button" class="pf-btn pf-btn-primary mt-3" data-pickup-edit="main">Set Pickup Point</button>`;
+        view.querySelectorAll("[data-pickup-edit]").forEach((b) => b.addEventListener("click", () => openPickupForm(b.dataset.pickupEdit)));
+        view.querySelector("[data-pickup-add]")?.addEventListener("click", () => openPickupForm("new"));
+        view.querySelectorAll("[data-pickup-remove]").forEach((b) => b.addEventListener("click", () => removePickup(Number(b.dataset.pickupRemove))));
+      }
+      async function removePickup(id) {
+        const p = pickupPoints.find((x) => x.id === id);
+        if (!p) return;
+        if (p.listing_count) {
+          return showNotification(`${p.listing_count} listing${p.listing_count === 1 ? " is" : "s are"} collected from ${p.name}. Choose another pickup point for ${p.listing_count === 1 ? "it" : "them"} first.`, "warning");
+        }
+        const ok = await confirmAction({ title: `Remove ${p.name}?`, message: "It won't be offered for your listings any more.", confirmText: "Remove", variant: "danger" });
+        if (!ok) return;
+        try {
+          const res = await sellerApi(`/api/seller/me/pickups/${id}`, { method: "DELETE" });
+          showNotification(res.message, "success");
+          renderPickup();
+        } catch (error) {
+          showNotification(error.message, "error");
+        }
       }
       let pickupWhere = null;
+      let pickupEditing = "main";
       const paintPickupBox = (label) => {
         const box = document.querySelector("[data-pickup-box]");
         box.classList.toggle("is-set", Boolean(label));
         box.innerHTML = `${uiIcon("location")}<span>${label ? escapeHtml(label) : "Search below or tap the map"}</span>`;
       };
-      async function openPickupForm() {
+      // which: "main", "new" or a branch's id.
+      async function openPickupForm(which) {
         const form = document.querySelector("[data-pickup-form]");
+        pickupEditing = which;
+        const p = which === "new" ? null : which === "main" ? pickupPoints.find((x) => x.main) || {} : pickupPoints.find((x) => String(x.id) === String(which)) || {};
+        const isMain = which === "main";
+        form.querySelector("[data-pickup-title]").textContent = which === "new" ? "Add a pickup point" : isMain ? "Main pickup point" : `Edit ${p.name || "pickup point"}`;
+        form.querySelector("[data-pickup-name]").innerHTML = field({
+          name: "pickup_name", label: "Name customers see", value: (p && p.name) || "", required: !isMain,
+          placeholder: isMain ? "e.g. Lusaka Main Store (optional)" : "e.g. Chongwe Branch",
+          help: isMain ? "Left empty, customers see the town." : "", attrs: 'maxlength="80"',
+        });
         document.querySelector("[data-pickup-view]").hidden = true;
         form.hidden = false;
         showFieldErrors(form, {});
-        if (pickupWhere && pickupWhere !== "loading") {
-          if (pickupWhere.map) setTimeout(() => pickupWhere.map.invalidateSize(), 50);
-          return;
-        }
-        if (pickupWhere) return;
-        paintPickupBox(seller.pickup_address || "");
+        paintPickupBox((p && p.address) || "");
         pickupWhere = "loading";
         pickupWhere = await trWhere(form.querySelector("[data-pickup-where]"), {
-          kind: "pickup", label: "Pickup point", placeholder: "Search your farm or area",
-          lat: seller.pickup_lat, lng: seller.pickup_lng, name: seller.pickup_address || "",
-          province: seller.province, district: seller.pickup_district,
+          kind: "pickup", label: "Pickup point", placeholder: "Search the place or area",
+          lat: p && p.lat, lng: p && p.lng, name: (p && p.address) || "",
+          province: isMain ? seller.province : (p && p.province) || seller.province, district: p && p.district,
           onChange: (st) => { paintPickupBox(st.busy ? "" : st.label); form.querySelector('[data-error-for="pickup_point"]').classList.add("hidden"); },
         });
+        form.scrollIntoView({ behavior: "smooth", block: "start" });
       }
       (() => {
         const form = document.querySelector("[data-pickup-form]");
@@ -857,15 +926,18 @@
         form.addEventListener("submit", async (e) => {
           e.preventDefault();
           const st = pickupWhere && pickupWhere.state ? pickupWhere.state() : null;
+          const name = form.elements.pickup_name.value.trim();
+          if (pickupEditing !== "main" && name.length < 2) return showFieldErrors(form, { errors: { pickup_name: "Please give this pickup point a name, e.g. Chongwe Branch." } });
           // The district may stay unknown: the server finds it from the pin.
-          const problem = !st ? "Search your farm or tap the map." : st.point && !st.busy ? "" : pickupWhere.problem();
+          const problem = !st ? "Search the place or tap the map." : st.point && !st.busy ? "" : pickupWhere.problem();
           if (problem) return showFieldErrors(form, { errors: { pickup_point: problem } });
           const p = st.point;
+          const body = { pickup_name: name, pickup_district: st.district || "", pickup_address: st.label, pickup_lat: p.lat, pickup_lng: p.lng };
+          const [url, method] = pickupEditing === "main" ? ["/api/seller/me/pickup", "PUT"]
+            : pickupEditing === "new" ? ["/api/seller/me/pickups", "POST"] : [`/api/seller/me/pickups/${pickupEditing}`, "PUT"];
           try {
-            const res = await withBusy(form.querySelector("button[type=submit]"), "Saving…", () => sellerApi("/api/seller/me/pickup", {
-              method: "PUT", body: { pickup_district: st.district || "", pickup_address: st.label, pickup_lat: p.lat, pickup_lng: p.lng },
-            }));
-            seller = res.data;
+            const res = await withBusy(form.querySelector("button[type=submit]"), "Saving…", () => sellerApi(url, { method, body }));
+            if (pickupEditing === "main") seller = res.data;
             showNotification(res.message, "success");
             form.hidden = true;
             document.querySelector("[data-pickup-view]").hidden = false;

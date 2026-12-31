@@ -118,12 +118,7 @@
           </div>
           <div class="lv-bar mt-5">
             <div id="type-filters" class="lv-types" role="group" aria-label="Livestock type"></div>
-            <div class="lv-prov" id="province-filter">
-              <button type="button" id="province-btn" class="lv-prov-btn" aria-haspopup="true" aria-expanded="false" aria-label="Filter by province">
-                <span class="lv-prov-icon" data-icon="filter"></span><span class="lv-prov-text" id="province-text">Province</span><span class="lv-prov-dot" id="province-dot" hidden></span>
-              </button>
-              <div id="province-pop" class="lv-prov-pop" hidden></div>
-            </div>
+            <div class="lv-prov" id="pickup-filter"></div>
           </div>
 
           <div class="flex items-center justify-between gap-3 mt-6 mb-5">
@@ -253,7 +248,7 @@
 
       // Farm Supplies on the home page, like Browse Livestock: a row of the
       // supply types (those with something listed; all of them while nothing
-      // is) and a province filter over the newest products.
+      // is) and a pickup point filter over the newest products.
       async function loadFeedTypes() {
         try {
           feedTypes = (await apiRequest("/api/animals?kind=supplies")).data;
@@ -265,16 +260,17 @@
         sfFilterBar(document.getElementById("feed-bar"), {
           label: "Farm supply type",
           options: [["", "All"], ...(listed.length ? listed : feedTypes).map((t) => [String(t.id), t.name])],
+          query: (value) => new URLSearchParams(value ? { animal_id: value } : { kind: "supplies" }),
           onChange: loadSupplyProducts,
         });
-        loadSupplyProducts({ value: "", province: "" });
+        loadSupplyProducts({ value: "", pickup: "" });
         sfOnPageSizeChange(() => loadSupplyProducts({ ...supplyFilter, page: 1 }));
       }
 
-      // The supplies shown (type and province) and their page, 5 rows a page.
-      let supplyFilter = { value: "", province: "" };
-      async function loadSupplyProducts({ value, province, page = 1 }) {
-        supplyFilter = { value, province };
+      // The supplies shown (type and pickup point) and their page, 5 rows a page.
+      let supplyFilter = { value: "", pickup: "" };
+      async function loadSupplyProducts({ value, pickup, page = 1 }) {
+        supplyFilter = { value, pickup };
         const grid = document.getElementById("feed-products");
         const pages = document.getElementById("feed-pages");
         const type = feedTypes.find((t) => String(t.id) === value);
@@ -283,13 +279,13 @@
         const params = new URLSearchParams(type ? { animal_id: type.id } : { kind: "supplies" });
         params.set("page", page);
         params.set("limit", sfPageSize());
-        if (province) params.set("location", province);
+        sfApplyPickup(params, pickup);
         try {
           const res = await apiRequest(`/api/livestock?${params}`);
-          if (!res.data.length && page > 1) return loadSupplyProducts({ value, province });
+          if (!res.data.length && page > 1) return loadSupplyProducts({ value, pickup });
           grid.innerHTML = res.data.length
             ? res.data.map(sfProductCard).join("")
-            : `<p class="sf-empty">${province ? `Nothing listed in ${escapeHtml(province)} yet.` : "Nothing listed here yet. Please check back soon."}</p>`;
+            : `<p class="sf-empty">${pickup && pickup !== "near" ? "Nothing to collect from this pickup point yet." : "Nothing listed here yet. Please check back soon."}</p>`;
           sfBindProducts(grid, res.data);
           sfPager(pages, {
             current: res.pagination.current,
@@ -297,7 +293,7 @@
             label: "Farm supplies pages",
             onPage: (next) => {
               document.getElementById("feed").scrollIntoView({ behavior: "smooth" });
-              loadSupplyProducts({ value, province, page: next });
+              loadSupplyProducts({ value, pickup, page: next });
             },
           });
         } catch (error) {
@@ -484,7 +480,7 @@
       }
 
       // Browse Livestock: one row of livestock types (swipeable on phones)
-      // and a province filter on the right. They drive the listings below.
+      // and a pickup point filter on the right. They drive the listings below.
       function renderTypeFilters() {
         const box = document.getElementById("type-filters");
         const current = els.animal.value || "";
@@ -493,21 +489,26 @@
           .join("");
       }
 
-      function renderProvinceFilter() {
-        const current = els.location.value || "";
-        document.getElementById("province-text").textContent = current || "Province";
-        document.getElementById("province-dot").hidden = !current;
-        document.getElementById("province-btn").classList.toggle("has-value", Boolean(current));
-        const check = `<span class="lv-prov-check">${uiIcon("check")}</span>`;
-        document.getElementById("province-pop").innerHTML = `<p class="lv-prov-title">Province</p>` +
-          [{ value: "", label: "All provinces" }, ...ZAMBIA_PROVINCES.map((p) => ({ value: p, label: p }))]
-            .map((o) => `<button type="button" class="lv-prov-item ${o.value === current ? "is-active" : ""}" data-province-pick="${escapeHtml(o.value)}">${escapeHtml(o.label)}${o.value === current ? check : ""}</button>`)
-            .join("");
+      // Pickup point (and Near me) on the right of the type row.
+      let pickupFilter = null;
+      function pickupQuery() {
+        const params = new URLSearchParams();
+        if (els.animal.value) params.set("animal_id", els.animal.value);
+        if (els.animal.value && els.purpose.value) params.set("category_id", els.purpose.value);
+        if (els.animal.value && els.purpose.value && els.breed.value) params.set("breed_id", els.breed.value);
+        if (searchQuery) params.set("q", searchQuery);
+        return params;
+      }
+      function initPickupFilter(value) {
+        pickupFilter = sfPickupFilter(document.getElementById("pickup-filter"), {
+          value,
+          query: pickupQuery,
+          onChange: () => applyFilters({ scroll: false }),
+        });
       }
 
       function syncFilterBar() {
         renderTypeFilters();
-        renderProvinceFilter();
         const active = document.querySelector("#type-filters .is-active");
         const row = document.getElementById("type-filters");
         if (active && row.scrollWidth > row.clientWidth) {
@@ -525,11 +526,6 @@
       document.getElementById("type-filters").addEventListener("scroll", updateTypesFade, { passive: true });
       window.addEventListener("resize", updateTypesFade);
 
-      function setProvinceOpen(open) {
-        document.getElementById("province-pop").hidden = !open;
-        document.getElementById("province-btn").setAttribute("aria-expanded", String(open));
-      }
-
       document.getElementById("type-filters").addEventListener("click", async (e) => {
         const btn = e.target.closest("[data-type]");
         if (!btn) return;
@@ -541,32 +537,16 @@
         applyFilters({ scroll: false });
       });
 
-      document.getElementById("province-btn").addEventListener("click", (e) => {
-        e.stopPropagation();
-        setProvinceOpen(document.getElementById("province-pop").hidden);
-      });
-
-      document.getElementById("province-pop").addEventListener("click", async (e) => {
-        const item = e.target.closest("[data-province-pick]");
-        if (!item) return;
-        setProvinceOpen(false);
-        els.location.value = item.dataset.provincePick;
-        await refreshOptions();
-        applyFilters({ scroll: false });
-      });
-
-      document.addEventListener("click", (e) => {
-        if (!document.getElementById("province-filter").contains(e.target)) setProvinceOpen(false);
-      });
-      document.addEventListener("keydown", (e) => { if (e.key === "Escape") setProvinceOpen(false); });
-
       // "Dairy Cattle in Lusaka" / "Cattle" / "All livestock"
       function listingsTitle() {
         if (searchQuery) return `Results for "${searchQuery}"`;
         const animal = animals.find((a) => String(a.id) === els.animal.value);
         const purpose = els.purpose.value ? (els.purpose.selectedOptions[0]?.textContent || "").replace(/ \(\d+\)$/, "") : "";
         const what = animal ? [purpose, animal.name].filter(Boolean).join(" ") : "All livestock";
-        return els.location.value ? `${what} in ${els.location.value}` : what;
+        const pick = pickupFilter ? pickupFilter.value : "";
+        if (pick === "near") return `${what} near you`;
+        const label = pick ? (document.querySelector("#pickup-filter .lv-prov-text")?.textContent || "") : "";
+        return label && label !== "Pickup point" ? `${what} at ${label}` : what;
       }
 
       function placeholderOption(text) {
@@ -677,13 +657,22 @@
         if (els.animal.value) params.set("animal_id", els.animal.value);
         if (els.purpose.value) params.set("category_id", els.purpose.value);
         if (els.breed.value) params.set("breed_id", els.breed.value);
-        if (els.location.value) params.set("location", els.location.value);
         if (searchQuery) params.set("q", searchQuery);
+        if (pickupFilter && pickupFilter.value) params.set("pickup", pickupFilter.value);
         return params;
+      }
+      // The API params: "pickup=near" is the customer's position.
+      function apiFilters() {
+        const params = currentFilters();
+        const pick = params.get("pickup");
+        params.delete("pickup");
+        return sfApplyPickup(params, pick || "");
       }
 
       function applyFilters({ scroll = true } = {}) {
         currentPage = 1;
+        // The pickup points list follows the type and search chosen.
+        if (pickupFilter) pickupFilter.refresh();
         const params = currentFilters();
         const url = `${location.pathname}${params.toString() ? `?${params}` : ""}${scroll ? "#listings" : location.hash}`;
         history.replaceState(null, "", url);
@@ -695,7 +684,7 @@
         const container = document.getElementById("listings-container");
         document.getElementById("listings-heading").textContent = listingsTitle();
         container.innerHTML = sfSkeletons(sfPageSize());
-        const params = currentFilters();
+        const params = apiFilters();
         params.set("page", page);
         params.set("limit", sfPageSize());
         if (searchQuery && !els.animal.value) params.set("kind", "all");
@@ -969,7 +958,7 @@
                 <span class="search-thumb">${l.thumb_path ? `<img src="${escapeHtml(l.thumb_path)}" alt="" loading="lazy">` : livestockFallbackMedia("w-5 h-5")}</span>
                 <span class="min-w-0">
                   <span class="block font-semibold text-gray-900 truncate">${escapeHtml(l.title)}</span>
-                  <span class="block text-xs text-gray-500 truncate">${escapeHtml([l.breed_name || l.animal_name, l.category_name, l.location].filter(Boolean).join(", "))}</span>
+                  <span class="block text-xs text-gray-500 truncate">${escapeHtml([l.breed_name || l.animal_name, l.category_name, l.pickup ? l.pickup.label : l.location].filter(Boolean).join(", "))}</span>
                 </span>
               </a></li>`).join("")}</ul>
              <button type="submit" class="search-all">See all ${total} result${total === 1 ? "" : "s"} for "${escapeHtml(term)}"</button>`
@@ -1020,6 +1009,7 @@
       async function clearFilters() {
         Object.values(els).forEach((s) => (s.value = ""));
         setSearch("");
+        if (pickupFilter) pickupFilter.set("");
         await refreshOptions();
         applyFilters({ scroll: false });
       }
@@ -1038,8 +1028,8 @@
         await refreshOptions();
         if (q.category_id) { els.purpose.value = q.category_id; await refreshOptions(); }
         if (q.breed_id) { els.breed.value = q.breed_id; await refreshOptions(); }
-        if (q.location) els.location.value = q.location;
         if (q.q) setSearch(q.q);
+        initPickupFilter(q.pickup || "");
         syncFilterBar();
         currentPage = Math.max(1, Number.parseInt(q.page, 10) || 1);
         await loadListings(currentPage);

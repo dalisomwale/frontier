@@ -74,12 +74,7 @@
       <div id="feed-listings" hidden>
         <div class="lv-bar mb-6">
           <div id="stage-chips" class="lv-types" role="group" aria-label="Kind"></div>
-          <div class="lv-prov" id="province-filter">
-            <button type="button" id="province-btn" class="lv-prov-btn" aria-haspopup="true" aria-expanded="false" aria-label="Filter by province">
-              <span class="lv-prov-icon" data-icon="filter"></span><span class="lv-prov-text" id="province-text">Province</span><span class="lv-prov-dot" id="province-dot" hidden></span>
-            </button>
-            <div id="province-pop" class="lv-prov-pop" hidden></div>
-          </div>
+          <div class="lv-prov" id="pickup-filter"></div>
         </div>
         <div id="listings-container" class="sf-products mb-10"></div>
         <div id="pagination-container"></div>
@@ -91,13 +86,13 @@
     <script>
       document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = uiIcon(el.dataset.icon)));
 
-      const state = { type: null, stage: "", province: "", page: 1, feedTypes: [] };
+      const state = { type: null, stage: "", pickup: "", page: 1, feedTypes: [], picker: null };
 
       function updateUrl() {
         const params = new URLSearchParams();
         if (state.type) params.set("type", state.type.id);
         if (state.stage) params.set("stage", state.stage);
-        if (state.province) params.set("province", state.province);
+        if (state.pickup) params.set("pickup", state.pickup);
         if (state.page > 1) params.set("page", state.page);
         history.replaceState(null, "", `${location.pathname}${params.toString() ? `?${params}` : ""}`);
       }
@@ -105,7 +100,7 @@
       // Landing (no type chosen): featured supplies, the types as tiles and
       // the products, by department (?dept=).
       const DEPTS = ["feed", "manure", "equipment"];
-      const sx = { dept: "", province: "", page: 1, pages: 1, bar: null };
+      const sx = { dept: "", pickup: "", page: 1, pages: 1, bar: null };
       const deptsShown = () => DEPTS.filter((k) => state.feedTypes.some((t) => t.kind === k));
 
       function renderCats() {
@@ -117,16 +112,18 @@
           .join("") || `<p class="sf-empty">Nothing listed yet. Please check back soon.</p>`;
       }
 
-      // Department chips and the province filter (same row as on the home page).
+      // Department chips and the pickup point filter (same row as on the home page).
       function renderDeptChips() {
-        if (sx.bar) return sx.bar.set({ value: sx.dept, province: sx.province });
+        if (sx.bar) return sx.bar.set({ value: sx.dept });
         sx.bar = sfFilterBar(document.getElementById("sf-depts"), {
           label: "Department",
           options: [["", "All"], ...deptsShown().map((k) => [k, KIND_NAMES[k]])],
           value: sx.dept,
-          province: sx.province,
-          onChange: ({ value, province }) => { sx.province = province; setDept(value); },
+          pickup: sx.pickup,
+          query: (value) => new URLSearchParams({ kind: value || "supplies" }),
+          onChange: ({ value, pickup }) => { sx.pickup = pickup; setDept(value); },
         });
+        sx.pickup = sx.bar.pickup;
       }
 
       // The products, 5 rows a page, then Previous / Next.
@@ -135,13 +132,13 @@
         const pages = document.getElementById("sf-pages");
         box.innerHTML = sfSkeletons(sfPageSize());
         const params = new URLSearchParams({ kind: sx.dept || "supplies", page: sx.page, limit: sfPageSize() });
-        if (sx.province) params.set("location", sx.province);
+        sfApplyPickup(params, sx.pickup);
         try {
           const res = await apiRequest(`/api/livestock?${params}`);
           sx.pages = res.pagination.total;
           const html = res.data.map(sfProductCard).join("");
           if (!res.data.length && sx.page > 1) { sx.page = 1; return loadProducts(); }
-          box.innerHTML = res.data.length ? html : `<p class="sf-empty">${sx.province ? `Nothing listed in ${escapeHtml(sx.province)} yet.` : "Nothing is listed here yet. Please check back soon."}</p>`;
+          box.innerHTML = res.data.length ? html : `<p class="sf-empty">${sx.pickup && sx.pickup !== "near" ? "Nothing to collect from this pickup point yet." : "Nothing is listed here yet. Please check back soon."}</p>`;
           sfBindProducts(box, res.data);
           sfPager(pages, {
             current: res.pagination.current,
@@ -166,7 +163,7 @@
         sx.page = 1;
         const q = new URLSearchParams();
         if (sx.dept) q.set("dept", sx.dept);
-        if (sx.province) q.set("province", sx.province);
+        if (sx.pickup) q.set("pickup", sx.pickup);
         history.replaceState(null, "", `${location.pathname}${q.toString() ? `?${q}` : ""}`);
         document.title = `${sx.dept ? KIND_NAMES[sx.dept] : "Farm Supplies"} - Frontier Marketplace`;
         document.getElementById("feed-title").innerHTML = heroTitleHtml(sx.dept ? KIND_NAMES[sx.dept] : "Farm Supplies");
@@ -177,7 +174,7 @@
 
       async function showTypes() {
         sx.dept = DEPTS.includes(getQueryParams().dept) ? getQueryParams().dept : "";
-        sx.province = ZAMBIA_PROVINCES.includes(getQueryParams().province) ? getQueryParams().province : "";
+        sx.pickup = getQueryParams().pickup || "";
         document.getElementById("feed-types").hidden = true;
         document.getElementById("back-link").closest("nav").hidden = true;
         document.getElementById("supplies-home").hidden = false;
@@ -207,25 +204,14 @@
           chips.scrollTo({ left: Math.max(0, active.offsetLeft - chips.offsetLeft - 16), behavior: "smooth" });
         }
         updateStagesFade();
-        renderProvinceFilter();
-      }
-
-      // Province: a filter button on the right of the stage row.
-      function renderProvinceFilter() {
-        const current = state.province || "";
-        document.getElementById("province-text").textContent = current || "Province";
-        document.getElementById("province-dot").hidden = !current;
-        document.getElementById("province-btn").classList.toggle("has-value", Boolean(current));
-        const check = `<span class="lv-prov-check">${uiIcon("check")}</span>`;
-        document.getElementById("province-pop").innerHTML = `<p class="lv-prov-title">Province</p>` +
-          [{ value: "", label: "All provinces" }, ...ZAMBIA_PROVINCES.map((p) => ({ value: p, label: p }))]
-            .map((o) => `<button type="button" class="lv-prov-item ${o.value === current ? "is-active" : ""}" data-province-pick="${escapeHtml(o.value)}">${escapeHtml(o.label)}${o.value === current ? check : ""}</button>`)
-            .join("");
-      }
-
-      function setProvinceOpen(open) {
-        document.getElementById("province-pop").hidden = !open;
-        document.getElementById("province-btn").setAttribute("aria-expanded", String(open));
+        if (!state.picker) {
+          state.picker = sfPickupFilter(document.getElementById("pickup-filter"), {
+            value: state.pickup,
+            query: () => new URLSearchParams({ animal_id: state.type.id, ...(state.stage ? { category_id: state.stage } : {}) }),
+            onChange: (v) => { state.pickup = v; state.page = 1; loadListings(); },
+          });
+          state.pickup = state.picker.value;
+        } else state.picker.refresh();
       }
 
       // The fade on the right of the swipeable row hints at more stages.
@@ -241,13 +227,13 @@
         container.innerHTML = sfSkeletons(sfPageSize());
         const params = new URLSearchParams({ animal_id: state.type.id, page: state.page, limit: sfPageSize() });
         if (state.stage) params.set("category_id", state.stage);
-        if (state.province) params.set("location", state.province);
+        sfApplyPickup(params, state.pickup);
         try {
           const res = await apiRequest(`/api/livestock?${params}`);
           pagination.innerHTML = "";
           if (!res.data.length && state.page > 1) { state.page = 1; return loadListings(); }
           if (!res.data.length) {
-            const filtered = state.stage || state.province;
+            const filtered = state.stage || state.pickup;
             return renderEmptyState(container, {
               title: filtered ? "Nothing matches these filters" : `No ${state.type.name} listed yet`,
               message: filtered ? "Try a different filter." : "Please check back soon.",
@@ -273,24 +259,6 @@
 
       document.getElementById("stage-chips").addEventListener("scroll", updateStagesFade, { passive: true });
       window.addEventListener("resize", updateStagesFade);
-      document.getElementById("province-btn").addEventListener("click", (e) => {
-        e.stopPropagation();
-        setProvinceOpen(document.getElementById("province-pop").hidden);
-      });
-      document.getElementById("province-pop").addEventListener("click", (e) => {
-        const item = e.target.closest("[data-province-pick]");
-        if (!item) return;
-        setProvinceOpen(false);
-        state.province = item.dataset.provincePick;
-        state.page = 1;
-        renderProvinceFilter();
-        loadListings();
-      });
-      document.addEventListener("click", (e) => {
-        if (!document.getElementById("province-filter").contains(e.target)) setProvinceOpen(false);
-      });
-      document.addEventListener("keydown", (e) => { if (e.key === "Escape") setProvinceOpen(false); });
-
       // A new row length means a new page size: start again from page 1.
       sfOnPageSizeChange(() => {
         if (state.type) { state.page = 1; loadListings(); }
@@ -313,7 +281,7 @@
         document.getElementById("feed-types").hidden = true;
         document.getElementById("feed-listings").hidden = false;
         state.stage = q.stage || "";
-        state.province = q.province || "";
+        state.pickup = q.pickup || "";
         state.page = Math.max(1, Number.parseInt(q.page, 10) || 1);
         await loadStages();
         loadListings();

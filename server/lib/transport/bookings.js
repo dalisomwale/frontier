@@ -238,7 +238,8 @@ function cleanNote(value, max = 1000) {
 async function insertBookings(conn, { checkoutId, buyerId, dest, plan, created }) {
   const ids = [];
   for (const g of plan.groups) {
-    const orders = created.filter((o) => Number(o.l.seller_id || 0) === Number(g.seller_id || 0));
+    const { journeyKey } = require("./pricing");
+    const orders = created.filter((o) => journeyKey({ seller_id: o.l.seller_id, pickup_id: o.l.pickup_id }) === journeyKey(g));
     if (!orders.length) continue;
     const [r] = await conn.query(
       `INSERT INTO transport_bookings

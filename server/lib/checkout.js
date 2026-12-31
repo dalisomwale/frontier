@@ -59,19 +59,22 @@ function methods() {
 const METHOD_LABELS = { mobile_money: "Mobile money", card: "Visa / Mastercard" };
 const newToken = () => crypto.randomBytes(16).toString("hex");
 
+const { PICKUP_COLS, PICKUP_JOIN, publicPickup, frontierPickup } = require("./pickups");
+
 // Listing details needed to price a cart line. Only published listings with
 // a price can be bought.
 async function loadListings(ids, conn = pool, lock = false) {
   if (!ids.length) return new Map();
   const [rows] = await conn.query(
-    `SELECT l.id, l.title, l.quantity, l.price, l.price_unit, l.location, l.status, l.seller_id, l.weight_min, l.weight_max,
+    `SELECT l.id, l.title, l.quantity, l.price, l.price_unit, l.location, l.status, l.seller_id, l.pickup_id, l.weight_min, l.weight_max,
        a.id AS animal_id, a.name AS animal_name, a.kind AS animal_kind, c.status AS category_status, a.status AS animal_status,
-       s.name AS seller_name, s.business_name AS seller_business_name,
+       s.name AS seller_name, s.business_name AS seller_business_name, ${PICKUP_COLS},
        (SELECT li.thumb_path FROM livestock_images li WHERE li.livestock_id = l.id ORDER BY li.sort_order, li.id LIMIT 1) AS thumb_path
      FROM livestock l
      JOIN categories c ON c.id = l.category_id
      JOIN animals a ON a.id = c.animal_id
      LEFT JOIN sellers s ON s.id = l.seller_id
+     ${PICKUP_JOIN}
      WHERE l.id IN (?) ORDER BY l.id${lock ? " FOR UPDATE" : ""}`,
     [ids],
   );
@@ -121,6 +124,7 @@ async function quote(items) {
   const lines = cleanLines(items);
   const listings = await loadListings(lines.map((l) => l.id));
   const held = await heldQuantities(lines.map((l) => l.id));
+  const frontier = [...listings.values()].some((l) => !l.seller_id) ? await frontierPickup() : null;
   const out = lines.map(({ id, qty }) => {
     const l = listings.get(id);
     if (!buyable(l)) return { id, available: false, title: l ? l.title : null };
@@ -133,6 +137,8 @@ async function quote(items) {
       available: true,
       title: l.title,
       location: l.location,
+      // Where it is collected (name or town; never the address).
+      pickup_label: publicPickup(l, frontier).label,
       thumb_path: l.thumb_path,
       animal_name: l.animal_name,
       animal_kind: l.animal_kind,
@@ -144,6 +150,8 @@ async function quote(items) {
       line_total: lot ? Number(l.price) : Math.round(Number(l.price) * quantity * 100) / 100,
       seller_key: l.seller_id ? `s${l.seller_id}` : "frontier",
       seller_id: l.seller_id || null,
+      // The seller's store branch it is collected from (null: their main pickup point).
+      pickup_id: l.seller_id && l.pickup_id ? l.pickup_id : null,
       seller_label: l.seller_id ? (l.seller_business_name || l.seller_name) : "Frontier Farms",
       animal_id: l.animal_id,
       weight_min: l.weight_min,
@@ -255,8 +263,9 @@ async function create(lines, buyer, ip, pay = null, delivery = null) {
     total = Math.round(total * 100) / 100;
     // Every pickup point in the cart must still be the one that was priced.
     if (plan) {
-      const priced0 = new Set(plan.groups.map((g) => Number(g.seller_id || 0)));
-      if (priced.some((x) => !priced0.has(Number(x.l.seller_id || 0)))) {
+      const { journeyKey } = require("./transport/pricing");
+      const priced0 = new Set(plan.groups.map((g) => journeyKey(g)));
+      if (priced.some((x) => !priced0.has(journeyKey({ seller_id: x.l.seller_id, pickup_id: x.l.seller_id ? x.l.pickup_id : null })))) {
         const e = new Error("Your cart has changed. Please review it.");
         e.status = 409;
         e.code = "CART_CHANGED";

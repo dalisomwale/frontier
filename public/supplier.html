@@ -66,12 +66,12 @@
       document.querySelectorAll("[data-icon]").forEach((el) => (el.innerHTML = uiIcon(el.dataset.icon)));
 
       const KINDS = ["livestock", "feed", "manure", "equipment"];
-      const st = { supplier: null, kind: "", province: "", page: 1, bar: null };
+      const st = { supplier: null, kind: "", pickup: "", page: 1, bar: null };
 
       function updateUrl() {
         const q = new URLSearchParams({ s: st.supplier.slug });
         if (st.kind) q.set("kind", st.kind);
-        if (st.province) q.set("province", st.province);
+        if (st.pickup) q.set("pickup", st.pickup);
         if (st.page > 1) q.set("page", st.page);
         history.replaceState(null, "", `${location.pathname}?${q}`);
       }
@@ -84,7 +84,7 @@
         card.hidden = false;
       }
 
-      // Kind chips (only the kinds they sell) and the province filter;
+      // Kind chips (only the kinds they sell) and the pickup point filter;
       // none while they have nothing listed.
       function renderBar() {
         const host = document.getElementById("sup-bar");
@@ -95,9 +95,11 @@
           label: "Kind",
           options: [["", "All"], ...(kinds.length > 1 ? kinds.map((k) => [k, KIND_NAMES[k]]) : [])],
           value: st.kind,
-          province: st.province,
-          onChange: ({ value, province }) => { st.kind = value; st.province = province; st.page = 1; loadProducts(); },
+          pickup: st.pickup,
+          query: (value) => new URLSearchParams({ supplier: st.supplier.slug, kind: value || "all" }),
+          onChange: ({ value, pickup }) => { st.kind = value; st.pickup = pickup; st.page = 1; loadProducts(); },
         });
+        st.pickup = st.bar.pickup;
       }
 
       async function loadProducts() {
@@ -107,12 +109,12 @@
         box.innerHTML = sfSkeletons(sfPageSize());
         pages.innerHTML = "";
         const params = new URLSearchParams({ supplier: st.supplier.slug, kind: st.kind || "all", page: st.page, limit: sfPageSize() });
-        if (st.province) params.set("location", st.province);
+        sfApplyPickup(params, st.pickup);
         try {
           const res = await apiRequest(`/api/livestock?${params}`);
           if (!res.data.length && st.page > 1) { st.page = 1; return loadProducts(); }
           if (!res.data.length) {
-            const filtered = st.kind || st.province;
+            const filtered = st.kind || st.pickup;
             return renderEmptyState(box, {
               title: filtered ? "Nothing matches these filters" : `No products from ${st.supplier.name} yet`,
               message: filtered ? "Try a different filter." : "Please check back soon.",
@@ -156,7 +158,7 @@
         document.getElementById("sup-title").innerHTML = heroTitleHtml(st.supplier.name);
         document.getElementById("sup-prod-heading").textContent = `Products By ${st.supplier.name}`;
         st.kind = KINDS.includes(q.kind) ? q.kind : "";
-        st.province = ZAMBIA_PROVINCES.includes(q.province) ? q.province : "";
+        st.pickup = q.pickup || "";
         st.page = Math.max(1, Number.parseInt(q.page, 10) || 1);
         renderCard();
         document.getElementById("sup-shop").hidden = false;

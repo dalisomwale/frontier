@@ -118,6 +118,7 @@ CREATE TABLE IF NOT EXISTS sellers (
   email          VARCHAR(255) NULL,
   province       VARCHAR(50) NULL,
   address        VARCHAR(255) NULL,
+  pickup_name    VARCHAR(80) NULL,
   pickup_district VARCHAR(80) NULL,
   pickup_address VARCHAR(255) NULL,
   pickup_lat     DECIMAL(9,6) NULL,
@@ -137,6 +138,26 @@ CREATE TABLE IF NOT EXISTS sellers (
   INDEX idx_sellers_email (email),
   INDEX idx_sellers_account (account_status),
   INDEX idx_sellers_supplier (supplier_slug)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- seller_pickups: a seller's extra pickup points (store branches), besides
+-- the main one kept on the seller (sellers.pickup_*). Each listing says
+-- which one it is collected from (livestock.pickup_id). Customers see the
+-- name and town, never the address or the seller.
+CREATE TABLE IF NOT EXISTS seller_pickups (
+  id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  seller_id   INT UNSIGNED NOT NULL,
+  name        VARCHAR(80) NOT NULL,
+  district    VARCHAR(80) NULL,
+  province    VARCHAR(50) NULL,
+  address     VARCHAR(255) NOT NULL,
+  lat         DECIMAL(9,6) NOT NULL,
+  lng         DECIMAL(9,6) NOT NULL,
+  created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_seller_pickups_seller FOREIGN KEY (seller_id)
+    REFERENCES sellers(id) ON DELETE CASCADE,
+  INDEX idx_seller_pickups_seller (seller_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS seller_password_resets (
@@ -178,6 +199,10 @@ CREATE TABLE IF NOT EXISTS livestock (
   went_live_at    DATETIME NULL, -- first time it was published; never cleared
   verification    ENUM('unverified', 'verified') NOT NULL DEFAULT 'unverified',
   seller_id       INT UNSIGNED NULL,
+  -- Where it is collected: one of the seller's extra pickup points (store
+  -- branches, seller_pickups); NULL = the seller's main pickup point
+  -- (sellers.pickup_*), or Frontier's own for listings without a seller.
+  pickup_id       INT UNSIGNED NULL,
   supplier_slug   VARCHAR(40) NULL,
   review_status   ENUM('approved', 'pending', 'rejected') NOT NULL DEFAULT 'approved',
   review_note     VARCHAR(500) NULL,
@@ -199,7 +224,8 @@ CREATE TABLE IF NOT EXISTS livestock (
   INDEX idx_livestock_location (location),
   INDEX idx_livestock_type (livestock_type),
   INDEX idx_livestock_created (created_at),
-  INDEX idx_livestock_supplier (supplier_slug)
+  INDEX idx_livestock_supplier (supplier_slug),
+  INDEX idx_livestock_pickup (pickup_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- livestock_images: each upload is stored as an optimised large WebP plus a

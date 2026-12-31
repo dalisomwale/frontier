@@ -11,7 +11,7 @@ const pool = require("../db");
 const { positiveInt, text, notFound, PROVINCES, isAllBreedsPurpose } = require("../lib/validate");
 const analytics = require("../lib/analytics");
 const { listSuppliers, supplierBySlug, publicShape, isSlugShape } = require("../lib/suppliers");
-const transportCore = require("../lib/transport/core");
+const pickups = require("../lib/pickups");
 
 const router = express.Router();
 const MAX_PAGE_SIZE = 48;
@@ -61,18 +61,19 @@ function readFilters(query) {
     condition: ["new", "used"].includes(query.condition) ? query.condition : null,
     // A supplier's slug (one that isn't a supplier simply lists nothing).
     supplier: isSlugShape(query.supplier) ? query.supplier : null,
-    // A pickup point: "f" (Frontier's own) or "s<seller id>" (that seller's).
-    pickup: readPickupKey(query.pickup),
+    // A pickup point: "f" (Frontier's own), "s<seller id>" (that seller's
+    // main one) or "p<id>" (a seller's store branch).
+    pickup: pickups.readKey(query.pickup),
   };
 }
 
-// Pickup points are named by who collects the goods there, never shown to
-// visitors: "f" for Frontier, "s12" for seller 12.
-function readPickupKey(value) {
-  const v = String(value || "");
-  if (v === "f") return { frontier: true };
-  const m = /^s([1-9]\d{0,9})$/.exec(v);
-  return m ? { seller: Number(m[1]) } : null;
+// "Near me": the customer's position, to list the nearest pickup points first.
+function readNear(value) {
+  const m = /^(-?\d{1,2}(?:\.\d+)?),(-?\d{1,3}(?:\.\d+)?)$/.exec(String(value || ""));
+  if (!m) return null;
+  const lat = Number(m[1]);
+  const lng = Number(m[2]);
+  return lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180 ? { lat, lng } : null;
 }
 
 const SEARCH_FIELDS = ["l.title", "l.description", "l.livestock_type", "l.location", "a.name", "c.name", "b.name"];
@@ -126,11 +127,11 @@ function buildWhere(filters, upTo = "location") {
     where.push(`${LISTING_SUPPLIER} = ?`);
     params.push(filters.supplier);
   }
-  // Collected from one pickup point: Frontier's (no seller) or a seller's.
-  if (filters.pickup?.frontier) where.push("l.seller_id IS NULL");
-  else if (filters.pickup?.seller) {
-    where.push("l.seller_id = ?");
-    params.push(filters.pickup.seller);
+  // Collected from one pickup point: Frontier's, a seller's main one or a branch.
+  const atPickup = pickups.keyWhere(filters.pickup);
+  if (atPickup) {
+    where.push(atPickup[0]);
+    params.push(...atPickup[1]);
   }
   searchWords(filters.q).forEach((word) => {
     const like = `%${word.replace(/[\\%_]/g, "\\$&")}%`;
@@ -180,48 +181,26 @@ router.get("/suppliers/:slug", async (req, res, next) => {
   }
 });
 
-// A supplier's pickup points: where its products are collected from (each
-// seller's pickup point, or Frontier's for listings without a seller), with
-// the town, province, map position and how many products are there. Sellers'
-// names and addresses stay private.
+// A supplier's pickup points: where its products are collected from (sellers'
+// pickup points and store branches, or Frontier's for listings without a
+// seller), with the name, town, province, map position and how many products
+// are there. Sellers and addresses stay private.
 router.get("/suppliers/:slug/pickups", async (req, res, next) => {
   try {
     const supplier = await supplierBySlug(req.params.slug);
     if (!supplier) throw notFound("Supplier not found.");
-    const [rows] = await pool.query(
-      `SELECT l.seller_id, COUNT(*) AS n, s.pickup_district, s.province, s.pickup_lat, s.pickup_lng
-       ${FROM}
-       LEFT JOIN sellers s ON s.id = l.seller_id
-       WHERE ${VISIBLE} AND ${LISTING_SUPPLIER} = ?
-       GROUP BY l.seller_id, s.pickup_district, s.province, s.pickup_lat, s.pickup_lng
-       ORDER BY n DESC`,
-      [supplier.slug],
-    );
-    const frontier = rows.some((r) => !r.seller_id) ? (await transportCore.getSettings()).frontier_pickup : null;
-    const num = (v) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
-    const points = rows.map((r) => {
-      const own = !r.seller_id;
-      const district = own ? frontier.district : r.pickup_district;
-      const province = own ? frontier.province : r.province;
-      const lat = own ? num(frontier.lat) : num(r.pickup_lat);
-      const lng = own ? num(frontier.lng) : num(r.pickup_lng);
-      return {
-        key: own ? "f" : `s${r.seller_id}`,
-        label: district || province || "Pickup point",
-        district: district || null,
-        province: province || null,
-        lat: lat !== null && lng !== null ? lat : null,
-        lng: lat !== null && lng !== null ? lng : null,
-        product_count: Number(r.n),
-      };
-    });
-    // Two in the same town: "Lusaka", "Lusaka 2".
-    const seen = {};
-    points.forEach((p) => {
-      seen[p.label] = (seen[p.label] || 0) + 1;
-      if (seen[p.label] > 1) p.label = `${p.label} ${seen[p.label]}`;
-    });
-    res.json({ success: true, data: points });
+    res.json({ success: true, data: await pickups.pointsWith(FROM, `${VISIBLE} AND ${LISTING_SUPPLIER} = ?`, [supplier.slug]) });
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Pickup points with products matching the filters (kind, category, supplier,
+// search...; not the pickup point itself), for the "Pickup point" filter.
+router.get("/pickups", async (req, res, next) => {
+  try {
+    const where = buildWhere({ ...readFilters(req.query), pickup: null });
+    res.json({ success: true, data: await pickups.pointsWith(FROM, where.sql, where.params, { byPlace: true }) });
   } catch (error) {
     next(error);
   }
@@ -378,6 +357,21 @@ router.get("/livestock/filters", async (req, res, next) => {
   }
 });
 
+// A listing as visitors see it: its pickup point (key, name, town, province)
+// instead of the internal columns, and how far it is when "near" was given.
+// The pickup point's position itself isn't sent.
+function withPickup(row, frontier, near, { full = false } = {}) {
+  const { pickup_key: k, pickup_name: n, pickup_district: d, pickup_province: p, pickup_lat: la, pickup_lng: ln, ...rest } = row;
+  const point = pickups.publicPickup(row, frontier, { withPoint: true });
+  const pickup = { key: point.key, name: point.name, district: point.district, province: point.province, label: point.label };
+  if (near && point.lat !== null) pickup.km = Math.round(pickups.kmBetween(near, point) * 10) / 10;
+  return {
+    ...rest,
+    description: !full && rest.description ? rest.description.slice(0, 240) : rest.description,
+    pickup,
+  };
+}
+
 router.get("/livestock", async (req, res, next) => {
   try {
     const page = positiveInt(req.query.page, 1);
@@ -390,6 +384,23 @@ router.get("/livestock", async (req, res, next) => {
       where.sql += " AND l.id <> ?";
       where.params.push(exclude);
     }
+    // Near me: nearest pickup point first (Frontier's own from the settings),
+    // listings whose pickup point isn't on the map last.
+    const near = readNear(req.query.near);
+    const frontier = await pickups.frontierPickup();
+    let order = SORTS[req.query.sort] || SORTS.newest;
+    const orderParams = [];
+    if (near) {
+      const flat = Number(frontier.lat);
+      const flng = Number(frontier.lng);
+      const lat = `IF(l.seller_id IS NULL, ?, ${pickups.LAT_SQL})`;
+      const lng = `IF(l.seller_id IS NULL, ?, ${pickups.LNG_SQL})`;
+      const d = `POW(${lat} - ?, 2) + POW((${lng} - ?) * ?, 2)`;
+      order = `(${d}) IS NULL ASC, ${d} ASC, l.id DESC`;
+      const f = [frontier.lat === null || frontier.lat === "" || !Number.isFinite(flat) ? null : flat, near.lat,
+        frontier.lng === null || frontier.lng === "" || !Number.isFinite(flng) ? null : flng, near.lng, Math.cos((near.lat * Math.PI) / 180)];
+      orderParams.push(...f, ...f);
+    }
 
     const [rows] = await pool.query(
       `SELECT l.id, l.title, l.location, l.livestock_type, l.quantity, l.description, l.item_condition,
@@ -397,15 +408,16 @@ router.get("/livestock", async (req, res, next) => {
          c.animal_id, a.name AS animal_name, a.kind AS animal_kind,
          l.category_id, c.name AS category_name, l.breed_id, b.name AS breed_name,
          l.created_at, l.verification,
-         img.thumb_path, img.image_path
+         img.thumb_path, img.image_path, ${pickups.PICKUP_COLS}
        ${FROM}
+       ${pickups.PICKUP_JOIN}
        LEFT JOIN livestock_images img ON img.id = (
          SELECT li.id FROM livestock_images li WHERE li.livestock_id = l.id
          ORDER BY li.sort_order ASC, li.id ASC LIMIT 1)
        WHERE ${where.sql}
-       ORDER BY ${SORTS[req.query.sort] || SORTS.newest}
+       ORDER BY ${order}
        LIMIT ? OFFSET ?`,
-      [...where.params, limit, offset],
+      [...where.params, ...orderParams, limit, offset],
     );
     const [[{ total }]] = await pool.query(
       `SELECT COUNT(*) AS total ${FROM} WHERE ${where.sql}`,
@@ -414,10 +426,7 @@ router.get("/livestock", async (req, res, next) => {
 
     res.json({
       success: true,
-      data: rows.map((row) => ({
-        ...row,
-        description: row.description ? row.description.slice(0, 240) : null,
-      })),
+      data: rows.map((row) => withPickup(row, frontier, near)),
       pagination: {
         current: page,
         total: Math.max(1, Math.ceil(total / limit)),
@@ -440,11 +449,13 @@ router.get("/livestock/:id", async (req, res, next) => {
          l.price, l.price_unit, l.price_negotiable,
          l.description, c.animal_id, a.name AS animal_name, a.kind AS animal_kind,
          l.category_id, c.name AS category_name,
-         l.breed_id, b.name AS breed_name, l.verification, l.created_at, l.updated_at
-       ${FROM} WHERE l.id = ? AND ${VISIBLE}`,
+         l.breed_id, b.name AS breed_name, l.verification, l.created_at, l.updated_at, ${pickups.PICKUP_COLS}
+       ${FROM} ${pickups.PICKUP_JOIN} WHERE l.id = ? AND ${VISIBLE}`,
       [id],
     );
     if (!rows.length) throw notFound("This listing is not available.");
+    const near = readNear(req.query.near);
+    const listing = withPickup(rows[0], await pickups.frontierPickup(), near, { full: true });
 
     const [images] = await pool.query(
       `SELECT id, image_path, thumb_path FROM livestock_images
@@ -452,7 +463,7 @@ router.get("/livestock/:id", async (req, res, next) => {
       [id],
     );
     analytics.recordView(req, id);
-    res.json({ success: true, data: { ...rows[0], images } });
+    res.json({ success: true, data: { ...listing, images } });
   } catch (error) {
     next(error);
   }

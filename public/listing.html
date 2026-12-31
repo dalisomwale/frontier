@@ -138,7 +138,7 @@
           [weightFactLabel(item.animal_kind, item.price_unit), weightFactLabel(item.animal_kind, item.price_unit) && item.weight_min !== null && item.weight_min !== undefined
             ? (item.weight_max === null ? `Over ${Number(item.weight_min).toLocaleString("en-GB")} kg` : Number(item.weight_min) === Number(item.weight_max) ? `${Number(item.weight_min).toLocaleString("en-GB")} kg` : !Number(item.weight_min) ? `Under ${Number(item.weight_max).toLocaleString("en-GB")} kg` : `${Number(item.weight_min).toLocaleString("en-GB")} – ${Number(item.weight_max).toLocaleString("en-GB")} kg`)
             : null],
-          ["Province", item.location],
+          ...pickupRows(item),
           ["Listed", formatDateShort(item.created_at)],
         ].filter(([, value]) => value);
         document.getElementById("attribute-list").innerHTML = rows
@@ -156,6 +156,20 @@
             </div>`);
         }
         document.getElementById("listing-attributes").classList.toggle("hidden", !rows.length && !item.description);
+      }
+
+      // Where it is collected: the pickup point's name, and its town and
+      // province (how far, once the customer has used Near me).
+      function pickupRows(item) {
+        const p = item.pickup;
+        if (!p) return [["Province", item.location]];
+        const area = [p.district, p.province ? `${p.province} Province` : null].filter(Boolean).join(", ");
+        const far = p.km !== undefined && p.km !== null ? `${p.km < 1 ? "Under 1" : p.km < 10 ? p.km : Math.round(p.km)} km from you` : null;
+        return [
+          ["Pickup point", p.name || area || p.label],
+          ["Pickup area", p.name ? area : null],
+          ["Distance", far],
+        ];
       }
 
       function formatAge(months) {
@@ -181,7 +195,7 @@
         document.getElementById("listing-hero-title").innerHTML = heroTitleHtml(what || item.title);
         document.getElementById("listing-hero-sub").textContent = [
           isSupply(item.animal_kind) ? item.animal_name : null,
-          item.location ? `Listed in ${item.location}` : null,
+          item.pickup ? `Collect from ${item.pickup.label}` : item.location ? `Listed in ${item.location}` : null,
           item.created_at ? formatDateShort(item.created_at) : null,
         ].filter(Boolean).join(" · ");
 
@@ -365,7 +379,8 @@
         const id = getQueryParams().id;
         if (!id) return showNotFound();
         try {
-          listing = (await apiRequest(`/api/livestock/${encodeURIComponent(id)}`)).data;
+          const near = typeof sfNear === "function" && sfNear() ? `?near=${sfNear().lat},${sfNear().lng}` : "";
+          listing = (await apiRequest(`/api/livestock/${encodeURIComponent(id)}${near}`)).data;
         } catch (error) {
           return showNotFound(error.status === 404 ? null : error.message);
         }

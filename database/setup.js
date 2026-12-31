@@ -341,6 +341,14 @@ async function main() {
   await addColumns("livestock", [
     ["supplier_slug", "VARCHAR(40) NULL AFTER seller_id, ADD INDEX idx_livestock_supplier (supplier_slug)"],
   ], "listings can be ticked for a trusted supplier");
+  // Pickup points: a name for the seller's main one, and which pickup point
+  // (store branch, seller_pickups from schema.sql) each listing is collected from.
+  await addColumns("sellers", [
+    ["pickup_name", "VARCHAR(80) NULL AFTER address"],
+  ], "sellers can name their main pickup point");
+  await addColumns("livestock", [
+    ["pickup_id", "INT UNSIGNED NULL AFTER seller_id, ADD INDEX idx_livestock_pickup (pickup_id)"],
+  ], "listings say which pickup point they are collected from");
   // Trusted suppliers (table from schema.sql): the first four when it's new.
   if (await require("../server/lib/suppliers").seedSuppliers(conn)) console.log("  + trusted suppliers added (Novatek, Farmers Barn, Farmfeed, Livestock Services)");
   await addColumns("orders", [

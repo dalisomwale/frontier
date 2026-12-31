@@ -158,7 +158,7 @@ body.sf .page-hero-accent, body.sf .hero-x .hero-accent {
 .sf-prod-price { margin-top: 2px; font-size: 16.5px; font-weight: 700; color: var(--sf-ink); }
 .sf-prod-price small { margin-left: 4px; font-size: 14px; font-weight: 400; color: var(--sf-muted); }
 .sf-prod-price .is-request { margin-left: 0; font-size: 14.5px; }
-.sf-prod-loc { font-size: 13.5px; color: var(--sf-muted); }
+.sf-prod-loc { display: block; font-size: 13.5px; color: var(--sf-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sf-prod.is-skel { pointer-events: none; }
 .sf-prod.is-skel .sf-prod-media { animation: sf-pulse 1.2s ease-in-out infinite; }
 .sf-skel { height: 12px; border-radius: 4px; background: var(--sf-soft); margin-top: 4px; }

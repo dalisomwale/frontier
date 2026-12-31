@@ -72,7 +72,7 @@
           <a href="${listingUrl(item.id)}" class="cart-thumb">${item.thumb_path ? `<img src="${escapeHtml(item.thumb_path)}" alt="">` : livestockFallbackMedia("w-8 h-8")}</a>
           <div class="cart-info">
             <a href="${listingUrl(item.id)}" class="cart-title">${escapeHtml(item.title)}</a>
-            <p class="cart-meta">${kwacha(item.price)} ${priceUnitLabel(item)} · Collect in ${escapeHtml(item.location)}</p>
+            <p class="cart-meta">${kwacha(item.price)} ${priceUnitLabel(item)} · Collect from ${escapeHtml(item.pickup_label || item.location)}</p>
             ${item.adjusted ? `<p class="cart-note">Only ${escapeHtml(cartUnits(item, item.max))} available, so we've lowered the quantity.</p>` : ""}
             <div class="cart-controls">
               ${lot ? `<span class="cart-lot">The whole lot · ${escapeHtml(cartUnits(item, item.quantity))}</span>` : `
