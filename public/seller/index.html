@@ -927,7 +927,7 @@
       })();
 
       // Pickup points: the main one (on the seller) and store branches. Each
-      // has a 3-dot menu with Edit (and Remove for branches); one form with a map
+      // has a 3-dot menu with Edit (and Make main and Remove for branches); one form with a map
       // adds or changes them.
       let pickupPoints = [];
       async function loadPickupPoints() {
@@ -976,6 +976,7 @@
               </button>
               <div class="pf-menu-list" role="menu" hidden>
                 <button type="button" role="menuitem" data-pickup-edit="${p.main ? "main" : p.id}">${uiIcon("edit")}Edit</button>
+                ${p.main ? "" : `<button type="button" role="menuitem" data-pickup-main="${p.id}">${uiIcon("star")}Make main</button>`}
                 ${p.main ? "" : `<button type="button" role="menuitem" class="pk-menu-danger" data-pickup-remove="${p.id}">${uiIcon("trash")}Remove</button>`}
               </div>
             </div>
@@ -987,6 +988,7 @@
         // Add (top right): once the main pickup point is set.
         document.querySelector("[data-pickup-add]").hidden = !(main && main.set);
         view.querySelectorAll("[data-pickup-remove]").forEach((b) => b.addEventListener("click", () => removePickup(Number(b.dataset.pickupRemove))));
+        view.querySelectorAll("[data-pickup-main]").forEach((b) => b.addEventListener("click", () => makeMainPickup(Number(b.dataset.pickupMain))));
         view.querySelectorAll("[data-pk-menu]").forEach((btn) => {
           const menu = btn.nextElementSibling;
           btn.addEventListener("click", (e) => { e.stopPropagation(); openPickupMenu(btn, menu.hidden); });
@@ -1014,6 +1016,26 @@
         const btn = document.querySelector("[data-pk-menu][aria-expanded=true]");
         if (btn && !btn.parentElement.contains(e.target)) openPickupMenu(btn, false);
       });
+      // A branch becomes the main pickup point; the old main one becomes a
+      // branch. Listings stay where they are.
+      async function makeMainPickup(id) {
+        const p = pickupPoints.find((x) => x.id === id);
+        if (!p) return;
+        const main = pickupPoints.find((x) => x.main);
+        const ok = await confirmAction({
+          title: `Make ${pickupOptionLabel(p)} your main pickup point?`,
+          message: `${main && main.set ? `${pickupOptionLabel(main)} becomes a branch. ` : ""}Your listings stay at the pickup points they have now.`,
+          confirmText: "Make main",
+        });
+        if (!ok) return;
+        try {
+          const res = await sellerApi(`/api/seller/me/pickups/${id}/main`, { method: "POST" });
+          showNotification(res.message, "success");
+          renderPickup();
+        } catch (error) {
+          showNotification(error.message, "error");
+        }
+      }
       async function removePickup(id) {
         const p = pickupPoints.find((x) => x.id === id);
         if (!p) return;

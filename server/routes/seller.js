@@ -1030,6 +1030,53 @@ router.put("/me/pickups/:id", requireSeller, async (req, res, next) => {
   }
 });
 
+// Make a branch the main pickup point. The two swap places: the branch's
+// place goes on the seller, the old main place becomes this branch. Every
+// listing stays at its real place (pickup_id is swapped with it), so nothing
+// a customer sees changes but the Main tag. The seller's province follows
+// the main point.
+router.post("/me/pickups/:id/main", requireSeller, async (req, res, next) => {
+  const conn = await pool.getConnection();
+  try {
+    const id = positiveInt(req.params.id);
+    await conn.beginTransaction();
+    const [[b]] = await conn.query("SELECT * FROM seller_pickups WHERE id = ? AND seller_id = ? FOR UPDATE", [id || 0, req.seller.id]);
+    if (!b) throw notFound("Pickup point not found.");
+    const [[s]] = await conn.query(
+      "SELECT province, pickup_name, pickup_district, pickup_address, pickup_lat, pickup_lng FROM sellers WHERE id = ? FOR UPDATE",
+      [req.seller.id],
+    );
+    await conn.query(
+      `UPDATE sellers SET pickup_name = ?, pickup_district = ?, pickup_address = ?, pickup_lat = ?, pickup_lng = ?,
+         province = COALESCE(?, province) WHERE id = ?`,
+      [b.name, b.district, b.address, b.lat, b.lng, PROVINCES.includes(b.province) ? b.province : null, req.seller.id],
+    );
+    if (s.pickup_lat === null || s.pickup_lng === null) {
+      // No main place yet: the branch simply becomes it.
+      await conn.query("UPDATE livestock SET pickup_id = NULL WHERE pickup_id = ? AND seller_id = ?", [id, req.seller.id]);
+      await conn.query("DELETE FROM seller_pickups WHERE id = ?", [id]);
+    } else {
+      const oldProvince = pickups.provinceOf(s.pickup_district, s.province);
+      await conn.query(
+        "UPDATE seller_pickups SET name = ?, district = ?, province = ?, address = ?, lat = ?, lng = ? WHERE id = ?",
+        [s.pickup_name || null, s.pickup_district || null, oldProvince,
+          s.pickup_address || s.pickup_district || oldProvince || "Pickup point", s.pickup_lat, s.pickup_lng, id],
+      );
+      await conn.query(
+        "UPDATE livestock SET pickup_id = IF(pickup_id IS NULL, ?, NULL) WHERE seller_id = ? AND (pickup_id IS NULL OR pickup_id = ?)",
+        [id, req.seller.id, id],
+      );
+    }
+    await conn.commit();
+    res.json({ success: true, message: `${b.address || b.name || b.district || "That pickup point"} is now your main pickup point.`, data: await pickups.sellerPoints(req.seller.id) });
+  } catch (error) {
+    await conn.rollback().catch(() => {});
+    next(error);
+  } finally {
+    conn.release();
+  }
+});
+
 // Only once no listing is collected from it (they are moved first).
 router.delete("/me/pickups/:id", requireSeller, async (req, res, next) => {
   try {
