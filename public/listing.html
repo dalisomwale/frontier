@@ -158,16 +158,14 @@
         document.getElementById("listing-attributes").classList.toggle("hidden", !rows.length && !item.description);
       }
 
-      // Where it is collected: the pickup point's name, and its town and
-      // province (how far, once the customer has used Near me).
+      // Where it is collected: the pickup point the seller chose (and how
+      // far, once the customer has used Near me).
       function pickupRows(item) {
         const p = item.pickup;
         if (!p) return [["Province", item.location]];
-        const area = [p.district, p.province ? `${p.province} Province` : null].filter(Boolean).join(", ");
         const far = p.km !== undefined && p.km !== null ? `${p.km < 1 ? "Under 1" : p.km < 10 ? p.km : Math.round(p.km)} km from you` : null;
         return [
-          ["Pickup point", p.name || area || p.label],
-          ["Pickup area", p.name ? area : null],
+          ["Pickup point", p.label],
           ["Distance", far],
         ];
       }
