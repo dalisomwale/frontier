@@ -8507,17 +8507,22 @@ body:has(#checkout-form) { background: #f7f6f0; }
   height: 16px;
 }
 
-.pk-add[hidden],
-.pk-add-short {
+.pk-add[hidden] {
   display: none;
 }
 
 @media (max-width: 520px) {
-  .pk-add-long {
-    display: none;
-  }
-
-  .pk-add-short {
-    display: inline;
+  .pk-add {
+    padding: 0 12px;
+    font-size: 13px;
   }
 }
+
+/* Pickup Points: Edit and Remove as icons, like a listing's actions */
+.pk-actions .sv-icon-btn { width: 34px; height: 34px; border: 0; border-radius: 8px; background: transparent; color: #4b5563; }
+.pk-actions .sv-icon-btn span, .pk-actions .sv-icon-btn svg { width: 18px; height: 18px; }
+.pk-actions .sv-icon-btn.sv-icon-primary { color: #166534; }
+.pk-actions .sv-icon-btn.sv-icon-primary:hover { background: #f0f7f1; }
+.pk-actions .sv-icon-btn.sv-icon-danger { color: #dc2626; }
+.pk-actions .sv-icon-btn.sv-icon-danger:hover { background: #fef2f2; }
+.pk-actions { gap: 2px; }

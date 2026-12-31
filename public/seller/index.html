@@ -111,7 +111,7 @@
           <nav class="tx-crumbs pk-crumbs" aria-label="Breadcrumb" data-pickup-crumbs></nav>
           <div class="pf-card-head pk-head" data-pickup-head>
             <h2>Pickup Points &amp; Branches</h2>
-            <button type="button" class="pf-btn pf-btn-primary pk-add" data-pickup-add hidden><span data-icon="plus"></span><span class="pk-add-long">Add Pickup Point or Branch</span><span class="pk-add-short">Add</span></button>
+            <button type="button" class="pf-btn pf-btn-primary pk-add" data-pickup-add hidden><span data-icon="plus"></span><span>Add Pickup Point</span></button>
           </div>
           <div data-pickup-view></div>
           <form data-pickup-form novalidate hidden>
@@ -971,8 +971,8 @@
               <p class="pk-name">${escapeHtml(pickupOptionLabel(p))}${p.main ? ' <span class="pk-tag">Main</span>' : ""}</p>
             </div>
             <div class="pk-actions">
-              <button type="button" class="pf-btn pf-btn-outline pk-btn" data-pickup-edit="${p.main ? "main" : p.id}">Edit</button>
-              ${p.main ? "" : `<button type="button" class="pf-btn pf-btn-outline pk-btn pk-remove" data-pickup-remove="${p.id}">Remove</button>`}
+              <button type="button" class="sv-icon-btn sv-icon-primary" data-pickup-edit="${p.main ? "main" : p.id}" title="Edit" aria-label="Edit ${escapeHtml(pickupOptionLabel(p))}"><span>${uiIcon("edit")}</span></button>
+              ${p.main ? "" : `<button type="button" class="sv-icon-btn sv-icon-danger" data-pickup-remove="${p.id}" title="Remove" aria-label="Remove ${escapeHtml(pickupOptionLabel(p))}"><span>${uiIcon("trash")}</span></button>`}
             </div>
           </li>`;
         view.innerHTML = main && main.set
@@ -1012,7 +1012,7 @@
         pickupEditing = which;
         const p = which === "new" ? null : which === "main" ? pickupPoints.find((x) => x.main) || {} : pickupPoints.find((x) => String(x.id) === String(which)) || {};
         const isMain = which === "main";
-        setPickupCrumbs(which === "new" ? "Add pickup point or branch" : `Edit ${pickupOptionLabel(p)}`);
+        setPickupCrumbs(which === "new" ? "Add Pickup Point" : `Edit ${pickupOptionLabel(p)}`);
         document.querySelector("[data-pickup-view]").hidden = true;
         form.hidden = false;
         showFieldErrors(form, {});
