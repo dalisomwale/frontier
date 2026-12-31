@@ -108,11 +108,11 @@
       </section>
       <section id="tab-pickups" class="pf-wrap" hidden>
         <div id="pf-pickup" class="pf-card">
-          <div class="pf-card-head"><h2>Pickup Points &amp; Branches</h2></div>
+          <nav class="tx-crumbs pk-crumbs" aria-label="Breadcrumb" data-pickup-crumbs></nav>
+          <div class="pf-card-head" data-pickup-head><h2>Pickup Points &amp; Branches</h2></div>
           <div data-pickup-view></div>
           <form data-pickup-form novalidate hidden>
             <div data-alert class="hidden alert text-sm mb-4" role="alert"></div>
-            <h3 class="pk-form-title" data-pickup-title>Pickup point</h3>
             <div data-pickup-name class="mb-4"></div>
             <!-- As in the app: search or pin; the district comes from the pin. -->
             <p class="field-label">Location</p>
@@ -267,7 +267,7 @@
       const MANAGE_PICKUPS = "__manage";
       function listingPickupOptions() {
         return [
-          ...pickupPoints.filter((p) => p.set || p.main).map((p) => ({ value: p.main ? "main" : String(p.id), label: p.main && !p.set ? "Main pickup point (not set yet)" : pickupOptionLabel(p) })),
+          ...pickupPoints.filter((p) => p.set || p.main).map((p) => ({ value: p.main ? "main" : String(p.id), label: p.main && !p.set ? "Pickup point (not set yet)" : pickupOptionLabel(p) })),
           { value: ADD_PICKUP, label: "+ Add pickup point or branch…" },
           { value: MANAGE_PICKUPS, label: "Manage pickup points…" },
         ];
@@ -569,8 +569,7 @@
             <div class="pk-inline" data-pk-panel hidden>
               <p class="pk-form-title">New pickup point or branch</p>
               <div>
-                <label for="pk-new-name" class="field-label">Name customers see <span class="text-red-500">*</span></label>
-                <input id="pk-new-name" type="text" class="field-input" maxlength="80" placeholder="e.g. Chongwe Branch" autocomplete="off">
+                <input id="pk-new-name" type="text" class="field-input" maxlength="80" placeholder="Branch name, e.g. Chongwe Branch" aria-label="Branch name" autocomplete="off">
                 <p class="field-error hidden" data-pk-error="pickup_name"></p>
               </div>
               <p class="field-label mt-4">Location</p>
@@ -950,14 +949,33 @@
         }
         return pickupPoints;
       }
-      const pickupName = (p) => p.name || (p.main ? "Main pickup point" : "Pickup point");
+      // A pickup point without a name (the main one) goes by its town.
+      const pickupName = (p) => p.name || p.district || p.province || "Pickup point";
       // What the listing form shows for a pickup point: "Chongwe Branch (Chongwe)".
       const pickupOptionLabel = (p) => {
         const town = p.district || p.province || "";
-        const name = p.name || (p.main ? "Main pickup point" : "Pickup point");
+        if (!p.name) return town || "Pickup point";
+        const name = p.name;
         return town && !name.toLowerCase().includes(town.toLowerCase()) ? `${name} (${town})` : name;
       };
+      // The path on top: "Pickup Points", or "Pickup Points / Edit Chongwe"
+      // with Pickup Points going back to the list.
+      function setPickupCrumbs(page) {
+        const nav = document.querySelector("[data-pickup-crumbs]");
+        document.querySelector("[data-pickup-head]").hidden = Boolean(page);
+        nav.innerHTML = page
+          ? `<a href="/seller/?tab=pickups" data-pickup-back>Pickup Points</a><span aria-hidden="true">/</span><b>${escapeHtml(page)}</b>`
+          : `<b>Pickup Points</b>`;
+        nav.querySelector("[data-pickup-back]")?.addEventListener("click", (e) => { e.preventDefault(); closePickupForm(); });
+      }
+      function closePickupForm() {
+        document.querySelector("[data-pickup-form]").hidden = true;
+        document.querySelector("[data-pickup-view]").hidden = false;
+        setPickupCrumbs("");
+      }
+
       async function renderPickup() {
+        setPickupCrumbs("");
         const view = document.querySelector("[data-pickup-view]");
         await loadPickupPoints();
         const main = pickupPoints.find((p) => p.main);
@@ -1011,14 +1029,13 @@
         pickupEditing = which;
         const p = which === "new" ? null : which === "main" ? pickupPoints.find((x) => x.main) || {} : pickupPoints.find((x) => String(x.id) === String(which)) || {};
         const isMain = which === "main";
-        form.querySelector("[data-pickup-title]").textContent = which === "new" ? "Add a pickup point or branch" : isMain ? "Main pickup point" : `Edit ${p.name || "pickup point"}`;
+        setPickupCrumbs(which === "new" ? "Add pickup point or branch" : `Edit ${pickupName(p)}`);
         // Branches have a name; the main pickup point doesn't ask for one.
         const nameBox = form.querySelector("[data-pickup-name]");
         nameBox.hidden = isMain;
-        nameBox.innerHTML = isMain ? "" : field({
-          name: "pickup_name", label: "Name customers see", value: (p && p.name) || "", required: true,
-          placeholder: "e.g. Chongwe Branch", attrs: 'maxlength="80"',
-        });
+        nameBox.innerHTML = isMain ? "" : `<input id="f-pickup_name" name="pickup_name" type="text" class="field-input" maxlength="80"
+            placeholder="Branch name, e.g. Chongwe Branch" aria-label="Branch name" autocomplete="off" value="${escapeHtml((p && p.name) || "")}">
+          <p class="field-error hidden" data-error-for="pickup_name"></p>`;
         document.querySelector("[data-pickup-view]").hidden = true;
         form.hidden = false;
         showFieldErrors(form, {});
@@ -1034,7 +1051,7 @@
       }
       (() => {
         const form = document.querySelector("[data-pickup-form]");
-        form.querySelector("[data-pickup-cancel]").addEventListener("click", () => { form.hidden = true; document.querySelector("[data-pickup-view]").hidden = false; });
+        form.querySelector("[data-pickup-cancel]").addEventListener("click", closePickupForm);
         form.addEventListener("submit", async (e) => {
           e.preventDefault();
           const st = pickupWhere && pickupWhere.state ? pickupWhere.state() : null;
@@ -1052,8 +1069,7 @@
             const res = await withBusy(form.querySelector("button[type=submit]"), "Saving…", () => sellerApi(url, { method, body }));
             if (pickupEditing === "main") seller = res.data;
             showNotification(res.message, "success");
-            form.hidden = true;
-            document.querySelector("[data-pickup-view]").hidden = false;
+            closePickupForm();
             renderPickup();
           } catch (error) {
             showFieldErrors(form, error);
@@ -1116,8 +1132,7 @@
         if (name === "orders") loadOrders().catch((e) => showNotification(e.message, "error"));
         if (name === "pickups") {
           // Back to the list (a form left open is closed).
-          document.querySelector("[data-pickup-form]").hidden = true;
-          document.querySelector("[data-pickup-view]").hidden = false;
+          closePickupForm();
           renderPickup();
         }
         if (name === "analytics") loadAnalytics();
