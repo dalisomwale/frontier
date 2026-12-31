@@ -1,4 +1,4 @@
-// The seller's bottom bar, as on the website's phone view: eight tabs, each
+// The seller's bottom bar, as on the website's phone view: seven tabs, each
 // an icon with its short name, the active one green; a red count on Alerts
 // (and Messages, Orders) when something is new.
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -45,7 +45,7 @@ export default function SellerTabBar({ state, descriptors, emitter, navigateToTa
 const st = StyleSheet.create({
   bar: { flexDirection: "row", backgroundColor: "#fff", borderTopWidth: 1, borderTopColor: W.border, paddingTop: 8 },
   tab: { flex: 1, alignItems: "center", justifyContent: "flex-start", minHeight: 48, paddingHorizontal: 1 },
-  label: { fontSize: 9.5, letterSpacing: -0.2, marginTop: 4 },
+  label: { fontSize: 10.5, letterSpacing: -0.1, marginTop: 4 },
   badge: { position: "absolute", top: -6, right: -9, minWidth: 17, height: 17, borderRadius: 9, paddingHorizontal: 4, backgroundColor: "#EF4444", alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: "#fff" },
   badgeText: { fontFamily: F.bold, fontSize: 9.5, color: "#fff" },
 });
