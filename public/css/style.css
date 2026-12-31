@@ -8382,7 +8382,7 @@ body:has(#checkout-form) { background: #f7f6f0; }
 
 .pk-item {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
   padding: 12px 14px;
   border: 1px solid #e3e8e4;
@@ -8467,14 +8467,8 @@ body:has(#checkout-form) { background: #f7f6f0; }
 }
 
 @media (max-width: 520px) {
-  .pk-item {
-    flex-wrap: wrap;
-  }
-
-  .pk-actions {
-    width: 100%;
-    justify-content: flex-start;
-    padding-left: 46px;
+  .pk-btn {
+    padding: 0 10px;
   }
 }
 
@@ -8485,4 +8479,44 @@ body:has(#checkout-form) { background: #f7f6f0; }
   border: 1px solid #d7e6cf;
   border-radius: 12px;
   background: #f7fbf4;
+}
+
+/* Pickup Points tab: heading with Add on the right */
+.pk-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pk-head[hidden] {
+  display: none;
+}
+
+.pk-add {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.pk-add [data-icon] {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+}
+
+.pk-add[hidden],
+.pk-add-short {
+  display: none;
+}
+
+@media (max-width: 520px) {
+  .pk-add-long {
+    display: none;
+  }
+
+  .pk-add-short {
+    display: inline;
+  }
 }

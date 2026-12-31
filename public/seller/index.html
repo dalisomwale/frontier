@@ -109,7 +109,10 @@
       <section id="tab-pickups" class="pf-wrap" hidden>
         <div id="pf-pickup" class="pf-card">
           <nav class="tx-crumbs pk-crumbs" aria-label="Breadcrumb" data-pickup-crumbs></nav>
-          <div class="pf-card-head" data-pickup-head><h2>Pickup Points &amp; Branches</h2></div>
+          <div class="pf-card-head pk-head" data-pickup-head>
+            <h2>Pickup Points &amp; Branches</h2>
+            <button type="button" class="pf-btn pf-btn-primary pk-add" data-pickup-add hidden><span data-icon="plus"></span><span class="pk-add-long">Add Pickup Point or Branch</span><span class="pk-add-short">Add</span></button>
+          </div>
           <div data-pickup-view></div>
           <form data-pickup-form novalidate hidden>
             <div data-alert class="hidden alert text-sm mb-4" role="alert"></div>
@@ -970,9 +973,6 @@
             <span class="pk-icon">${uiIcon("location")}</span>
             <div class="pk-body">
               <p class="pk-name">${escapeHtml(pickupOptionLabel(p))}${p.main ? ' <span class="pk-tag">Main</span>' : ""}</p>
-              <p class="pk-meta">${escapeHtml([p.district, p.province ? `${p.province} Province` : null].filter(Boolean).join(", ") || "-")}</p>
-              <p class="pk-meta">${escapeHtml(p.address || "")}</p>
-              <p class="pk-meta">${p.listing_count} listing${p.listing_count === 1 ? "" : "s"}</p>
             </div>
             <div class="pk-actions">
               <button type="button" class="pf-btn pf-btn-outline pk-btn" data-pickup-edit="${p.main ? "main" : p.id}">Edit</button>
@@ -980,11 +980,11 @@
             </div>
           </li>`;
         view.innerHTML = main && main.set
-          ? `<ul class="pk-list">${pickupPoints.map(row).join("")}</ul>
-             <button type="button" class="pf-btn pf-btn-primary mt-3" data-pickup-add>Add Pickup Point or Branch</button>`
+          ? `<ul class="pk-list">${pickupPoints.map(row).join("")}</ul>`
           : `<p class="tr-warn-box">No pickup point yet: customers can't choose transport for your listings.</p><button type="button" class="pf-btn pf-btn-primary mt-3" data-pickup-edit="main">Set Pickup Point</button>`;
         view.querySelectorAll("[data-pickup-edit]").forEach((b) => b.addEventListener("click", () => openPickupForm(b.dataset.pickupEdit)));
-        view.querySelector("[data-pickup-add]")?.addEventListener("click", () => openPickupForm("new"));
+        // Add (top right): once the main pickup point is set.
+        document.querySelector("[data-pickup-add]").hidden = !(main && main.set);
         view.querySelectorAll("[data-pickup-remove]").forEach((b) => b.addEventListener("click", () => removePickup(Number(b.dataset.pickupRemove))));
       }
       async function removePickup(id) {
@@ -1033,6 +1033,7 @@
       (() => {
         const form = document.querySelector("[data-pickup-form]");
         form.querySelector("[data-pickup-cancel]").addEventListener("click", closePickupForm);
+        document.querySelector("[data-pickup-add]").addEventListener("click", () => openPickupForm("new"));
         form.addEventListener("submit", async (e) => {
           e.preventDefault();
           const st = pickupWhere && pickupWhere.state ? pickupWhere.state() : null;
