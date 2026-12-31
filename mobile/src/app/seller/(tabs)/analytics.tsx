@@ -137,7 +137,7 @@ export default function Analytics() {
   const delivTotal = (deliv.deliver || 0) + (deliv.collect || 0);
 
   return (
-    <SellerPage title="Analytics" onRefresh={load}>
+    <SellerPage tabs title="Analytics" onRefresh={load}>
       <Text style={st.period}>{d ? (r === "all" ? "All time" : `${date(d.from)} – ${date(d.to)}`) : " "}</Text>
       <View style={st.range} accessibilityRole="tablist">
         {RANGES.map(([v, label]) => {

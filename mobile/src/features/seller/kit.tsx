@@ -1,17 +1,12 @@
-// The seller's screens, in the website seller portal's look: a picture
-// banner at the top (the floating "Frontier Marketplace" bar with the
-// seller's initials, the page title with its last word in gold, "Seller
-// account"), a light page with white cards, gold pill buttons, and a path
-// (My Listings / Boran Heifers) on inner pages.
+// The seller's screens, in the website seller portal's look without its
+// banner: the page title on main tabs, a path (My Listings / Boran Heifers)
+// on inner pages, a light page with white cards and gold pill buttons.
 import React, { useState } from "react";
-import { ActivityIndicator, ImageBackground, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleProp, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleProp, StyleSheet, Text, TextInput, TextInputProps, View, ViewStyle } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { Image } from "expo-image";
-import { router } from "expo-router";
 import { Check, ChevronDown, ChevronRight, Search, SlidersHorizontal } from "lucide-react-native";
-import { useSession } from "@/lib/session";
-import { GradientText } from "@/ui/Gradient";
 import { F } from "@/ui/theme";
 
 // The website's colours.
@@ -39,45 +34,13 @@ export const W = {
   accent: ["#FDE047", "#BEF264"] as const,
 };
 
-const HERO = require("../../../assets/hero/seller.webp");
-const LOGO = require("../../../assets/logo-mark.png");
 
 export const initials = (name?: string | null) =>
   String(name || "").trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || "").join("") || "S";
 
-// The page title with its last word in the gold accent ("My Listings").
-function HeroTitle({ text }: { text: string }) {
-  const words = text.trim().split(/\s+/);
-  const last = words.pop() || "";
-  return (
-    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-end" }} accessibilityRole="header" accessibilityLabel={text}>
-      {words.length ? <Text style={st.heroTitle}>{`${words.join(" ")} `}</Text> : null}
-      <GradientText colors={W.accent} style={st.heroTitle}>{last}</GradientText>
-    </View>
-  );
-}
-
-function Hero({ title }: { title: string }) {
-  const insets = useSafeAreaInsets();
-  const { accounts } = useSession();
-  const me = accounts.seller || {};
-  return (
-    <ImageBackground source={HERO} style={[st.hero, { paddingTop: insets.top + 8 }]} imageStyle={{ resizeMode: "cover" }}>
-      <LinearGradient colors={["rgba(8,28,16,0.88)", "rgba(8,28,16,0.5)", "rgba(8,28,16,0.15)"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
-      <LinearGradient colors={["rgba(8,28,16,0.55)", "rgba(8,28,16,0)"]} start={{ x: 0, y: 0 }} end={{ x: 0, y: 0.5 }} style={StyleSheet.absoluteFill} />
-      <View style={st.topbar}>
-        <View style={st.logo}><Image source={LOGO} style={{ width: 34, height: 34 }} contentFit="contain" accessibilityLabel="Frontier" /></View>
-        <Text style={st.brand} numberOfLines={1}>Frontier Marketplace</Text>
-        <Pressable onPress={() => router.navigate("/seller/profile")} style={st.avatar} accessibilityRole="button" accessibilityLabel="Your profile" hitSlop={6}>
-          <Text style={st.avatarText}>{initials(me.name)}</Text>
-        </Pressable>
-      </View>
-      <View style={st.heroCopy}>
-        <HeroTitle text={title} />
-        <Text style={st.heroSub}>Seller account</Text>
-      </View>
-    </ImageBackground>
-  );
+// The page's title, plain, at the top of a main tab (Overview, Orders...).
+function PageTitle({ text }: { text: string }) {
+  return <Text style={st.pageTitle} accessibilityRole="header">{text}</Text>;
 }
 
 export type Crumb = { label: string; onPress?: () => void };
@@ -117,9 +80,8 @@ export function SellerPage({ title, crumbs, children, footer, onRefresh, refresh
         keyboardShouldPersistTaps="handled"
         refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={W.green} /> : undefined}
       >
-        <Hero title={title} />
-        <View style={st.body}>
-          {crumbs?.length ? <Crumbs items={crumbs} /> : null}
+        <View style={[st.body, { paddingTop: insets.top + 14 }]}>
+          {crumbs?.length ? <Crumbs items={crumbs} /> : <PageTitle text={title} />}
           {children}
         </View>
       </ScrollView>
@@ -360,16 +322,8 @@ export function WField({ label, required, error, help, prefix, box, multiline, s
 }
 
 export const st = StyleSheet.create({
-  hero: { minHeight: 200, paddingHorizontal: 12, paddingBottom: 26, justifyContent: "space-between", backgroundColor: "#14532D", overflow: "hidden" },
-  topbar: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "rgba(10,26,15,0.72)", borderRadius: 999, paddingLeft: 6, paddingRight: 8, paddingVertical: 6, borderWidth: 1, borderColor: "rgba(255,255,255,0.14)" },
-  logo: { width: 44, height: 44, borderRadius: 22, backgroundColor: "#fff", alignItems: "center", justifyContent: "center", overflow: "hidden" },
-  brand: { flex: 1, fontFamily: F.bold, fontSize: 16, color: "#fff" },
-  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: "#E8F5E9", alignItems: "center", justifyContent: "center" },
-  avatarText: { fontFamily: F.bold, fontSize: 13.5, color: W.green },
-  heroCopy: { paddingHorizontal: 4, marginTop: 44 },
-  heroTitle: { fontFamily: F.bold, fontSize: 26, lineHeight: 32, color: "#fff", letterSpacing: -0.2 },
-  heroSub: { fontFamily: F.semibold, fontSize: 13.5, color: "rgba(255,255,255,0.85)", marginTop: 4 },
-  body: { paddingHorizontal: 16, paddingTop: 18 },
+  body: { paddingHorizontal: 16 },
+  pageTitle: { fontFamily: F.bold, fontSize: 24, lineHeight: 30, color: W.ink, letterSpacing: -0.2, marginBottom: 14 },
   footer: { paddingHorizontal: 16, paddingTop: 10, backgroundColor: W.page, borderTopWidth: 1, borderTopColor: W.border, gap: 8 },
   crumbs: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 14 },
   crumbSep: { color: W.faint, fontFamily: F.medium, fontSize: 14 },

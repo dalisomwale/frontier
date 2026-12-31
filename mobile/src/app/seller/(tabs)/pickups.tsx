@@ -5,7 +5,7 @@
 import { useCallback, useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { router, useFocusEffect } from "expo-router";
+import { router, useFocusEffect, usePathname } from "expo-router";
 import { EllipsisVertical, MapPin, Pencil, Plus, Star, Trash2 } from "lucide-react-native";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -15,6 +15,8 @@ import { C, F, R, S } from "@/ui/theme";
 import { GoldButton, SellerPage, W, WCard } from "@/features/seller/kit";
 
 export default function PickupPoints() {
+  // Opened from the listing form (seller/pickup-points), not the tab.
+  const stacked = usePathname().includes("pickup-points");
   const { accounts, setAccount } = useSession();
   const [points, setPoints] = useState<SellerPoint[] | null>(null);
   const [error, setError] = useState("");
@@ -64,7 +66,7 @@ export default function PickupPoints() {
   }
 
   return (
-    <SellerPage tabs title="Pickup Points" crumbs={[{ label: "Pickup Points" }]} onRefresh={load}>
+    <SellerPage tabs={!stacked} title="Pickup Points" crumbs={stacked ? [{ label: "Listing", onPress: () => router.back() }, { label: "Pickup Points" }] : undefined} onRefresh={load}>
       <View style={st.head}>
         <Text style={st.headTitle} accessibilityRole="header">{"Pickup Points & Branches"}</Text>
         {main?.set ? <GoldButton small title="Add Pickup Point" icon={<Plus size={16} color={W.goldInk} />} onPress={() => router.push({ pathname: "/seller/pickup", params: { id: "new" } })} /> : null}
