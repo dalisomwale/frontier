@@ -478,7 +478,6 @@
                 ${fact(weightFactLabel(l.animal_kind, l.price_unit) || "Weight", weightFactLabel(l.animal_kind, l.price_unit) && l.weight_min !== null && l.weight_min !== undefined ? weightLabel(l.weight_min, l.weight_max) : "")}
                 ${l.animal_kind === "equipment" ? fact("Condition", conditionLabel(l.item_condition) || "") : ""}
                 ${fact("Pickup point", listingPickupLabel(l))}
-                ${fact("Inquiries", l.inquiry_count)}
                 ${fact("Added", formatDateShort(l.created_at))}
               </dl>
               ${l.description ? `<div class="ml-desc"><h3 class="txd-card-title">Description</h3><p class="text-sm text-gray-800 whitespace-pre-line">${escapeHtml(l.description)}</p></div>` : ""}

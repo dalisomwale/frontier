@@ -75,7 +75,6 @@ export default function SellerListing() {
     [livestock ? "Weight per animal" : "Weight", weight],
     ["Condition", l.item_condition ? (l.item_condition === "new" ? "New" : "Used") : null],
     ["Pickup point", point && (point.set || !point.main) ? pointLabel(point) : l.location],
-    ["Inquiries", l.inquiry_count != null ? String(l.inquiry_count) : null],
     ["Added", shortDate(l.created_at)],
   ];
   const shownFacts = facts.filter(([, v]) => v);
