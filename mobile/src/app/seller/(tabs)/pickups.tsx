@@ -66,9 +66,9 @@ export default function PickupPoints() {
   }
 
   return (
-    <SellerPage tabs={!stacked} title="Pickup Points" crumbs={stacked ? [{ label: "Listing", onPress: () => router.back() }, { label: "Pickup Points" }] : undefined} onRefresh={load}>
+    <SellerPage tabs={!stacked} noTitle title="Pickup Points & Branches" crumbs={stacked ? [{ label: "Listing", onPress: () => router.back() }, { label: "Pickup Points & Branches" }] : undefined} onRefresh={load}>
       <View style={st.head}>
-        <Text style={st.headTitle} accessibilityRole="header">{"Pickup Points & Branches"}</Text>
+        {stacked ? <View style={{ flex: 1 }} /> : <Text style={st.headTitle} accessibilityRole="header">{"Pickup Points & Branches"}</Text>}
         {main?.set ? <GoldButton small title="Add Pickup Point" icon={<Plus size={16} color={W.goldInk} />} onPress={() => router.push({ pathname: "/seller/pickup", params: { id: "new" } })} /> : null}
       </View>
       {error ? <ErrorNote message={error} /> : null}
@@ -79,9 +79,9 @@ export default function PickupPoints() {
           <GoldButton title="Set Pickup Point" onPress={() => router.push({ pathname: "/seller/pickup", params: { id: "main" } })} style={{ marginTop: S.md, alignSelf: "flex-start" }} />
         </WCard>
       ) : (
-        <View style={{ gap: 10 }}>
-          {points.filter((p) => p.set).map((p) => (
-            <View key={p.main ? "main" : p.id} style={st.row}>
+        <WCard flush>
+          {points.filter((p) => p.set).map((p, i, list) => (
+            <View key={p.main ? "main" : p.id} style={[st.row, i < list.length - 1 && st.rowLine]}>
               <View style={st.pin}><MapPin size={17} color={C.green} /></View>
               <Text style={st.name} numberOfLines={1}>{pointLabel(p)}</Text>
               {p.main ? <View style={st.tag}><Text style={st.tagText}>Main</Text></View> : null}
@@ -91,7 +91,7 @@ export default function PickupPoints() {
               </Pressable>
             </View>
           ))}
-        </View>
+        </WCard>
       )}
 
       {/* The 3-dot menu: a small sheet from the bottom. */}
@@ -137,8 +137,9 @@ function MenuItem({ icon, label, onPress, danger }: { icon: React.ReactNode; lab
 
 const st = StyleSheet.create({
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 14 },
-  headTitle: { flex: 1, fontFamily: F.bold, fontSize: 16.5, color: W.ink },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: W.card, borderRadius: 14, borderWidth: 1, borderColor: W.border, paddingLeft: 14, paddingRight: 6, paddingVertical: 12 },
+  headTitle: { flex: 1, fontFamily: F.bold, fontSize: 22, lineHeight: 28, color: W.ink, letterSpacing: -0.2 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 14, paddingRight: 6, paddingVertical: 12 },
+  rowLine: { borderBottomWidth: 1, borderBottomColor: W.line },
   pin: { width: 34, height: 34, borderRadius: 17, backgroundColor: C.greenSoft, alignItems: "center", justifyContent: "center" },
   name: { flex: 1, fontFamily: F.semibold, fontSize: 15, color: C.ink },
   tag: { backgroundColor: C.greenSoft, borderRadius: R.pill, paddingHorizontal: 8, paddingVertical: 2 },

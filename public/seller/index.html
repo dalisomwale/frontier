@@ -119,7 +119,6 @@
             <!-- As in the app: search or pin; the district comes from the pin. -->
             <p class="field-label">Location</p>
             <div class="su-place" data-pickup-box></div>
-            <p class="text-sm text-gray-600 mt-2 mb-3">Search the place below, or tap the "My Location" when you're at the branch.</p>
             <div data-pickup-where></div>
             <p class="field-error hidden" data-error-for="pickup_district"></p>
             <p class="field-error hidden" data-error-for="pickup_address"></p>
@@ -651,7 +650,6 @@
               <p class="pk-form-title">New pickup point or branch</p>
               <p class="field-label">Location</p>
               <div class="su-place" data-pk-box></div>
-              <p class="text-sm text-gray-600 mt-2 mb-3">Search the place below, or tap the "My Location" when you're at the branch.</p>
               <div data-pk-where></div>
               <p class="field-error hidden" data-pk-error="pickup_point"></p>
               <div class="pf-actions">
@@ -1032,14 +1030,16 @@
       // listing form): the place chosen in Location, e.g. "Ngokwam Street,
       // Munali, Lusaka". Customers only ever see the town.
       const pickupOptionLabel = (p) => p.address || pickupName(p);
-      // The path on top: "Pickup Points", or "Pickup Points / Edit Chongwe"
-      // with Pickup Points going back to the list.
+      // The path on top of a form: "Pickup Points / Edit Chongwe", with
+      // Pickup Points going back to the list. The list itself has no path:
+      // its heading is "Pickup Points & Branches".
       function setPickupCrumbs(page) {
         const nav = document.querySelector("[data-pickup-crumbs]");
         document.querySelector("[data-pickup-head]").hidden = Boolean(page);
+        nav.hidden = !page;
         nav.innerHTML = page
           ? `<a href="/seller/?tab=pickups" data-pickup-back>Pickup Points</a><span aria-hidden="true">/</span><b>${escapeHtml(page)}</b>`
-          : `<b>Pickup Points</b>`;
+          : "";
         nav.querySelector("[data-pickup-back]")?.addEventListener("click", (e) => { e.preventDefault(); closePickupForm(); });
       }
       function closePickupForm() {

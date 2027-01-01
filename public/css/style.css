@@ -5513,7 +5513,12 @@ body.admin-pending main {
 /* ---- Seller profile tab ------------------------------------------------- */
 .pf-wrap:not([hidden]) { display: flex; flex-direction: column; max-width: 40rem; }
 .pf-card { padding: 1.5rem 0; }
-#tab-pickups .pf-card { padding-top: 0; }
+/* Pickup Points: the full width and spacing of My Listings. */
+#tab-pickups.pf-wrap:not([hidden]) { max-width: none; }
+#tab-pickups .pf-card { padding: 0; }
+.pk-crumbs[hidden] { display: none; }
+/* The (empty) title row above the tab keeps no gap, so the list starts where My Listings' Add Listing does. */
+#seller-main:has(#tab-pickups:not([hidden])) > div:first-child { margin-bottom: 0; }
 .pf-card + .pf-card:not([hidden]), .pf-card[hidden] + .pf-card { border-top: 1px solid #e5e7eb; }
 .pf-head { position: relative; text-align: center; padding: .5rem 0 1.5rem; }
 .pf-head #profile-card { display: flex; flex-direction: column; align-items: center; }
@@ -8375,19 +8380,27 @@ body:has(#checkout-form) { background: #f7f6f0; }
 .su-card .ob-nav { margin-top: 22px; }
 
 /* Seller profile: pickup points (main + store branches) */
+/* One list card with a line between rows, like Orders and Messages (not a
+   box per point). Not overflow: hidden, so the ⋮ menus can open past it. */
 .pk-list {
-  display: grid;
-  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: #fff;
+  border: 1px solid #eef0ec;
+  border-radius: 16px;
 }
 
 .pk-item {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 14px;
-  border: 1px solid #e3e8e4;
-  border-radius: 12px;
-  background: #fff;
+  padding: 12px 16px;
+  border-top: 1px solid #f1f3ef;
+}
+
+.pk-item:first-child {
+  border-top: 0;
 }
 
 .pk-icon {

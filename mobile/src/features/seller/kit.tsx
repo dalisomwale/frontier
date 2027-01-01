@@ -69,9 +69,10 @@ type PageProps = {
   onRefresh?: () => void;
   refreshing?: boolean;
   tabs?: boolean; // a tab screen (the bottom bar keeps the safe area)
+  noTitle?: boolean; // the page puts its own heading first
 };
 
-export function SellerPage({ title, crumbs, children, footer, onRefresh, refreshing, tabs }: PageProps) {
+export function SellerPage({ title, crumbs, children, footer, onRefresh, refreshing, tabs, noTitle }: PageProps) {
   const insets = useSafeAreaInsets();
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: W.page }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
@@ -81,7 +82,7 @@ export function SellerPage({ title, crumbs, children, footer, onRefresh, refresh
         refreshControl={onRefresh ? <RefreshControl refreshing={!!refreshing} onRefresh={onRefresh} tintColor={W.green} /> : undefined}
       >
         <View style={[st.body, { paddingTop: insets.top + 14 }]}>
-          {crumbs?.length ? <Crumbs items={crumbs} /> : <PageTitle text={title} />}
+          {crumbs?.length ? <Crumbs items={crumbs} /> : noTitle ? null : <PageTitle text={title} />}
           {children}
         </View>
       </ScrollView>

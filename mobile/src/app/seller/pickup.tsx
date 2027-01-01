@@ -107,7 +107,6 @@ export default function Pickup() {
       <WCard>
         <WLabel label="Location" required />
         <PointPicker value={point} onChange={(p, label) => { if (label && !typed.current) setAddress(label); setPoint(p); }} near={near} error={errors.pickup_point} />
-        <WNote help={'Search the place, or tap "My location" when you\'re at the branch.'} />
         <View style={{ marginTop: 14, marginBottom: 14 }}>
           <WLabel label="District" required />
           <Select boxStyle={webBox(errors.pickup_district)} placeholder="Choose..." title="District" value={district} options={districts} onChange={pickDistrict} />
